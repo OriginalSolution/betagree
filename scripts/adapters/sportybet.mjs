@@ -1,8 +1,14 @@
-import { fetchJson, sleep } from '../lib/http.mjs';
+import { fetchJson, mapPool, sleep } from '../lib/http.mjs';
 import { impliedFromOdds, pct } from '../lib/odds.mjs';
 
 const REGIONS = ['gh', 'ng', 'ke', 'zm'];
-const MARKETS = [1, 18, 29];
+const MARKETS = [1, 18, 29, 10];
+const PAGE_SIZE = 100;
+const MAX_PAGES = 16;
+const CONCURRENCY = 7;
+const REQUEST_TIMEOUT_MS = 12000;
+const SOFT_DEADLINE_MS = 110000;
+const PAGE_RETRIES = 3;
 
 export const sourceId = 'sportybet';
 export const meta = {
@@ -10,30 +16,146 @@ export const meta = {
   name: 'SportyBet',
   category: 'bookmaker',
   weight: 1.0,
+  timeoutMs: 220000,
 };
 export const pull = pullSportyBet;
 
-
 export async function pullSportyBet() {
+  const started = Date.now();
+  const deadline = started + SOFT_DEADLINE_MS;
   let lastError;
   for (const region of REGIONS) {
+    if (Date.now() >= deadline) break;
     try {
-      const fixtures = await pullRegion(region);
+      const fixtures = await pullRegion(region, deadline);
       if (!fixtures.length) throw new Error(`SportyBet ${region} returned no fixtures`);
-      return { source: sourceId, region, fixtures };
+      return {
+        source: sourceId,
+        region,
+        fixtures,
+        partial: Date.now() >= deadline,
+        ms: Date.now() - started,
+      };
     } catch (error) {
       lastError = error;
+      console.warn(`SportyBet ${region} failed: ${error.message}`);
+      if (Date.now() + 2000 < deadline) await sleep(1500);
     }
   }
-  throw lastError || new Error('Every SportyBet region failed');
+  if (lastError) console.warn(`SportyBet exhausted regions: ${lastError.message}`);
+  return { source: sourceId, region: null, fixtures: [], partial: true, ms: Date.now() - started };
 }
 
-async function pullRegion(region) {
+async function pullRegion(region, deadline) {
   const pages = [];
+  const failed = [];
   for (const marketId of MARKETS) {
-    pages.push(...(await pullMarketPages(region, marketId, true)));
-    pages.push(...(await pullMarketPages(region, marketId, false)));
+    if (Date.now() >= deadline) break;
+    await pullMarket(region, marketId, deadline, pages, failed);
   }
+
+  for (let round = 1; failed.length && Date.now() < deadline && round <= 4; round++) {
+    await sleep(1600 * round);
+    const retryJobs = failed.splice(0, failed.length);
+    const retried = await mapPool(retryJobs, 3, async (job) => ({ job, book: await pullPageSafe(region, job, deadline, failed) }));
+    const followUps = [];
+    for (const row of retried) {
+      if (!row.book) continue;
+      pages.push(row.book);
+      if (row.job.pageNum === 1) followUps.push(...followUpJobs(row.job, row.book));
+    }
+    if (followUps.length && Date.now() < deadline) {
+      const rest = await mapPool(followUps, 3, (job) => pullPageSafe(region, job, deadline, failed));
+      for (const book of rest) if (book) pages.push(book);
+    }
+  }
+
+  const fixtures = fixturesFromPages(pages);
+  if (!fixtures.length && failed.length) throw new Error(`SportyBet ${region} rate limited`);
+  return fixtures;
+}
+
+async function pullMarket(region, marketId, deadline, pages, failed) {
+  const jobs = [true, false].map((today) => ({ marketId, today, pageNum: 1 }));
+  const firstPages = await mapPool(jobs, CONCURRENCY, (job) => pullPageSafe(region, job, deadline, failed));
+  const followUps = [];
+  for (let i = 0; i < jobs.length; i++) {
+    const book = firstPages[i];
+    if (!book) continue;
+    pages.push(book);
+    followUps.push(...followUpJobs(jobs[i], book));
+  }
+  if (followUps.length && Date.now() < deadline) {
+    const rest = await mapPool(followUps, CONCURRENCY, (job) => pullPageSafe(region, job, deadline, failed));
+    for (const book of rest) if (book) pages.push(book);
+  }
+}
+
+function followUpJobs(job, book) {
+  const events = countEvents(book);
+  const total = Number(book?.data?.totalNum);
+  const pageCount = Number.isFinite(total) && total > 0
+    ? Math.min(MAX_PAGES, Math.ceil(total / PAGE_SIZE))
+    : events >= PAGE_SIZE
+      ? MAX_PAGES
+      : 1;
+  const followUps = [];
+  for (let pageNum = 2; pageNum <= pageCount; pageNum++) {
+    if (events < PAGE_SIZE && pageNum === 2 && !(Number.isFinite(total) && total > PAGE_SIZE)) break;
+    followUps.push({ ...job, pageNum });
+  }
+  return followUps;
+}
+
+async function pullPageSafe(region, job, deadline, failed = []) {
+  if (Date.now() >= deadline) return null;
+  try {
+    return await pullPage(region, job.marketId, job.pageNum, job.today, deadline);
+  } catch (error) {
+    console.warn(`SportyBet ${region} market ${job.marketId} page ${job.pageNum} failed: ${error.message}`);
+    failed.push(job);
+    return null;
+  }
+}
+
+async function pullPage(region, marketId, pageNum, today, deadline) {
+  const query = new URLSearchParams({
+    sportId: 'sr:sport:1',
+    marketId: String(marketId),
+    pageSize: String(PAGE_SIZE),
+    pageNum: String(pageNum),
+  });
+  if (today) query.set('todayGames', 'true');
+  let lastError;
+  for (let attempt = 1; attempt <= PAGE_RETRIES; attempt++) {
+    if (Date.now() >= deadline) throw lastError || new Error('SportyBet soft deadline reached');
+    try {
+      const book = await fetchJson(`https://www.sportybet.com/api/${region}/factsCenter/pcUpcomingEvents?${query}`, {
+        headers: {
+          Origin: 'https://www.sportybet.com',
+          Referer: `https://www.sportybet.com/${region}/sport/football`,
+        },
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        retries: 0,
+      });
+      const biz = Number(book?.bizCode);
+      if (biz === 19411) {
+        throw Object.assign(new Error(`SportyBet ${region} rate limited`), { rateLimited: true });
+      }
+      if (book?.bizCode && biz !== 10000) {
+        throw new Error(`SportyBet ${region} bizCode ${book.bizCode}`);
+      }
+      return book;
+    } catch (error) {
+      lastError = error;
+      const wait = error.rateLimited ? 800 * attempt : 250 * attempt;
+      if (attempt < PAGE_RETRIES && Date.now() + wait < deadline) await sleep(wait);
+    }
+  }
+  throw lastError || new Error(`SportyBet ${region} market ${marketId} page ${pageNum} failed`);
+}
+
+export function fixturesFromPages(pages) {
   const byId = new Map();
   for (const book of pages) {
     for (const tournament of book?.data?.tournaments || []) {
@@ -62,63 +184,7 @@ async function pullRegion(region) {
     .sort((a, b) => a.kickoff.localeCompare(b.kickoff));
 }
 
-async function pullMarketPages(region, marketId, today) {
-  const books = [];
-  let emptyStreak = 0;
-  let sawEvents = false;
-  for (let pageNum = 1; pageNum <= 12; pageNum++) {
-    const book = await pullPage(region, marketId, pageNum, today);
-    const events = (book?.data?.tournaments || []).reduce((sum, t) => sum + (t.events || []).length, 0);
-    if (!book || events === 0) {
-      emptyStreak++;
-      if (sawEvents && emptyStreak >= 2) break;
-      if (!sawEvents && pageNum >= 4) break;
-      continue;
-    }
-    emptyStreak = 0;
-    sawEvents = true;
-    books.push(book);
-    if (events < 100) break;
-    await sleep(280);
-  }
-  return books;
-}
-
-async function pullPage(region, marketId, pageNum, today) {
-  const query = new URLSearchParams({
-    sportId: 'sr:sport:1',
-    marketId: String(marketId),
-    pageSize: '100',
-    pageNum: String(pageNum),
-  });
-  if (today) query.set('todayGames', 'true');
-  const regions = [region, ...REGIONS.filter((item) => item !== region)];
-  let lastError;
-  for (let attempt = 1; attempt <= 6; attempt++) {
-    const tryRegion = regions[(attempt - 1) % regions.length];
-    try {
-      const book = await fetchJson(`https://www.sportybet.com/api/${tryRegion}/factsCenter/pcUpcomingEvents?${query}`, {
-        headers: {
-          Origin: 'https://www.sportybet.com',
-          Referer: `https://www.sportybet.com/${tryRegion}/sport/football`,
-        },
-        timeoutMs: 20000,
-        retries: 0,
-      });
-      if (book?.bizCode && Number(book.bizCode) !== 10000) {
-        throw new Error(`SportyBet ${tryRegion} bizCode ${book.bizCode}`);
-      }
-      return book;
-    } catch (error) {
-      lastError = error;
-      await sleep(400 * attempt);
-    }
-  }
-  console.warn(`SportyBet ${region} market ${marketId} page ${pageNum} failed: ${lastError?.message}`);
-  return null;
-}
-
-function applyMarkets(row, markets) {
+export function applyMarkets(row, markets) {
   for (const market of markets) {
     const id = String(market.id);
     if (id === '1') {
@@ -151,12 +217,26 @@ function applyMarkets(row, markets) {
         impliedFromOdds({ yes: row.odds.bttsYes, no: row.odds.bttsNo }),
       );
     }
+    if (id === '10') {
+      const dc1X = outcome(market, /home or draw|1x/i);
+      const dc12 = outcome(market, /home or away|12/i);
+      const dcX2 = outcome(market, /draw or away|x2/i);
+      Object.assign(row.odds, {
+        dc1X: dc1X?.odds ?? row.odds.dc1X,
+        dc12: dc12?.odds ?? row.odds.dc12,
+        dcX2: dcX2?.odds ?? row.odds.dcX2,
+      });
+    }
   }
   row.implied = {
     '1x2': row.markets['1x2']?.probs || null,
     ou25: row.markets.ou25?.probs || null,
     btts: row.markets.btts?.probs || null,
   };
+}
+
+function countEvents(book) {
+  return (book?.data?.tournaments || []).reduce((sum, tournament) => sum + (tournament.events || []).length, 0);
 }
 
 function outcome(market, re) {

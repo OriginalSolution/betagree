@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { attachSources, clusterFixtures } from './lib/match.mjs';
+import { attachSources } from './lib/match.mjs';
 import { buildMatchConsensus } from './lib/consensus.mjs';
+import { buildBoardAnchors, fillMatchOdds, oddsCoverage } from './lib/board.mjs';
 import { loadRegistry, registryWeights } from './adapters/registry.mjs';
 import { mapPool } from './lib/http.mjs';
 import { applyMatchSignals, autoWeight, isTopModel } from './lib/signals.mjs';
@@ -33,9 +34,10 @@ const [previousAccuracy, previousOdds, previousConsensus, finishedResults] = awa
 
 const SOURCE_CONCURRENCY = 12;
 const SOURCE_TIMEOUT_MS = 25000;
-const SLOW_SOURCES = new Set(['sportybet', 'espn', 'statarea', 'footystats']);
+const SLOW_SOURCES = new Set(['sportybet', 'espn', 'pinnacle', 'statarea', 'footystats']);
+const PRIORITY_SOURCES = ['sportybet'];
 
-await mapPool(adapters, SOURCE_CONCURRENCY, async (adapter) => {
+async function pullAdapter(adapter) {
   const t0 = Date.now();
   try {
     const timeoutMs = adapter.timeoutMs || (SLOW_SOURCES.has(adapter.id) ? 120000 : SOURCE_TIMEOUT_MS);
@@ -60,53 +62,31 @@ await mapPool(adapters, SOURCE_CONCURRENCY, async (adapter) => {
     results[adapter.id] = { ok: false, count: 0, ms: Date.now() - t0, error: error.message, fixtures: [] };
     console.warn(`✗ ${adapter.name}: ${error.message}`);
   }
-});
+}
+
+const priorityAdapters = adapters.filter((adapter) => PRIORITY_SOURCES.includes(adapter.id));
+const remainingAdapters = adapters.filter((adapter) => !PRIORITY_SOURCES.includes(adapter.id));
+for (const adapter of priorityAdapters) await pullAdapter(adapter);
+await mapPool(remainingAdapters, SOURCE_CONCURRENCY, pullAdapter);
 
 const sporty = results.sportybet?.fixtures || [];
 const espn = results.espn?.fixtures || [];
-let anchor = 'sportybet';
-let anchors = sporty.map((row) => ({
-  ...row,
-  sources: { sportybet: row },
-}));
-
-if (!anchors.length && espn.length) {
-  anchor = 'espn';
-  anchors = espn.map((row) => ({
-    id: `espn:${row.id}`,
-    home: row.home,
-    away: row.away,
-    kickoff: row.kickoff,
-    league: row.league,
-    homeLogo: row.homeLogo,
-    awayLogo: row.awayLogo,
-    odds: row.odds || {},
-    sources: { espn: row },
-  }));
-}
+const builtBoard = buildBoardAnchors({
+  sporty,
+  espn,
+  results,
+  adapters,
+  previousMatches: previousConsensus?.matches || [],
+});
+const anchors = builtBoard.anchors;
+const anchor = builtBoard.anchor;
 
 if (!anchors.length) {
-  anchor = 'cluster';
-  const pool = Object.values(results).flatMap((row) => row.fixtures || []);
-  anchors = clusterFixtures(pool).map((cluster, index) => ({
-    id: `cluster:${index + 1}`,
-    home: cluster.anchor.home,
-    away: cluster.anchor.away,
-    kickoff: cluster.anchor.kickoff,
-    league: cluster.anchor.league || 'Football',
-    odds: cluster.anchor.odds || {},
-    sources: {},
-  }));
-}
-
-if (!anchors.length) {
-  throw new Error('No fixtures available from SportyBet, ESPN, or fallback sources');
+  throw new Error('No fixtures available from SportyBet, ESPN, clustered sources, or previous consensus');
 }
 
 const sourceFixtures = Object.fromEntries(
-  Object.entries(results)
-    .filter(([id]) => id !== (anchor === 'sportybet' ? 'sportybet' : anchor === 'espn' ? 'espn' : ''))
-    .map(([id, row]) => [id, row.fixtures || []]),
+  Object.entries(results).map(([id, row]) => [id, row.fixtures || []]),
 );
 
 let accuracy = previousAccuracy && Array.isArray(previousAccuracy.pending) ? previousAccuracy : emptyAccuracy();
@@ -125,7 +105,12 @@ const weights = Object.fromEntries(
   adapters.map((adapter) => [adapter.id, autoWeight(baseWeights[adapter.id], accuracy.sources?.[adapter.id])]),
 );
 
-const matched = attachSources(anchors, sourceFixtures);
+const matched = attachSources(anchors, sourceFixtures).map((row) =>
+  fillMatchOdds(row, {
+    previousMatches: previousConsensus?.matches || [],
+    previousHistory: previousOdds,
+  }),
+);
 const built = matched
   .map((row) => toPublicMatch(row, weights))
   .filter((row) => Date.parse(row.kickoff) > Date.now() - 36e5)
@@ -148,6 +133,7 @@ const trapAlerts = matches.filter((row) => row.trap?.alert).length;
 const chaosMatches = matches.filter((row) => row.chaos?.high).length;
 const steamConfirmed = matches.filter((row) => row.steam?.confirmed).length;
 const oddsBaseline = matches.every((row) => !row.previousOdds) ? 'collecting' : 'live';
+const coverage = oddsCoverage(matches);
 const topValueEdge = matches.reduce((best, row) => {
   const edge = row.top?.sources >= 2 ? row.top.valueEdge : null;
   return edge != null && (best == null || edge > best) ? edge : best;
@@ -206,6 +192,7 @@ const feed = {
   independentVoices,
   registeredVoices,
   matchedFixtures: matches.length,
+  oddsCoverage: coverage,
   multiSourceMatches,
   highConsensusPicks,
   trapAlerts,
@@ -223,6 +210,12 @@ await writeFile('public/data/accuracy.json', JSON.stringify(accuracy));
 await writeFile('public/data/odds-history.json', JSON.stringify(oddsState.history));
 console.log(
   `Saved ${feed.matches.length} fixtures (${multiSourceMatches} multi-source, ${trapAlerts} traps, ${chaosMatches} chaos, ${steamConfirmed} steam) via ${anchor} in ${Date.now() - started}ms`,
+);
+console.log(
+  `SportyBet ${results.sportybet?.ok ? 'ok' : 'fallback'}: ${results.sportybet?.count || 0} fixtures in ${results.sportybet?.ms || 0}ms`,
+);
+console.log(
+  `Odds coverage: 1X2 ${coverage.oneXtwo}/${coverage.total} (${coverage.oneXtwoPct}%), O/U 2.5 ${coverage.ou25}/${coverage.total} (${coverage.ou25Pct}%), BTTS ${coverage.btts}/${coverage.total} (${coverage.bttsPct}%), DC ${coverage.doubleChance}/${coverage.total} (${coverage.doubleChancePct}%)`,
 );
 console.log(
   `Sources ${liveSources.length}/${adapters.length} live, ${independentVoices} independent voices`,
@@ -253,6 +246,8 @@ function toPublicMatch(row, sourceWeights) {
     awayLogo: row.awayLogo || espn?.awayLogo || null,
     form: espn?.form || null,
     odds: row.odds || {},
+    oddsSources: row.oddsSources || null,
+    oddsMeta: row.oddsMeta || null,
     implied: row.implied || consensus.sportyImplied,
     sourceCount,
     contributingSources: Object.keys(row.sources),

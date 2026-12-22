@@ -62,6 +62,7 @@ test('discovers drop-in adapters from the plugin registry', async () => {
   const adapters = await loadRegistry();
   const ids = adapters.map((adapter) => adapter.id);
   assert.ok(ids.includes('sportybet'));
+  assert.ok(ids.includes('pinnacle'));
   assert.ok(ids.includes('footystats'));
   assert.ok(adapters.length >= 110);
   assert.ok(adapters.some((adapter) => adapter.id === 'clubelo'));

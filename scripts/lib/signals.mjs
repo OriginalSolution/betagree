@@ -212,13 +212,24 @@ export function applyMatchSignals(match, { previousOdds = null } = {}) {
   const trap = detectTrap(match, '1x2');
   const chaosMarket = match.top?.market && match.markets?.[match.top.market] ? match.markets[match.top.market] : match.markets?.['1x2'];
   const chaos = chaosScore(chaosMarket);
-  const steam = detectSteam({
-    currentOdds: match.odds,
-    previousOdds,
-    marketId: match.top?.market,
-    pick: match.top?.pick,
-    sources: match.top?.sources,
-  });
+  const topMarket = match.top?.market;
+  const topKeys = topMarket === 'ou25' ? ['over25', 'under25'] : topMarket === 'btts' ? ['bttsYes', 'bttsNo'] : ['homeWin', 'draw', 'awayWin'];
+  const carriedTop = topKeys.some((key) => match.oddsSources?.[key] === 'carried-forward');
+  const liveSportyTop = match.oddsMeta?.liveSporty !== false && topKeys.every((key) => !match.oddsSources?.[key] || match.oddsSources[key] === 'sportybet');
+  const steam = !carriedTop && liveSportyTop
+    ? detectSteam({
+        currentOdds: match.odds,
+        previousOdds,
+        marketId: match.top?.market,
+        pick: match.top?.pick,
+        sources: match.top?.sources,
+      })
+    : {
+        confirmed: false,
+        status: carriedTop ? 'carried-forward' : 'unavailable',
+        deltaOdds: null,
+        impliedShift: null,
+      };
   return {
     ...match,
     previousOdds: previousOdds || null,

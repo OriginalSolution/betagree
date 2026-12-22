@@ -351,7 +351,12 @@ export function parseSoccerBets(html) {
     const markets = {};
     if (one) markets['1x2'] = one;
     Object.assign(markets, marketsFromScore(match[7], match[8]));
-    if (teams) add(fixtures, teams.home, teams.away, null, markets);
+    const odds = {
+      homeWin: Number(match[3]),
+      draw: Number(match[4]),
+      awayWin: Number(match[6]),
+    };
+    if (teams) add(fixtures, teams.home, teams.away, null, markets, { odds });
   }
   return fixtures;
 }
@@ -729,11 +734,15 @@ export function parseAmazingStakes(html) {
     const odds = [...row.matchAll(/<small>([1X2])<\/small>([\d.]+)/g)];
     if (teams.length >= 2) {
       const markets = marketsFromTip(tip, teams[0], teams[1], prob || 0.58);
+      const extracted = {};
       if (odds.length >= 3) {
         const one = probsFromOdds(odds[0][2], odds[1][2], odds[2][2]);
         if (one) markets['1x2'] = one;
+        extracted.homeWin = Number(odds[0][2]);
+        extracted.draw = Number(odds[1][2]);
+        extracted.awayWin = Number(odds[2][2]);
       }
-      add(fixtures, teams[0], teams[1], null, markets);
+      add(fixtures, teams[0], teams[1], null, markets, Object.keys(extracted).length ? { odds: extracted } : undefined);
     }
   }
   return fixtures;
