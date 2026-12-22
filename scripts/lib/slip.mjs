@@ -82,26 +82,41 @@ function legFromMatch(match, profile) {
   if ((top.agreement || 0) < profile.minAgreement) return null;
   if (profile.requireEdge && !(top.valueEdge >= 0.01)) return null;
   const odds = Number(top.sportyOdds);
-  if (!Number.isFinite(odds) || odds < profile.minOdds || odds > profile.maxOdds) return null;
+  const dcOdds = profile.id === 'safe' ? Number(match.dcAlternative?.odds) : NaN;
+  const dcFits = Number.isFinite(dcOdds) && dcOdds >= profile.minOdds && dcOdds <= profile.maxOdds;
+  if ((!Number.isFinite(odds) || odds < profile.minOdds || odds > profile.maxOdds) && !dcFits) return null;
   if (match.trap?.alert || match.chaos?.high) return null;
+  if (match.highVig || match.excludeFromSlips || match.pricingEdge?.excludeFromSlips) return null;
+  if (match.pricingEdge?.flags?.counter || match.pricingEdge?.flags?.vetoed) return null;
+  if (match.pricingEdge?.flags?.cupRotation && isFragileSlipPick(match)) return null;
   const edgeBoost = Math.max(top.valueEdge || 0, 0);
+  const dc = profile.id === 'safe' ? match.dcAlternative : null;
+  const useDc = Boolean(dc && Number.isFinite(dc.odds) && dc.odds >= profile.minOdds && dc.odds <= profile.maxOdds);
   return {
     matchId: match.id,
     home: match.home,
     away: match.away,
     league: match.league,
     kickoff: match.kickoff,
-    market: top.market,
-    pick: top.pick,
-    label: top.label,
-    odds,
+    market: useDc ? 'dc' : top.market,
+    pick: useDc ? dc.pick : top.pick,
+    label: useDc ? dc.label : top.label,
+    odds: useDc ? dc.odds : odds,
     agreement: top.agreement,
     sources: top.sources,
     agreeing: top.agreeing,
-    blendedPick: top.blendedPick,
+    blendedPick: useDc && dc.fair != null ? dc.fair : top.blendedPick,
     valueEdge: top.valueEdge,
     score: (top.agreement || 0) * 100 + (top.sources || 0) + edgeBoost * 40,
   };
+}
+
+function isFragileSlipPick(match) {
+  const top = match?.top;
+  if (!top?.market || !top?.pick) return false;
+  if (top.market === '1x2') return true;
+  if (top.market === 'ou25' && top.pick === 'under') return true;
+  return false;
 }
 
 function round2(value) {

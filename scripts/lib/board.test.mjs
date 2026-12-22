@@ -13,12 +13,12 @@ test('parses SportyBet 1X2, O/U 2.5, BTTS, and Double Chance markets', () => {
     { id: '1', outcomes: [{ desc: 'Home', odds: '2.10' }, { desc: 'Draw', odds: '3.20' }, { desc: 'Away', odds: '3.40' }] },
     { id: '18', specifier: 'total=2.5', outcomes: [{ desc: 'Over 2.5', odds: '1.90' }, { desc: 'Under 2.5', odds: '1.95' }] },
     { id: '29', outcomes: [{ desc: 'Yes', odds: '1.80' }, { desc: 'No', odds: '2.00' }] },
-    { id: '10', outcomes: [{ desc: 'Home or Draw', odds: '1.30' }, { desc: 'Home or Away', odds: '1.28' }, { desc: 'Draw or Away', odds: '1.55' }] },
+    { id: '10', outcomes: [{ id: '9', desc: 'Home or Draw', odds: '1.30' }, { id: '10', desc: 'Home or Away', odds: '1.28' }, { id: '11', desc: 'Draw or Away', odds: '1.55' }] },
   ]);
   assert.equal(row.odds.homeWin, 2.1);
   assert.equal(row.odds.over25, 1.9);
   assert.equal(row.odds.bttsYes, 1.8);
-  assert.equal(row.odds.dc1X, 1.3);
+  assert.equal(row.odds.dc1x, 1.3);
   assert.equal(row.odds.dc12, 1.28);
   assert.equal(row.odds.dcX2, 1.55);
 });
@@ -100,16 +100,16 @@ test('fills missing markets from ESPN, other adapters, and previous odds', () =>
     },
   };
   const filled = fillMatchOdds(match, {
-    previousMatches: [{ id: 'm1', home: 'Hull City', away: 'Leeds United', kickoff, odds: { dc1X: 1.33, dcX2: 1.62, dc12: 1.29 } }],
+    previousMatches: [{ id: 'm1', home: 'Hull City', away: 'Leeds United', kickoff, odds: { dc1x: 1.33, dcX2: 1.62, dc12: 1.29 } }],
   });
   assert.equal(filled.odds.homeWin, 2.2);
   assert.equal(filled.odds.draw, 3.3);
   assert.equal(filled.odds.over25, 1.85);
   assert.equal(filled.odds.bttsYes, 1.7);
-  assert.equal(filled.odds.dc1X, 1.33);
+  assert.equal(filled.odds.dc1x, 1.33);
   assert.equal(filled.oddsSources.draw, 'espn');
   assert.equal(filled.oddsSources.bttsYes, 'pinnacle');
-  assert.equal(filled.oddsSources.dc1X, 'carried-forward');
+  assert.equal(filled.oddsSources.dc1x, 'carried-forward');
   assert.equal(filled.oddsMeta.carriedForward, true);
 
   const coverage = oddsCoverage([filled]);

@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixtureSimilarity, normalizeTeam, teamSimilarity, withinKickoffWindow } from './normalize.mjs';
 import { matchFixture } from './match.mjs';
-import { blendProbs, consensusForMarket, valueEdge } from './consensus.mjs';
-import { impliedFromDecimal, impliedFromOdds } from './odds.mjs';
+import { attachDcAlternative, blendProbs, consensusForMarket, fairImpliedProbs, valueEdge } from './consensus.mjs';
+import { impliedFromDecimal, impliedFromOdds, vig1x2 } from './odds.mjs';
+import { selectTopLocks } from './locks.mjs';
+import { gradeMarketPick } from './results.mjs';
 import { loadRegistry } from '../adapters/registry.mjs';
 
 test('normalizes accents, club prefixes, and aliases', () => {
@@ -108,3 +110,70 @@ test('blends source probabilities with configurable weights', () => {
   assert.ok(Math.abs(blended.under - 0.4) < 1e-9);
   assert.equal(impliedFromDecimal(2), 0.5);
 });
+
+test('prices value edge from vig-free fair probabilities rather than raw 1/odds', () => {
+  const odds = { homeWin: 2.1, draw: 3.6, awayWin: 3.4 };
+  const fair = fairImpliedProbs(odds);
+  const raw = 1 / 2.1;
+  assert.ok(fair['1x2'].home < raw);
+  const match = {
+    odds,
+    sources: {
+      statarea: { markets: { '1x2': { pick: 'home', probs: { home: 0.5, draw: 0.27, away: 0.23 } } } },
+      zulubet: { markets: { '1x2': { pick: 'home', probs: { home: 0.48, draw: 0.28, away: 0.24 } } } },
+    },
+  };
+  const market = consensusForMarket(match, '1x2', { '1x2': { home: raw, draw: 1 / 3.6, away: 1 / 3.4 } });
+  assert.equal(market.sportyImplied, Math.round(fair['1x2'].home * 10000) / 10000);
+  assert.ok(Math.abs(market.valueEdge - (market.blended.home - fair['1x2'].home)) < 0.0002);
+});
+
+test('keeps negative-edge chalk and thin coverage out of Top Consensus Locks', () => {
+  const today = '2026-11-1';
+  const localDay = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  const kickoff = '2026-12-02T18:00:00.000Z';
+  const locks = selectTopLocks([
+    lockMatch('mansfield', 'Mansfield Town', 0.76, 17, -0.0278, kickoff),
+    lockMatch('thin', 'Thin', 0.9, 2, 0.04, kickoff),
+    lockMatch('solid', 'Solid', 0.8, 6, 0.03, kickoff),
+    lockMatch('value', 'Value', 0.7, 5, 0.05, kickoff),
+    { ...lockMatch('vig', 'Vig', 0.88, 8, 0.04, kickoff), highVig: true },
+  ], { today: localDay(new Date(kickoff)), localDay });
+  assert.deepEqual(locks.map((row) => row.id), ['value', 'solid']);
+  assert.ok(!locks.some((row) => row.id === 'mansfield' || row.id === 'thin' || row.id === 'vig'));
+});
+
+test('falls back to two-source locks when the slate has no 3-source coverage', () => {
+  const localDay = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  const kickoff = '2026-12-02T18:00:00.000Z';
+  const locks = selectTopLocks([
+    lockMatch('a', 'A', 0.8, 2, 0.02, kickoff),
+    lockMatch('b', 'B', 0.7, 2, 0.01, kickoff),
+  ], { today: localDay(new Date(kickoff)), localDay });
+  assert.equal(locks.length, 2);
+});
+
+test('exposes a Double Chance alternative and grades it from the score', () => {
+  const match = attachDcAlternative({
+    home: 'Mansfield Town',
+    away: 'Leyton Orient London',
+    odds: { homeWin: 2.1, draw: 3.6, awayWin: 3.4, dc1x: 1.32, dcX2: 1.7 },
+    fair1x2: vig1x2({ homeWin: 2.1, draw: 3.6, awayWin: 3.4 }).fair,
+    markets: { '1x2': { blended: { home: 0.43, draw: 0.3, away: 0.27 } } },
+    top: { market: '1x2', pick: 'home', agreement: 0.76, blendedPick: 0.43, sources: 17 },
+  });
+  assert.equal(match.dcAlternative.pick, 'dc1x');
+  assert.equal(match.dcAlternative.odds, 1.32);
+  assert.equal(gradeMarketPick('dc', 'dc1x', { home: 1, away: 1 }).won, true);
+  assert.equal(gradeMarketPick('dc', 'dc1x', { home: 0, away: 1 }).won, false);
+});
+
+function lockMatch(id, home, agreement, sources, valueEdge, kickoff) {
+  return {
+    id,
+    home,
+    away: 'Away',
+    kickoff,
+    top: { market: '1x2', pick: 'home', agreement, sources, valueEdge, sportyOdds: 1.8 },
+  };
+}

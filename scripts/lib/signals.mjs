@@ -7,7 +7,10 @@ export const CHAOS_AGREEMENT_MAX = 0.67;
 export const CHAOS_ENTROPY_MIN = 0.7;
 export const STEAM_ODDS_DROP = 0.08;
 export const STEAM_IMPLIED_SHIFT = 0.025;
-export const AUTO_WEIGHT_MIN_GRADED = 8;
+export const AUTO_WEIGHT_MIN_GRADED = 15;
+export const AUTO_WEIGHT_PRIOR_STRENGTH = 15;
+export const AUTO_WEIGHT_PRIOR_HIT_RATE = 0.5;
+export const TOP_MODEL_MIN_GRADED = 8;
 export const TOP_MODEL_HIT_RATE = 0.55;
 
 const MARKET_KEYS = {
@@ -175,7 +178,22 @@ export function outcomeForMarket(marketId, score) {
   if (marketId === '1x2') return home > away ? 'home' : home < away ? 'away' : 'draw';
   if (marketId === 'ou25') return home + away > 2.5 ? 'over' : 'under';
   if (marketId === 'btts') return home > 0 && away > 0 ? 'yes' : 'no';
+  if (marketId === 'dc') return home > away ? 'dc1x' : home < away ? 'dcX2' : 'dc1x';
   return null;
+}
+
+export function pickWins(marketId, pick, score) {
+  const home = Number(score?.home);
+  const away = Number(score?.away);
+  if (!Number.isFinite(home) || !Number.isFinite(away) || !pick) return null;
+  if (marketId === 'dc') {
+    if (pick === 'dc1x' || pick === '1X' || pick === '1x') return home >= away;
+    if (pick === 'dcX2' || pick === 'X2' || pick === 'x2') return away >= home;
+    if (pick === 'dc12' || pick === '12') return home !== away;
+    return null;
+  }
+  const outcome = outcomeForMarket(marketId, score);
+  return outcome == null ? null : pick === outcome;
 }
 
 export function brierScore(probs, outcome, keys) {
@@ -195,7 +213,10 @@ export function brierScore(probs, outcome, keys) {
 export function autoWeight(baseWeight, stats, { minGraded = AUTO_WEIGHT_MIN_GRADED } = {}) {
   const base = Number(baseWeight) > 0 ? Number(baseWeight) : 1;
   if (!stats || !(stats.graded >= minGraded) || stats.hitRate == null) return round4(base);
-  let factor = 0.75 + stats.hitRate * 0.5;
+  const wins = Number.isFinite(stats.wins) ? Number(stats.wins) : stats.hitRate * stats.graded;
+  const posterior = (wins + AUTO_WEIGHT_PRIOR_HIT_RATE * AUTO_WEIGHT_PRIOR_STRENGTH)
+    / (stats.graded + AUTO_WEIGHT_PRIOR_STRENGTH);
+  let factor = 0.7 + posterior * 0.6;
   if (stats.brier != null) {
     if (stats.brier <= 0.22) factor *= 1.05;
     else if (stats.brier >= 0.35) factor *= 0.92;
@@ -204,7 +225,7 @@ export function autoWeight(baseWeight, stats, { minGraded = AUTO_WEIGHT_MIN_GRAD
   return round4(Math.min(base * 1.45, Math.max(base * 0.6, next)));
 }
 
-export function isTopModel(stats, { minGraded = AUTO_WEIGHT_MIN_GRADED, minHitRate = TOP_MODEL_HIT_RATE } = {}) {
+export function isTopModel(stats, { minGraded = TOP_MODEL_MIN_GRADED, minHitRate = TOP_MODEL_HIT_RATE } = {}) {
   return Boolean(stats && stats.graded >= minGraded && stats.hitRate != null && stats.hitRate >= minHitRate);
 }
 

@@ -34,6 +34,36 @@ export async function pullFinishedResults({ daysBack = 2 } = {}) {
   return [...byId.values()];
 }
 
+export function gradeMarketPick(marketId, pick, score) {
+  const home = Number(score?.home);
+  const away = Number(score?.away);
+  if (!Number.isFinite(home) || !Number.isFinite(away) || !pick) return null;
+  if (marketId === '1x2') {
+    const outcome = home > away ? 'home' : home < away ? 'away' : 'draw';
+    return { outcome, won: pick === outcome };
+  }
+  if (marketId === 'ou25') {
+    const outcome = home + away > 2.5 ? 'over' : 'under';
+    return { outcome, won: pick === outcome };
+  }
+  if (marketId === 'btts') {
+    const outcome = home > 0 && away > 0 ? 'yes' : 'no';
+    return { outcome, won: pick === outcome };
+  }
+  if (marketId === 'dc') {
+    const won = pick === 'dc1x' || pick === '1X' || pick === '1x'
+      ? home >= away
+      : pick === 'dcX2' || pick === 'X2' || pick === 'x2'
+        ? away >= home
+        : pick === 'dc12' || pick === '12'
+          ? home !== away
+          : null;
+    if (won == null) return null;
+    return { outcome: home > away ? 'dc1x' : home < away ? 'dcX2' : 'draw', won };
+  }
+  return null;
+}
+
 export function parseFinished(event) {
   const competition = event?.competitions?.[0];
   const status = event?.status?.type || competition?.status?.type;

@@ -1,5 +1,5 @@
 import { matchFixture, clusterFixtures } from './match.mjs';
-import { impliedFromOdds } from './odds.mjs';
+import { applyVigGate, impliedFromOdds } from './odds.mjs';
 
 export const ODDS_KEYS = [
   'homeWin',
@@ -9,7 +9,7 @@ export const ODDS_KEYS = [
   'under25',
   'bttsYes',
   'bttsNo',
-  'dc1X',
+  'dc1x',
   'dcX2',
   'dc12',
 ];
@@ -18,7 +18,7 @@ const MARKET_KEYS = {
   '1x2': ['homeWin', 'draw', 'awayWin'],
   ou25: ['over25', 'under25'],
   btts: ['bttsYes', 'bttsNo'],
-  dc: ['dc1X', 'dcX2', 'dc12'],
+  dc: ['dc1x', 'dcX2', 'dc12'],
 };
 
 const BOOKMAKER_ORDER = ['sportybet', 'espn', 'pinnacle'];
@@ -172,7 +172,7 @@ export function fillMatchOdds(match, { previousMatches = [], previousHistory = {
     || MARKET_KEYS.ou25.every((key) => sources[key] === 'sportybet')
     || MARKET_KEYS.btts.every((key) => sources[key] === 'sportybet');
 
-  return {
+  const filled = {
     ...match,
     odds,
     implied: impliedFromMatchOdds(odds, match.implied),
@@ -184,6 +184,7 @@ export function fillMatchOdds(match, { previousMatches = [], previousHistory = {
       primary: primaryOddsSource({ ...match, odds, oddsSources: sources }),
     },
   };
+  return applyVigGate(filled);
 }
 
 export function impliedFromMatchOdds(odds, fallback = null) {
