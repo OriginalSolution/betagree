@@ -63,13 +63,34 @@ test('discovers drop-in adapters from the plugin registry', async () => {
   const ids = adapters.map((adapter) => adapter.id);
   assert.ok(ids.includes('sportybet'));
   assert.ok(ids.includes('footystats'));
-  assert.ok(adapters.length >= 10);
+  assert.ok(adapters.length >= 30);
   for (const adapter of adapters) {
     assert.equal(typeof adapter.pull, 'function');
     assert.ok(adapter.name);
     assert.ok(adapter.category);
     assert.ok(adapter.weight > 0);
   }
+});
+
+test('sister sites share one group vote instead of double-counting', () => {
+  const match = {
+    odds: { homeWin: 2.1, draw: 3.3, awayWin: 3.6 },
+    sources: {
+      predictz: { sisterGroup: 'predictz_windrawwin', markets: { '1x2': { pick: 'home', probs: { home: 0.62, draw: 0.2, away: 0.18 } } } },
+      windrawwin: { sisterGroup: 'predictz_windrawwin', markets: { '1x2': { pick: 'home', probs: { home: 0.6, draw: 0.22, away: 0.18 } } } },
+      statarea: { markets: { '1x2': { pick: 'away', probs: { home: 0.3, draw: 0.25, away: 0.45 } } } },
+    },
+  };
+  const market = consensusForMarket(
+    match,
+    '1x2',
+    { '1x2': impliedFromOdds({ home: 2.1, draw: 3.3, away: 3.6 }) },
+    { predictz: 1, windrawwin: 1, statarea: 1 },
+  );
+  assert.equal(market.sources, 2);
+  assert.equal(market.sourceVotes, 3);
+  assert.equal(market.pick, 'home');
+  assert.equal(market.breakdown.length, 3);
 });
 
 test('blends source probabilities with configurable weights', () => {

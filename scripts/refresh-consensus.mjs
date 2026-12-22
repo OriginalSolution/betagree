@@ -19,7 +19,11 @@ await Promise.all(
         ms: Date.now() - t0,
         error: null,
         region: payload.region || null,
-        fixtures: payload.fixtures.map((fixture) => ({ ...fixture, name: adapter.name })),
+        fixtures: payload.fixtures.map((fixture) => ({
+          ...fixture,
+          name: adapter.name,
+          sisterGroup: adapter.sisterGroup || null,
+        })),
       };
       console.log(`✓ ${adapter.name}: ${payload.fixtures.length} fixtures in ${Date.now() - t0}ms`);
     } catch (error) {
@@ -95,7 +99,7 @@ const feed = {
   fetchedAt: new Date().toISOString(),
   anchor,
   weights,
-  registry: adapters.map(({ id, name, category, weight }) => ({ id, name, category, weight })),
+  registry: adapters.map(({ id, name, category, weight, sisterGroup }) => ({ id, name, category, weight, sisterGroup })),
   sources: Object.fromEntries(
     adapters.map((adapter) => {
       const row = results[adapter.id] || { ok: false, count: 0, ms: 0, error: 'Not run' };
@@ -105,6 +109,7 @@ const feed = {
           name: adapter.name,
           category: adapter.category,
           weight: adapter.weight,
+          sisterGroup: adapter.sisterGroup || null,
           ok: row.ok,
           count: row.count,
           ms: row.ms,

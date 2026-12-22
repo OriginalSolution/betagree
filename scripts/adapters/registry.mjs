@@ -2,7 +2,7 @@ import { readdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const SKIP = new Set(['registry.mjs']);
+const SKIP = new Set(['registry.mjs', 'blocked.mjs']);
 
 export async function loadRegistry() {
   const dir = dirname(fileURLToPath(import.meta.url));
@@ -24,6 +24,7 @@ export async function loadRegistry() {
       name: mod.meta?.name || id,
       category: mod.meta?.category || 'statistical model',
       weight: Number(mod.meta?.weight) > 0 ? Number(mod.meta.weight) : 1,
+      sisterGroup: mod.meta?.sisterGroup || null,
       file,
       pull,
     });

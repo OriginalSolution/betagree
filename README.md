@@ -6,7 +6,7 @@ Live football consensus analytics for [betagree.com](https://betagree.com). The 
 
 `scripts/refresh-consensus.mjs` loads every adapter in `scripts/adapters/` through the plugin registry. Adding another prediction site only requires dropping in a new adapter file that exports `meta` and `pull()`.
 
-Current adapters: SportyBet, ESPN / DraftKings, Statarea, ZuluBet, NVtips, FootballPredictions.ai, Vitibet, OLBG, SportyTrader, and FootyStats. FootyStats uses a Python `curl_cffi` helper and is skipped cleanly when that helper or the site is unavailable. Any blocked or timed-out source is skipped. Fixtures are anchored on SportyBet, with ESPN and clustered fallbacks if SportyBet is unreachable.
+The registry currently includes the original feeds plus Wave 1 and Wave 2 sources such as BetMines, Forebet, BetStudy, ProSoccer, Predicd, Betimate, Oddspedia, NerdyTips, PredictZ, PrimaTips, and other verified tip pages. Cloudflare-fronted sources use a Python `curl_cffi` helper and are skipped cleanly when blocked. Sister-site groups share one vote weight so correlated clones are not double-counted. Fixtures are anchored on SportyBet, with ESPN and clustered fallbacks if SportyBet is unreachable.
 
 The GitHub Pages workflow refreshes `public/data/consensus.json` every 60 minutes and falls back to the last verified live feed at `https://betagree.com/data/consensus.json`.
 

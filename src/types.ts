@@ -5,6 +5,7 @@ export type SourceHealth = {
   name: string;
   category?: SourceCategory;
   weight?: number;
+  sisterGroup?: string | null;
   ok: boolean;
   count: number;
   ms: number;

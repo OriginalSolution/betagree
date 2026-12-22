@@ -32,6 +32,7 @@ export function consensusForMarket(match, marketId, sportyImplied, weights) {
       probs,
       predictedScore: market.predictedScore || source.predictedScore || null,
       weight: sourceWeight(sourceId, weights),
+      sisterGroup: source?.sisterGroup || null,
     });
   }
 
@@ -39,11 +40,12 @@ export function consensusForMarket(match, marketId, sportyImplied, weights) {
     return emptyMarket(marketId, sportyImplied);
   }
 
+  const grouped = collapseSisterGroups(contributions, spec.keys);
   const votes = Object.fromEntries(spec.keys.map((key) => [key, 0]));
-  for (const row of contributions) votes[row.pick] += row.weight;
+  for (const row of grouped) votes[row.pick] += row.weight;
   const pick = spec.keys.reduce((best, key) => (votes[key] > votes[best] ? key : best), spec.keys[0]);
-  const agreeing = contributions.filter((row) => row.pick === pick).length;
-  const blended = blendProbs(contributions, spec.keys);
+  const agreeing = grouped.filter((row) => row.pick === pick).length;
+  const blended = blendProbs(grouped, spec.keys);
   const blendedPick = blended?.[pick] ?? null;
   const impliedPick = sportyImplied?.[marketId]?.[pick] ?? impliedFromOdds(oddsForMarket(match.odds, marketId))?.[pick] ?? null;
   const valueEdge = blendedPick != null && impliedPick != null ? blendedPick - impliedPick : null;
@@ -52,9 +54,10 @@ export function consensusForMarket(match, marketId, sportyImplied, weights) {
     market: marketId,
     pick,
     label: spec.labels[pick],
-    agreement: round4(agreeing / contributions.length),
+    agreement: round4(agreeing / grouped.length),
     agreeing,
-    sources: contributions.length,
+    sources: grouped.length,
+    sourceVotes: contributions.length,
     blended,
     blendedPick: round4(blendedPick),
     sportyImplied: round4(impliedPick),
@@ -73,6 +76,33 @@ export function consensusForMarket(match, marketId, sportyImplied, weights) {
       predictedScore: row.predictedScore,
     })),
   };
+}
+
+export function collapseSisterGroups(contributions, keys) {
+  const groups = new Map();
+  for (const row of contributions) {
+    const key = row.sisterGroup || `source:${row.source}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  return [...groups.entries()].map(([group, members]) => {
+    if (members.length === 1) return members[0];
+    const votes = Object.fromEntries(keys.map((key) => [key, 0]));
+    for (const member of members) votes[member.pick] += member.weight;
+    const pick = keys.reduce((best, key) => (votes[key] > votes[best] ? key : best), keys[0]);
+    const probs = blendProbs(members, keys);
+    return {
+      source: group,
+      name: members.map((member) => member.name).join(' + '),
+      pick,
+      probability: probs?.[pick] ?? members[0].probability,
+      probs,
+      predictedScore: members.find((member) => member.predictedScore)?.predictedScore || null,
+      weight: Math.max(...members.map((member) => member.weight)),
+      sisterGroup: group,
+      members: members.map((member) => member.source),
+    };
+  });
 }
 
 export function blendProbs(contributions, keys) {
