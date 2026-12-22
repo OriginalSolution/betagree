@@ -4,13 +4,64 @@ import { ChevronDown, Search } from 'lucide-react';
 import { buildSlip, removeLeg, replaceLeg, RISK_PROFILES, type Slip } from '../scripts/lib/slip';
 import { applyPricingEdge, betKingsMatches, feedNotice, gmtDate, normalizePricingEdgeFeed, type PricingEdgeFeed, type PricingEdgeLeg } from '../scripts/lib/pricing-edge';
 import { selectTopLocks } from '../scripts/lib/locks';
-import type { ConsensusFeed, MarketConsensus, MarketId, MatchCard } from './types';
+import type { BookedFeed, ConsensusFeed, MarketConsensus, MarketFilter, MarketId, MatchCard } from './types';
 import './styles.css';
 
-type MarketFilter = 'all' | MarketId;
 type DateFilter = 'today' | 'tomorrow' | 'all';
 type Tab = 'today' | 'tomorrow' | 'value' | 'betex' | 'betkings' | 'slip' | 'skip' | 'sources' | 'results';
 type FeedChip = 'all' | 'trap' | 'steam' | 'top';
+
+const MARKET_FILTERS: { id: MarketFilter; label: string }[] = [
+  { id: 'all', label: 'All / Top Locks' },
+  { id: '1x2', label: '1X2' },
+  { id: 'dc', label: 'Double Chance' },
+  { id: 'dnb', label: 'Draw No Bet' },
+  { id: 'ou15', label: 'O/U 1.5' },
+  { id: 'ou25', label: 'O/U 2.5' },
+  { id: 'ou35', label: 'O/U 3.5' },
+  { id: 'btts', label: 'BTTS' },
+  { id: 'ht', label: '1st Half' },
+  { id: 'team', label: 'Team Goals' },
+  { id: 'combos', label: 'Combos' },
+];
+
+const FILTER_MARKETS: Record<MarketFilter, MarketId[]> = {
+  all: ['1x2', 'dc', 'ou25', 'btts'],
+  '1x2': ['1x2'],
+  dc: ['dc'],
+  dnb: ['dnb'],
+  ou15: ['ou15'],
+  ou25: ['ou25'],
+  ou35: ['ou35'],
+  btts: ['btts'],
+  ht: ['ht1x2', 'htdc', 'htou05', 'htou15'],
+  team: ['homeOu05', 'homeOu15', 'awayOu05', 'awayOu15'],
+  combos: ['combo1x2Btts', 'comboOu25Btts', 'combo1x2Ou25', 'comboDcBtts', 'comboDcOu15', 'comboDcOu25'],
+};
+
+const CARD_MARKETS: { id: MarketId; label: string }[] = [
+  { id: '1x2', label: '1X2' },
+  { id: 'dc', label: 'DC' },
+  { id: 'dnb', label: 'DNB' },
+  { id: 'ou15', label: 'O1.5' },
+  { id: 'ou25', label: 'O2.5' },
+  { id: 'ou35', label: 'O3.5' },
+  { id: 'btts', label: 'BTTS' },
+  { id: 'ht1x2', label: 'HT 1X2' },
+  { id: 'htdc', label: 'HT DC' },
+  { id: 'htou05', label: 'HT 0.5' },
+  { id: 'htou15', label: 'HT 1.5' },
+  { id: 'homeOu05', label: 'Home 0.5' },
+  { id: 'homeOu15', label: 'Home 1.5' },
+  { id: 'awayOu05', label: 'Away 0.5' },
+  { id: 'awayOu15', label: 'Away 1.5' },
+  { id: 'combo1x2Btts', label: '1X2+BTTS' },
+  { id: 'comboOu25Btts', label: 'O2.5+BTTS' },
+  { id: 'combo1x2Ou25', label: '1X2+O2.5' },
+  { id: 'comboDcBtts', label: 'DC+BTTS' },
+  { id: 'comboDcOu15', label: 'DC+O1.5' },
+  { id: 'comboDcOu25', label: 'DC+O2.5' },
+];
 
 function App() {
   const [feed, setFeed] = useState<ConsensusFeed | null>(null);
@@ -169,6 +220,7 @@ function App() {
                   <h2>Top Consensus <em>Locks</em> Today</h2>
                   <span>{new Date(feed.fetchedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · highest model agreement</span>
                 </div>
+                <BookingBar feed={feed.bookedFeeds?.locks} onCopy={copyText} />
                 <section className="spot">
                   {locks.map((match, index) => <LockCard key={match.id} match={match} rank={index + 1} gold={index === 2} />)}
                   {!locks.length && <div className="empty">No multi-source locks in the current feed.</div>}
@@ -185,10 +237,15 @@ function App() {
 
             <div className="chips">
               <span className="lbl">{tab === 'skip' ? 'Chaos Feed' : 'Match Feed'}</span>
-              <button className={market === 'all' && !valueOnly && minAgreement === 0 ? 'chip on' : 'chip'} onClick={() => { setMarket('all'); setMinAgreement(0); setValueOnly(false); }}>All</button>
-              <button className={market === '1x2' ? 'chip on' : 'chip'} onClick={() => setMarket('1x2')}>1X2</button>
-              <button className={market === 'ou25' ? 'chip on' : 'chip'} onClick={() => setMarket('ou25')}>O2.5</button>
-              <button className={market === 'btts' ? 'chip on' : 'chip'} onClick={() => setMarket('btts')}>BTTS</button>
+              {MARKET_FILTERS.map((row) => (
+                <button
+                  key={row.id}
+                  className={market === row.id && !valueOnly && minAgreement === 0 ? 'chip on' : 'chip'}
+                  onClick={() => { setMarket(row.id); setMinAgreement(0); if (row.id !== 'all') setValueOnly(false); }}
+                >
+                  {row.label}
+                </button>
+              ))}
               <button className={minAgreement === 80 ? 'chip y on' : 'chip y'} onClick={() => setMinAgreement(minAgreement === 80 ? 0 : 80)}>80%+ Only</button>
               <button className={valueOnly ? 'chip y on' : 'chip y'} onClick={() => setValueOnly((value) => !value)}>Value Edge</button>
               <button className={chip === 'trap' ? 'chip trap on' : 'chip trap'} onClick={() => setChip(chip === 'trap' ? 'all' : 'trap')}>Trap Alert</button>
@@ -205,6 +262,7 @@ function App() {
             {chip === 'top' && !topModelsReady && <p className="baseline">Collecting baseline — Top Models Only unlocks after sources accumulate graded results.</p>}
             {chip === 'steam' && feed.history?.odds !== 'collecting' && <p className="baseline">Steam Confirmed appears only after SportyBet odds shorten meaningfully in the consensus direction.</p>}
 
+            <BookingBar feed={feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]} onCopy={copyText} />
             <p className="count">{visible.length} {visible.length === 1 ? 'match' : 'matches'}</p>
             {!visible.length && <div className="empty">{emptyFeedMessage(tab, chip)}</div>}
             <section className="feed">
@@ -215,7 +273,8 @@ function App() {
                   market={market}
                   open={expanded === match.id}
                   onToggle={() => setExpanded(expanded === match.id ? null : match.id)}
-                  onCopy={() => copyText(matchShareText(match, market), 'Pick copied')}
+                  booked={feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]}
+                  onCopy={() => copyText(matchShareText(match, market, feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]), 'Pick copied')}
                 />
               ))}
             </section>
@@ -244,9 +303,18 @@ function App() {
               ))}
               <button className="chip on" onClick={() => generateSlip(Number(customTarget) || targetOdds, profile)}>Build slip</button>
             </div>
+            <div className="acca-books">
+              {Object.values(RISK_PROFILES).map((row) => (
+                <article className="acca-card" key={row.id}>
+                  <b>{row.label}</b>
+                  <BookingBar feed={feed.bookedFeeds?.[`acca-${row.id}`]} onCopy={copyText} />
+                </article>
+              ))}
+            </div>
             {!slip && <div className="empty">Choose a target multiplier and risk profile, then build a slip from live consensus.</div>}
             {slip && (
               <div className="slip">
+                <BookingBar feed={bookedSlipFeed(feed.bookedFeeds, slip)} onCopy={copyText} />
                 <div className="slip-sum">
                   <div><span>Combined odds</span><b>{slip.combinedOdds?.toFixed(2) ?? '—'}</b></div>
                   <div><span>Blended win</span><b>{slip.blendedWin == null ? '—' : `${Math.round(slip.blendedWin * 1000) / 10}%`}</b></div>
@@ -265,7 +333,7 @@ function App() {
                     </div>
                   </article>
                 ))}
-                {!!slip.legs.length && <ShareRow text={slipShareText(slip)} onCopy={() => copyText(slipShareText(slip), 'Slip copied')} copyLabel="Copy Slip" />}
+                {!!slip.legs.length && <ShareRow text={slipShareText(slip, bookedSlipFeed(feed.bookedFeeds, slip))} onCopy={() => copyText(slipShareText(slip, bookedSlipFeed(feed.bookedFeeds, slip)), 'Slip copied')} copyLabel="Copy Slip" />}
               </div>
             )}
           </section>
@@ -366,9 +434,15 @@ function LockCard({ match, rank, gold }: { match: MatchCard; rank: number; gold?
   );
 }
 
-function FeedCard({ match, market, open, onToggle, onCopy }: { match: MatchCard; market: MarketFilter; open: boolean; onToggle: () => void; onCopy: () => void }) {
+function FeedCard({ match, market, booked, open, onToggle, onCopy }: { match: MatchCard; market: MarketFilter; booked?: BookedFeed | null; open: boolean; onToggle: () => void; onCopy: () => void }) {
   const focus = match.trap?.alert && market === 'all' ? match.markets['1x2'] : marketView(match, market);
-  const dots = focus?.breakdown || [];
+  const [cardMarket, setCardMarket] = useState<MarketId | null>(null);
+  const [showAllMarkets, setShowAllMarkets] = useState(false);
+  const detail = cardMarket ? match.markets[cardMarket] : focus;
+  const headline = open && cardMarket ? detail : focus;
+  const dots = headline?.breakdown || [];
+  const visiblePills = CARD_MARKETS.filter((row) => match.markets[row.id]?.pick);
+  const corePills = visiblePills.filter((row) => ['1x2', 'dc', 'dnb', 'ou15', 'ou25', 'ou35', 'btts'].includes(row.id));
   return (
     <article className="m">
       <button className="card-hit" onClick={onToggle}>
@@ -378,22 +452,38 @@ function FeedCard({ match, market, open, onToggle, onCopy }: { match: MatchCard;
         {match.pricingEdge?.flags?.counter && match.pricingEdge.note && <p className="signal counter-note">{match.pricingEdge.note}</p>}
         {match.pricingEdge?.flags?.cupRotation && match.pricingEdge.note && !match.pricingEdge.flags.counter && <p className="signal">{match.pricingEdge.note}</p>}
         <div className="mr">
-          <span className={focus?.market === '1x2' ? 'mp' : 'mp amb'}>{focus?.label || 'No pick'}</span>
+          <span className={headline?.market === '1x2' ? 'mp' : 'mp amb'}>{headline?.label || 'No pick'}</span>
           <div className="dots">
-            {dots.slice(0, 18).map((row) => <i key={row.source} className={row.pick === focus?.pick ? (focus?.market === '1x2' ? '' : 'y') : 'n'} />)}
+            {dots.slice(0, 18).map((row) => <i key={row.source} className={row.pick === headline?.pick ? (headline?.market === '1x2' ? '' : 'y') : 'n'} />)}
           </div>
-          <span className="ag">{(focus?.sources || 0) < 2 ? '—' : `${Math.round((focus?.agreement || 0) * 100)}%`}</span>
+          <span className="ag">{(headline?.sources || 0) < 2 ? '—' : `${Math.round((headline?.agreement || 0) * 100)}%`}</span>
         </div>
         <div className="mf">
-          <span>{(focus?.sources || 0) < 2 ? 'SportyBet only' : `${focus?.agreeing}/${focus?.sources} models`}</span>
-          <span>SportyBet <b>{focus?.sportyOdds ? focus.sportyOdds.toFixed(2) : '—'}</b></span>
-          <span className="e">{(focus?.sources || 0) < 2 ? '—' : formatEdge(focus?.valueEdge)}</span>
+          <span>{(headline?.sources || 0) < 2 ? 'SportyBet only' : `${headline?.agreeing}/${headline?.sources} models`}</span>
+          <span>SportyBet <b>{headline?.sportyOdds ? headline.sportyOdds.toFixed(2) : '—'}</b></span>
+          <span className="e">{(headline?.sources || 0) < 2 ? '—' : formatEdge(headline?.valueEdge)}</span>
           <ChevronDown size={16} className={open ? 'rot' : ''} />
         </div>
       </button>
       {open && (
         <>
-          <Breakdown match={match} />
+          <div className="market-pills">
+            {(showAllMarkets ? visiblePills : corePills).map((row) => (
+              <button
+                key={row.id}
+                className={((cardMarket || focus?.market) === row.id) ? 'chip on' : 'chip'}
+                onClick={() => setCardMarket(row.id)}
+              >
+                {row.label} · {match.markets[row.id]?.label}{match.markets[row.id]?.sportyOdds ? ` @ ${match.markets[row.id].sportyOdds?.toFixed(2)}` : ''}
+              </button>
+            ))}
+            {visiblePills.length > corePills.length && (
+              <button className="chip" onClick={() => setShowAllMarkets((value) => !value)}>
+                {showAllMarkets ? 'Fewer markets' : 'More markets'}
+              </button>
+            )}
+          </div>
+          <Breakdown match={match} focus={detail} />
           {match.trap?.alert && <p className="signal">{match.trap.reason}</p>}
           {match.steam?.confirmed && <p className="signal">Steam Confirmed · odds {match.steam.deltaOdds} · implied {formatEdge(match.steam.impliedShift)}</p>}
           {match.chaos?.high && <p className="signal">High chaos · disagreement {Math.round((match.chaos.score || 0) * 100)}%</p>}
@@ -401,10 +491,35 @@ function FeedCard({ match, market, open, onToggle, onCopy }: { match: MatchCard;
           {match.pricingEdge?.note && <p className="signal">{match.pricingEdge.note}</p>}
           {match.betKings && <p className="signal">BetKings double consensus · BetAgree {Math.round((match.top?.agreement || 0) * 100)}% · {match.top?.agreeing}/{match.top?.sources} models</p>}
           {match.dcAlternative && <p className="signal">{match.dcAlternative.reason}: {match.dcAlternative.label} @ {match.dcAlternative.odds.toFixed(2)}</p>}
-          <ShareRow text={matchShareText(match, market)} onCopy={onCopy} copyLabel="Copy Pick" />
+          <ShareRow text={matchShareText(match, market, booked)} onCopy={onCopy} copyLabel="Copy Pick" />
         </>
       )}
     </article>
+  );
+}
+
+function BookingBar({ feed, onCopy }: { feed?: BookedFeed | null; onCopy: (text: string, ok: string) => void }) {
+  const [copied, setCopied] = useState(false);
+  if (!feed?.code) return null;
+  return (
+    <div className="book-bar">
+      <div>
+        <span>SportyBet booking code</span>
+        <b>{feed.code}</b>
+        <em>{feed.legCount} legs{feed.combinedOdds != null && feed.combinedOdds < 1000 ? ` · combined ${feed.combinedOdds.toFixed(2)}` : ''}</em>
+      </div>
+      <button
+        className="chip on"
+        onClick={() => {
+          onCopy(feed.code || '', 'Booking code copied');
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 1600);
+        }}
+      >
+        {copied ? 'Copied!' : 'Copy Code'}
+      </button>
+      {feed.loadUrl && <a className="chip on" href={feed.loadUrl} target="_blank" rel="noreferrer">Load on SportyBet</a>}
+    </div>
   );
 }
 
@@ -438,11 +553,12 @@ function ShareRow({ text, onCopy, copyLabel }: { text: string; onCopy: () => voi
   );
 }
 
-function Breakdown({ match }: { match: MatchCard }) {
+function Breakdown({ match, focus }: { match: MatchCard; focus?: MarketConsensus | null }) {
+  const ids = [...new Set([focus?.market, '1x2', 'dc', 'ou25', 'btts'].filter(Boolean))] as MarketId[];
   return (
     <div className="breakdown">
-      {(['1x2', 'ou25', 'btts'] as MarketId[]).map((id) => (
-        <MarketBlock key={id} title={id === '1x2' ? '1X2' : id === 'ou25' ? 'Over/Under 2.5' : 'BTTS'} market={match.markets[id]} />
+      {ids.map((id) => (
+        <MarketBlock key={id} title={CARD_MARKETS.find((row) => row.id === id)?.label || id} market={match.markets[id]} />
       ))}
     </div>
   );
@@ -464,25 +580,27 @@ function MarketBlock({ title, market }: { title: string; market?: MarketConsensu
   );
 }
 
-function matchShareText(match: MatchCard, market: MarketFilter) {
+function matchShareText(match: MatchCard, market: MarketFilter, booked?: BookedFeed | null) {
   const focus = match.trap?.alert && market === 'all' ? match.markets['1x2'] : marketView(match, market);
   const agree = (focus?.sources || 0) < 2 ? 'Single source' : `${Math.round((focus?.agreement || 0) * 100)}% agree · ${focus?.agreeing}/${focus?.sources} models`;
   return [
     `BetAgree · ${match.home} vs ${match.away}`,
     `${focus?.label || 'No pick'} · ${agree}`,
     `SportyBet ${focus?.sportyOdds ? focus.sportyOdds.toFixed(2) : '—'} · edge ${formatEdge(focus?.valueEdge)}`,
+    booked?.code ? `SportyBet code ${booked.code} · ${booked.loadUrl}` : null,
     'https://betagree.com',
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
-function slipShareText(slip: Slip) {
+function slipShareText(slip: Slip, booked?: BookedFeed | null) {
   return [
     'BetAgree Smart Acca',
     ...slip.legs.map((leg, index) => `${index + 1}. ${leg.home} vs ${leg.away} — ${leg.label} @ ${leg.odds.toFixed(2)}`),
     `Combined odds: ${slip.combinedOdds?.toFixed(2) ?? '—'}`,
     `Blended win chance: ${slip.blendedWin == null ? '—' : `${Math.round(slip.blendedWin * 1000) / 10}%`}`,
+    booked?.code ? `SportyBet code ${booked.code} · ${booked.loadUrl}` : null,
     'https://betagree.com',
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
 function topModelAgreement(match: MatchCard, focus: MarketConsensus | null | undefined, topModelIds: string[]) {
@@ -492,8 +610,24 @@ function topModelAgreement(match: MatchCard, focus: MarketConsensus | null | und
 }
 
 function marketView(match: MatchCard, market: MarketFilter) {
-  if (market === 'all') return match.top;
-  return match.markets[market];
+  if (market === 'all') return (match.top?.market && match.markets[match.top.market]) || match.top;
+  const ids = FILTER_MARKETS[market] || [market as MarketId];
+  return ids
+    .map((id) => match.markets[id])
+    .filter((row) => row?.pick)
+    .sort((a, b) => (b.sources || 0) - (a.sources || 0) || (b.agreement || 0) - (a.agreement || 0))[0] || match.markets[ids[0]];
+}
+
+function currentFeedId(tab: Tab, market: MarketFilter, valueOnly: boolean, chip: FeedChip) {
+  if (chip === 'steam') return 'steam';
+  if (tab === 'value' || valueOnly) return 'value';
+  if (market === 'all') return tab === 'today' ? 'full' : 'full';
+  if (market === 'ht' || market === 'team' || market === 'combos') return `market-${market}`;
+  return `market-${market}`;
+}
+
+function bookedSlipFeed(booked: Record<string, BookedFeed> | undefined, slip: Slip) {
+  return booked?.[`acca-${slip.profile}`] || null;
 }
 function pct(value?: number | null) { return value == null ? '—' : `${Math.round(value * 100)}%`; }
 function formatEdge(value?: number | null) { return value == null ? '—' : `${value > 0 ? '+' : ''}${Math.round(value * 1000) / 10}%`; }

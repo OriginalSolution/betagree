@@ -15,12 +15,21 @@ export function mapPick(value) {
   if (/^(2|away|away win|away team wins|vitoria fora|vitória fora|fora)$/.test(text) || text === '2') {
     return { market: '1x2', pick: 'away' };
   }
+  if (/over\s*1\.5|o1\.5|\+1\.5|\bo\s*1\.5/.test(text)) return { market: 'ou15', pick: 'over' };
+  if (/under\s*1\.5|u1\.5|\bu\s*1\.5/.test(text)) return { market: 'ou15', pick: 'under' };
+  if (/over\s*3\.5|o3\.5|\+3\.5|\bo\s*3\.5/.test(text)) return { market: 'ou35', pick: 'over' };
+  if (/under\s*3\.5|u3\.5|\bu\s*3\.5/.test(text)) return { market: 'ou35', pick: 'under' };
   if (/over\s*2\.5|o2\.5|\+2\.5|\bov\s*2\.5|\bo\s*2\.5|mais de 2\.5|más de 2\.5|plus de 2\.5/.test(text)) {
     return { market: 'ou25', pick: 'over' };
   }
   if (/under\s*2\.5|u2\.5|\bun\s*2\.5|\bu\s*2\.5|menos de 2\.5|moins de 2\.5/.test(text)) {
     return { market: 'ou25', pick: 'under' };
   }
+  if (/draw no bet|\bdnb\b/.test(text) && /home|1\b/.test(text)) return { market: 'dnb', pick: 'home' };
+  if (/draw no bet|\bdnb\b/.test(text) && /away|2\b/.test(text)) return { market: 'dnb', pick: 'away' };
+  if (/1st half|first half|half[- ]time/.test(text) && /home/.test(text) && !/draw/.test(text)) return { market: 'ht1x2', pick: 'home' };
+  if (/1st half|first half|half[- ]time/.test(text) && /away/.test(text) && !/draw/.test(text)) return { market: 'ht1x2', pick: 'away' };
+  if (/1st half|first half|half[- ]time/.test(text) && /draw/.test(text)) return { market: 'ht1x2', pick: 'draw' };
   if (/btts\s*no|both teams to score\s*-?\s*no|no goal|\bng\b|no gol|ambas marcam:\s*n[aã]o/.test(text)) {
     return { market: 'btts', pick: 'no' };
   }
@@ -28,12 +37,12 @@ export function mapPick(value) {
     return { market: 'btts', pick: 'yes' };
   }
   if (/\b1x\b|home or draw|home team wins or draw|home win or draw|casa ou empate/.test(text)) {
-    return { market: '1x2', pick: 'home' };
+    return { market: 'dc', pick: 'dc1x' };
   }
   if (/\bx2\b|away or draw|away team wins or draw|fora ou empate/.test(text)) {
-    return { market: '1x2', pick: 'away' };
+    return { market: 'dc', pick: 'dcX2' };
   }
-  if (/\b12\b|home or away/.test(text)) return { market: '1x2', pick: 'home' };
+  if (/\b12\b|home or away/.test(text)) return { market: 'dc', pick: 'dc12' };
   if (/^(home win|home)$/.test(text)) return { market: '1x2', pick: 'home' };
   if (/^(away win|away)$/.test(text)) return { market: '1x2', pick: 'away' };
   if (/to win|win$/.test(text) && !/draw/.test(text)) return null;

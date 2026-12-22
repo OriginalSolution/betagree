@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { matchFixture } from './match.mjs';
 import { brierScore, MARKET_KEYS, outcomeForMarket, pickWins } from './signals.mjs';
+import { CORE_MARKETS } from './markets.mjs';
 
 const LIVE_BASE = 'https://betagree.com/data';
 
@@ -164,7 +165,7 @@ export function publicAccuracy(accuracy, registry = []) {
 
 function collectPicks(match) {
   const picks = [];
-  for (const marketId of Object.keys(MARKET_KEYS)) {
+  for (const marketId of CORE_MARKETS) {
     const market = match.markets?.[marketId];
     for (const row of market?.breakdown || []) {
       picks.push({

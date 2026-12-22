@@ -1,4 +1,5 @@
 import { impliedFromDecimal, round4 } from './odds.mjs';
+import { MARKETS, MARKET_IDS, outcomeForMarket as catalogOutcome, pickWins as catalogPickWins, oddsKeyFor } from './markets.mjs';
 
 export const TIPSTER_CATEGORIES = new Set(['community', 'editorial']);
 export const MODEL_CATEGORIES = new Set(['statistical model']);
@@ -13,17 +14,9 @@ export const AUTO_WEIGHT_PRIOR_HIT_RATE = 0.5;
 export const TOP_MODEL_MIN_GRADED = 8;
 export const TOP_MODEL_HIT_RATE = 0.55;
 
-const MARKET_KEYS = {
-  '1x2': ['home', 'draw', 'away'],
-  ou25: ['over', 'under'],
-  btts: ['yes', 'no'],
-};
+const MARKET_KEYS = Object.fromEntries(MARKET_IDS.map((id) => [id, MARKETS[id].keys]));
 
-const ODDS_KEY = {
-  '1x2': { home: 'homeWin', draw: 'draw', away: 'awayWin' },
-  ou25: { over: 'over25', under: 'under25' },
-  btts: { yes: 'bttsYes', no: 'bttsNo' },
-};
+const ODDS_KEY = Object.fromEntries(MARKET_IDS.map((id) => [id, MARKETS[id].odds]));
 
 export function sourceCategory(source, fallback = 'statistical model') {
   return source?.category || fallback;
@@ -147,7 +140,7 @@ export function detectSteam({ currentOdds, previousOdds, marketId, pick, sources
   if (!previousOdds) {
     return { confirmed: false, status: 'collecting', deltaOdds: null, impliedShift: null };
   }
-  const oddsKey = ODDS_KEY[marketId]?.[pick];
+  const oddsKey = ODDS_KEY[marketId]?.[pick] || oddsKeyFor(marketId, pick);
   const current = Number(currentOdds?.[oddsKey]);
   const previous = Number(previousOdds?.[oddsKey]);
   if (!Number.isFinite(current) || !Number.isFinite(previous) || current <= 1 || previous <= 1) {
@@ -172,28 +165,11 @@ export function detectSteam({ currentOdds, previousOdds, marketId, pick, sources
 }
 
 export function outcomeForMarket(marketId, score) {
-  const home = Number(score?.home);
-  const away = Number(score?.away);
-  if (!Number.isFinite(home) || !Number.isFinite(away)) return null;
-  if (marketId === '1x2') return home > away ? 'home' : home < away ? 'away' : 'draw';
-  if (marketId === 'ou25') return home + away > 2.5 ? 'over' : 'under';
-  if (marketId === 'btts') return home > 0 && away > 0 ? 'yes' : 'no';
-  if (marketId === 'dc') return home > away ? 'dc1x' : home < away ? 'dcX2' : 'dc1x';
-  return null;
+  return catalogOutcome(marketId, score);
 }
 
 export function pickWins(marketId, pick, score) {
-  const home = Number(score?.home);
-  const away = Number(score?.away);
-  if (!Number.isFinite(home) || !Number.isFinite(away) || !pick) return null;
-  if (marketId === 'dc') {
-    if (pick === 'dc1x' || pick === '1X' || pick === '1x') return home >= away;
-    if (pick === 'dcX2' || pick === 'X2' || pick === 'x2') return away >= home;
-    if (pick === 'dc12' || pick === '12') return home !== away;
-    return null;
-  }
-  const outcome = outcomeForMarket(marketId, score);
-  return outcome == null ? null : pick === outcome;
+  return catalogPickWins(marketId, pick, score);
 }
 
 export function brierScore(probs, outcome, keys) {
@@ -234,7 +210,7 @@ export function applyMatchSignals(match, { previousOdds = null } = {}) {
   const chaosMarket = match.top?.market && match.markets?.[match.top.market] ? match.markets[match.top.market] : match.markets?.['1x2'];
   const chaos = chaosScore(chaosMarket);
   const topMarket = match.top?.market;
-  const topKeys = topMarket === 'ou25' ? ['over25', 'under25'] : topMarket === 'btts' ? ['bttsYes', 'bttsNo'] : ['homeWin', 'draw', 'awayWin'];
+  const topKeys = Object.values(MARKETS[topMarket]?.odds || MARKETS['1x2'].odds);
   const carriedTop = topKeys.some((key) => match.oddsSources?.[key] === 'carried-forward');
   const liveSportyTop = match.oddsMeta?.liveSporty !== false && topKeys.every((key) => !match.oddsSources?.[key] || match.oddsSources[key] === 'sportybet');
   const steam = !carriedTop && liveSportyTop
@@ -269,17 +245,8 @@ function favoriteFromImplied(implied) {
 
 function impliedMap(odds, marketId) {
   if (!odds) return null;
-  if (marketId === '1x2') {
-    return {
-      home: impliedFromDecimal(odds.homeWin),
-      draw: impliedFromDecimal(odds.draw),
-      away: impliedFromDecimal(odds.awayWin),
-    };
-  }
-  if (marketId === 'ou25') {
-    return { over: impliedFromDecimal(odds.over25), under: impliedFromDecimal(odds.under25) };
-  }
-  return { yes: impliedFromDecimal(odds.bttsYes), no: impliedFromDecimal(odds.bttsNo) };
+  const spec = MARKETS[marketId] || MARKETS.btts;
+  return Object.fromEntries(spec.keys.map((pick) => [pick, impliedFromDecimal(odds[spec.odds[pick]])]));
 }
 
 export { MARKET_KEYS };
