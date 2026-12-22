@@ -3,7 +3,7 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "*/20 * * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,24 +20,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - run: npm install --no-audit --no-fund
-      - name: Refresh SportyBet matches and odds
+      - name: Install optional FootyStats TLS helper
+        run: pip install curl_cffi || echo "curl_cffi unavailable; FootyStats will be skipped"
+      - name: Refresh multi-source consensus
         run: |
           for attempt in 1 2 3; do
-            if node scripts/refresh-matches.mjs; then
+            if node scripts/refresh-consensus.mjs; then
               exit 0
             fi
 
-            echo "SportyBet refresh attempt ${attempt} failed"
+            echo "Consensus refresh attempt ${attempt} failed"
             sleep $((attempt * 10))
           done
 
-          echo "Using the last verified live SportyBet feed"
+          echo "Using the last verified live consensus feed"
           mkdir -p public/data
           curl --fail --retry 3 --retry-delay 3 \
-            https://betagree.com/data/matches.json \
-            --output public/data/matches.json
-          node -e 'const data = require("./public/data/matches.json"); if (!Array.isArray(data.matches) || data.matches.length === 0) process.exit(1); console.log(`Using ${data.matches.length} last-known SportyBet matches`)'
+            https://betagree.com/data/consensus.json \
+            --output public/data/consensus.json
+          node -e 'const data = require("./public/data/consensus.json"); if (!Array.isArray(data.matches) || data.matches.length === 0) process.exit(1); console.log(`Using ${data.matches.length} last-known consensus fixtures`)'
+      - run: npm test
       - run: npm run typecheck
       - run: npm run build
       - name: Prepare Pages

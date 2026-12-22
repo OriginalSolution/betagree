@@ -1,37 +1,490 @@
-import React,{useEffect,useMemo,useState} from 'react';import{createRoot}from'react-dom/client';import{Bell,Brain,Check,ChevronRight,Clock,History,House,Plus,Search,ShieldBan,Star,TicketCheck,Trash2,X}from'lucide-react';import'./styles.css';import'./suggestion.css';import'./tickets.css';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import {
+  ChevronDown,
+  Clock3,
+  Filter,
+  LayoutGrid,
+  Search,
+  Table2,
+} from 'lucide-react';
+import type { ConsensusFeed, MarketConsensus, MarketId, MatchCard } from './types';
+import './styles.css';
 
-type Match={id:string;home:string;away:string;kickoff:string;league:string;homeLogo?:string;awayLogo?:string;markets:Record<string,number|null>};
-type Pick={id:string;matchId:string;team:string;teams?:string[];opponent:string;venue:'home'|'away';market:string;label:string;odds:number;kickoff:string;league:string;status:'pending'|'won'|'lost'|'void';createdAt:string};
-type Ticket={id:string;createdAt:string;stake:number;picks:Pick[]};
-type Ban={team:string;market?:string};
-const MARKET_LABELS:Record<string,string>={homeWin:'Home win',draw:'Draw',awayWin:'Away win',over25:'Over 2.5',under25:'Under 2.5',bttsYes:'Both teams score',bttsNo:'Both teams not to score'};
-const memoryMarket=(p:Pick,team:string)=>{if((p.market==='homeWin'||p.market==='awayWin')&&p.team===team)return{key:'teamWin',label:'Team win'};if(['draw','over25','under25','bttsYes','bttsNo'].includes(p.market))return{key:p.market,label:p.label};return null};
-const read=<T,>(k:string,d:T):T=>{try{return JSON.parse(localStorage.getItem(k)||'')??d}catch{return d}};
-const loadTickets=()=>{const saved=read<Ticket[]>('ba:tickets',[]);if(saved.length)return saved;return read<Pick[]>('ba:picks',[]).map((p,i)=>({id:`LEGACY-${i+1}`,createdAt:p.createdAt,stake:10,picks:[p]}))};
-const ticketState=(t:Ticket)=>t.picks.some(p=>p.status==='lost')?'lost':t.picks.some(p=>p.status==='pending')?'open':t.picks.every(p=>p.status==='void')?'void':'won';
-const ticketOdds=(t:Ticket)=>t.picks.reduce((n,p)=>n*(p.status==='void'?1:p.odds),1);
-function App(){
- const[matches,setMatches]=useState<Match[]>([]),[tickets,setTickets]=useState<Ticket[]>(loadTickets),[bans,setBans]=useState<Ban[]>(()=>read('ba:bans',[])),[watch,setWatch]=useState<string[]>(()=>read('ba:watch',[])),[slip,setSlip]=useState<Pick[]>([]),[stake,setStake]=useState(10),[tab,setTab]=useState('home'),[query,setQuery]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState('');
- const picks=useMemo(()=>tickets.flatMap(t=>t.picks),[tickets]);
- useEffect(()=>{fetch('/data/matches.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error(`HTTP ${r.status}`);return r.json()}).then(d=>{if(d.error)throw Error(d.error);setMatches(d.matches||[])}).catch(e=>setError(e.message)).finally(()=>setLoading(false))},[]);
- useEffect(()=>localStorage.setItem('ba:tickets',JSON.stringify(tickets)),[tickets]);useEffect(()=>localStorage.setItem('ba:bans',JSON.stringify(bans)),[bans]);useEffect(()=>localStorage.setItem('ba:watch',JSON.stringify(watch)),[watch]);
- const stats=useMemo(()=>{const settled=picks.filter(p=>p.status==='won'||p.status==='lost'),won=settled.filter(p=>p.status==='won');return{settled:settled.length,won:won.length,rate:settled.length?Math.round(won.length/settled.length*100):0}},[picks]);
- const memory=(team:string)=>{const by=new Map<string,{team:string;key:string;label:string;w:number;n:number;score:number}>();picks.filter(p=>['won','lost'].includes(p.status)&&(p.teams?.includes(team)||(!p.teams&&p.team===team))).forEach(p=>{const mm=memoryMarket(p,team);if(!mm)return;const x=by.get(mm.key)||{team,key:mm.key,label:mm.label,w:0,n:0,score:0};x.n++;if(p.status==='won')x.w++;x.score=(x.w+1)/(x.n+2)+Math.min(x.n,8)*.01;by.set(mm.key,x)});return[...by.values()].sort((a,b)=>b.score-a.score||b.n-a.n)[0]};
- const blocked=(team:string,market:string)=>bans.some(b=>b.team===team&&(!b.market||b.market===market));
- const add=(m:Match,market:string,odds:number)=>{const team=market==='awayWin'?m.away:m.home;if(blocked(team,market)){alert(`${team} ${MARKET_LABELS[market]} is on your blacklist.`);return}const teams=['draw','over25','under25','bttsYes','bttsNo'].includes(market)?[m.home,m.away]:[team];const p:Pick={id:`${m.id}:${market}`,matchId:m.id,team,teams,opponent:team===m.home?m.away:m.home,venue:team===m.home?'home':'away',market,label:MARKET_LABELS[market],odds,kickoff:m.kickoff,league:m.league,status:'pending',createdAt:new Date().toISOString()};setSlip(s=>s.some(x=>x.id===p.id)?s.filter(x=>x.id!==p.id):[...s,p])};
- const saveSlip=()=>{if(!slip.length)return;const ticket:Ticket={id:`BA-${Date.now().toString().slice(-8)}`,createdAt:new Date().toISOString(),stake:Math.max(1,Number(stake)||1),picks:slip};setTickets(t=>[ticket,...t]);setSlip([]);setStake(10);setTab('history')};
- const visible=matches.filter(m=>(m.home+' '+m.away+' '+m.league).toLowerCase().includes(query.toLowerCase())).slice(0,80);
- const nav=[['home','Today',House],['history','My tips',History],['memory','Memory',Brain],['blacklist','Blacklist',ShieldBan]] as const;
- return <div className="app"><header><div className="brand"><span>B</span><div>BetAgree<small>Your betting memory</small></div></div><button className="icon"><Bell size={19}/>{watch.length>0&&<i/>}</button></header>
- <main>{tab==='home'&&<><section className="hero"><div><span className="eyebrow"><Brain size={13}/> PERSONAL MEMORY</span><h1>Your picks.<br/><em>Your patterns.</em></h1><p>Practice with virtual tips. BetAgree remembers what worked when the same team returns.</p></div><div className="score"><strong>{stats.rate}%</strong><span>personal hit rate</span><small>{stats.won} of {stats.settled} settled tips won</small></div></section><div className="search"><Search size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search teams or leagues"/></div>{loading&&<div className="empty"><Clock/>Loading SportyBet matches…</div>}{error&&<div className="error">SportyBet feed: {error}</div>}<div className="section-title"><div><h2>Upcoming matches</h2><p>Live odds from SportyBet</p></div><span>{visible.length} games</span></div><div className="matches">{visible.map(m=><MatchCard key={m.id} m={m} memory={memory} watch={watch} setWatch={setWatch} slip={slip} add={add} blocked={blocked}/>)}</div></>}
- {tab==='history'&&<HistoryView tickets={tickets} setTickets={setTickets}/>} {tab==='memory'&&<MemoryView picks={picks}/>} {tab==='blacklist'&&<Blacklist bans={bans} setBans={setBans}/>}</main>
- {slip.length>0&&<div className="slip"><div className="slip-title"><TicketCheck/><span><b>{slip.length}-leg virtual slip</b><small>Total odds {slip.reduce((n,p)=>n*p.odds,1).toFixed(2)}</small></span></div><label>Stake (VC)<input type="number" min="1" step="1" value={stake} onChange={e=>setStake(Number(e.target.value))}/></label><div className="slip-return"><small>Potential return</small><b>{(Math.max(1,stake||1)*slip.reduce((n,p)=>n*p.odds,1)).toFixed(2)} VC</b></div><button onClick={saveSlip}>Place virtual slip <ChevronRight size={18}/></button></div>}
- <nav>{nav.map(([id,label,I])=><button className={tab===id?'active':''} onClick={()=>setTab(id)} key={id}><I/><span>{label}</span></button>)}</nav></div>
+type SortKey = 'agreement' | 'value' | 'kickoff';
+type MarketFilter = 'all' | MarketId;
+type DateFilter = 'today' | 'tomorrow' | 'all';
+type ViewMode = 'cards' | 'table';
+type Tab = 'dashboard' | 'sources';
+
+const MARKET_FILTERS: { id: MarketFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: '1x2', label: '1X2' },
+  { id: 'ou25', label: 'O/U 2.5' },
+  { id: 'btts', label: 'BTTS' },
+];
+
+function App() {
+  const [feed, setFeed] = useState<ConsensusFeed | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<Tab>('dashboard');
+  const [view, setView] = useState<ViewMode>('cards');
+  const [query, setQuery] = useState('');
+  const [sourceQuery, setSourceQuery] = useState('');
+  const [sort, setSort] = useState<SortKey>('agreement');
+  const [market, setMarket] = useState<MarketFilter>('all');
+  const [minAgreement, setMinAgreement] = useState(0);
+  const [valueOnly, setValueOnly] = useState(false);
+  const [date, setDate] = useState<DateFilter>('all');
+  const [league, setLeague] = useState('all');
+  const [visibleCount, setVisibleCount] = useState(40);
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch('/data/consensus.json', { cache: 'no-store' })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((data: ConsensusFeed) => {
+        if (!Array.isArray(data.matches)) throw new Error('Consensus feed is empty');
+        setFeed(data);
+      })
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    setView(window.innerWidth >= 980 ? 'table' : 'cards');
+  }, []);
+
+  const leagues = useMemo(() => {
+    const names = new Set((feed?.matches || []).map((match) => match.league).filter(Boolean));
+    return ['all', ...[...names].sort((a, b) => a.localeCompare(b))];
+  }, [feed]);
+
+  const visible = useMemo(() => {
+    const now = new Date();
+    const today = localDay(now);
+    const tomorrow = localDay(new Date(now.getTime() + 86400000));
+    const rows = (feed?.matches || []).filter((match) => {
+      const haystack = `${match.home} ${match.away} ${match.league}`.toLowerCase();
+      if (query && !haystack.includes(query.toLowerCase())) return false;
+      if (league !== 'all' && match.league !== league) return false;
+      const kickoffDay = localDay(new Date(match.kickoff));
+      if (date === 'today' && kickoffDay !== today) return false;
+      if (date === 'tomorrow' && kickoffDay !== tomorrow) return false;
+      const focus = marketView(match, market);
+      if (!focus?.pick) return false;
+      if (minAgreement > 0 && ((focus.sources || 0) < 2 || (focus.agreement || 0) * 100 < minAgreement)) return false;
+      if (valueOnly && !hasPositiveEdge(focus)) return false;
+      return true;
+    });
+    return rows.sort((a, b) => {
+      const left = marketView(a, market);
+      const right = marketView(b, market);
+      if (sort === 'kickoff') return a.kickoff.localeCompare(b.kickoff);
+      if (sort === 'value') return (right?.valueEdge || -99) - (left?.valueEdge || -99);
+      const leftMulti = (left?.sources || 0) >= 2 ? 1 : 0;
+      const rightMulti = (right?.sources || 0) >= 2 ? 1 : 0;
+      return rightMulti - leftMulti || (right?.agreement || 0) - (left?.agreement || 0) || (right?.sources || 0) - (left?.sources || 0);
+    });
+  }, [feed, query, league, date, market, minAgreement, valueOnly, sort]);
+
+  useEffect(() => { setVisibleCount(40); }, [query, league, date, market, minAgreement, valueOnly, sort, view]);
+
+  const sources = useMemo(() => Object.entries(feed?.sources || {}), [feed]);
+  const healthy = sources.filter(([, source]) => source.ok);
+  const todayMatches = useMemo(() => {
+    const today = localDay(new Date());
+    return (feed?.matches || []).filter((match) => localDay(new Date(match.kickoff)) === today);
+  }, [feed]);
+  const topConsensus = useMemo(
+    () =>
+      [...todayMatches]
+        .filter((match) => (match.top?.sources || 0) >= 2)
+        .sort((a, b) => (b.top?.agreement || 0) - (a.top?.agreement || 0) || (b.top?.sources || 0) - (a.top?.sources || 0))
+        .slice(0, 5),
+    [todayMatches],
+  );
+  const bestEdges = useMemo(
+    () =>
+      [...todayMatches]
+        .filter((match) => hasPositiveEdge(match.top))
+        .sort((a, b) => (b.top?.valueEdge || 0) - (a.top?.valueEdge || 0))
+        .slice(0, 5),
+    [todayMatches],
+  );
+  const highConsensus = feed?.highConsensusPicks ?? (feed?.matches || []).filter((match) => (match.top?.sources || 0) >= 2 && (match.top?.agreement || 0) >= 0.8).length;
+  const topEdge = feed?.topValueEdge ?? Math.max(0, ...(feed?.matches || []).map((match) => (match.top?.sources || 0) >= 2 ? match.top?.valueEdge || 0 : 0));
+  const filteredSources = sources.filter(([, source]) =>
+    `${source.name} ${source.category || ''}`.toLowerCase().includes(sourceQuery.toLowerCase()),
+  );
+
+  return (
+    <div className="app">
+      <header>
+        <div className="brand">
+          <span>B</span>
+          <div>
+            BetAgree
+            <small>Football consensus dashboard</small>
+          </div>
+        </div>
+        <nav className="tabs">
+          <button className={tab === 'dashboard' ? 'active' : ''} onClick={() => setTab('dashboard')}>Dashboard</button>
+          <button className={tab === 'sources' ? 'active' : ''} onClick={() => setTab('sources')}>Sources & Coverage</button>
+        </nav>
+      </header>
+
+      <main>
+        <section className="kpis">
+          <Kpi label="Active Sources" value={feed ? `${healthy.length}/${sources.length}` : '—'} />
+          <Kpi label="Matches Tracked" value={feed?.matchedFixtures ?? '—'} />
+          <Kpi label="High-Consensus Picks" value={feed ? `${highConsensus}` : '—'} hint="80%+" />
+          <Kpi label="Top Value Edge" value={feed ? formatEdge(topEdge) : '—'} />
+          <Kpi label="Last Updated" value={feed ? new Date(feed.fetchedAt).toLocaleString() : '—'} />
+        </section>
+
+        {loading && <div className="empty"><Clock3 /> Loading consensus feed…</div>}
+        {error && <div className="error">Consensus feed: {error}</div>}
+
+        {tab === 'dashboard' && feed && (
+          <>
+            <section className="widgets">
+              <Widget title="Top consensus picks today" empty="No multi-source consensus picks today.">
+                {topConsensus.map((match) => <WidgetRow key={match.id} match={match} mode="agreement" />)}
+              </Widget>
+              <Widget title="Best value edges today" empty="No positive value edges today.">
+                {bestEdges.map((match) => <WidgetRow key={match.id} match={match} mode="value" />)}
+              </Widget>
+            </section>
+
+            <div className="toolbar">
+              <div className="search">
+                <Search size={18} />
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search teams or leagues" />
+              </div>
+              <div className="view-toggle">
+                <button className={view === 'cards' ? 'on' : ''} onClick={() => setView('cards')}><LayoutGrid size={15} /> Cards</button>
+                <button className={view === 'table' ? 'on' : ''} onClick={() => setView('table')}><Table2 size={15} /> Table</button>
+              </div>
+            </div>
+
+            <section className="filters">
+              <label>Sort
+                <select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
+                  <option value="agreement">Highest agreement</option>
+                  <option value="value">Best value edge</option>
+                  <option value="kickoff">Kickoff time</option>
+                </select>
+              </label>
+              <label>Market
+                <select value={market} onChange={(event) => setMarket(event.target.value as MarketFilter)}>
+                  {MARKET_FILTERS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+              </label>
+              <label>Agreement
+                <select value={minAgreement} onChange={(event) => setMinAgreement(Number(event.target.value))}>
+                  <option value={0}>All</option>
+                  <option value={65}>65%+</option>
+                  <option value={80}>80%+</option>
+                </select>
+              </label>
+              <label>Date
+                <select value={date} onChange={(event) => setDate(event.target.value as DateFilter)}>
+                  <option value="all">All upcoming</option>
+                  <option value="today">Today</option>
+                  <option value="tomorrow">Tomorrow</option>
+                </select>
+              </label>
+              <label>League
+                <select value={league} onChange={(event) => setLeague(event.target.value)}>
+                  {leagues.map((name) => <option key={name} value={name}>{name === 'all' ? 'All leagues' : name}</option>)}
+                </select>
+              </label>
+              <button className={valueOnly ? 'toggle on' : 'toggle'} onClick={() => setValueOnly((value) => !value)}>
+                <Filter size={14} /> Value edge only
+              </button>
+            </section>
+
+            <p className="count">{visible.length} matches</p>
+            {!visible.length && <div className="empty">No matches fit these filters.</div>}
+
+            {view === 'cards' ? (
+              <div className="cards">
+                {visible.slice(0, visibleCount).map((match) => (
+                  <FixtureCard key={match.id} match={match} market={market} open={expanded === match.id} onToggle={() => setExpanded(expanded === match.id ? null : match.id)} />
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="table-wrap desktop-only">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Kickoff</th>
+                        <th>Match</th>
+                        <th>Pick</th>
+                        <th>Agreement</th>
+                        <th>Blended</th>
+                        <th>SportyBet</th>
+                        <th>Edge</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visible.slice(0, visibleCount).map((match) => (
+                        <TableRow key={match.id} match={match} market={market} open={expanded === match.id} onToggle={() => setExpanded(expanded === match.id ? null : match.id)} />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="cards mobile-only">
+                  {visible.slice(0, visibleCount).map((match) => (
+                    <FixtureCard key={match.id} match={match} market={market} open={expanded === match.id} onToggle={() => setExpanded(expanded === match.id ? null : match.id)} />
+                  ))}
+                </div>
+              </>
+            )}
+
+            {visible.length > visibleCount && (
+              <button className="more" onClick={() => setVisibleCount((count) => count + 40)}>Show more matches</button>
+            )}
+          </>
+        )}
+
+        {tab === 'sources' && feed && (
+          <section className="sources-panel">
+            <div className="sources-head">
+              <div>
+                <h2>Sources & Coverage</h2>
+                <p>Every registered adapter, including sources that were skipped on this refresh. The registry is built to scale to dozens or 100+ sources.</p>
+              </div>
+              <div className="search">
+                <Search size={18} />
+                <input value={sourceQuery} onChange={(event) => setSourceQuery(event.target.value)} placeholder="Filter sources" />
+              </div>
+            </div>
+            <div className="source-cards mobile-only">
+              {filteredSources.map(([id, source]) => (
+                <article key={id} className="source-card">
+                  <div>
+                    <b>{source.name}</b>
+                    <span className="chip">{source.category || 'statistical model'}</span>
+                  </div>
+                  <dl>
+                    <div><dt>Status</dt><dd className={source.ok ? 'ok' : 'bad'}>{source.ok ? 'Live' : friendlyError(source.error)}</dd></div>
+                    <div><dt>Fixtures</dt><dd>{source.ok ? source.count : '—'}</dd></div>
+                    <div><dt>Weight</dt><dd>{(source.weight ?? 1).toFixed(2)}</dd></div>
+                    <div><dt>Latency</dt><dd>{source.ms} ms</dd></div>
+                  </dl>
+                </article>
+              ))}
+            </div>
+            <div className="table-wrap desktop-only">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Source</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                    <th>Fixtures</th>
+                    <th>Weight</th>
+                    <th>Latency</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSources.map(([id, source]) => (
+                    <tr key={id}>
+                      <td><b>{source.name}</b></td>
+                      <td><span className="chip">{source.category || 'statistical model'}</span></td>
+                      <td className={source.ok ? 'ok' : 'bad'}>{source.ok ? 'Live' : friendlyError(source.error)}</td>
+                      <td>{source.ok ? source.count : '—'}</td>
+                      <td>{(source.weight ?? 1).toFixed(2)}</td>
+                      <td>{source.ms} ms</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {!filteredSources.length && <div className="empty">No sources match that filter.</div>}
+          </section>
+        )}
+
+        <p className="disclaimer">
+          Predictions are model-consensus analytics for informational purposes. They are not betting advice, and past agreement does not guarantee future results.
+        </p>
+      </main>
+    </div>
+  );
 }
-function MatchCard({m,memory,watch,setWatch,slip,add,blocked}:any){const histories=[memory(m.home),memory(m.away)].filter(Boolean).map((x:any)=>{const market=x.key==='teamWin'?(x.team===m.home?'homeWin':'awayWin'):x.key;return{...x,market,odds:m.markets[market]}}).filter((x:any)=>typeof x.odds==='number').sort((a:any,b:any)=>b.score-a.score||b.n-a.n);const suggestion=histories[0];const date=new Date(m.kickoff);const markets=Object.entries(m.markets).filter(([,v])=>typeof v==='number') as [string,number][];return <article className="match"><div className="match-top"><span>{m.league}</span><time>{date.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})} · {date.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</time><button onClick={()=>setWatch((w:string[])=>w.includes(m.home)?w.filter(x=>x!==m.home):[...w,m.home])}><Star size={17} fill={watch.includes(m.home)?'currentColor':'none'}/></button></div><div className="teams"><Team name={m.home} logo={m.homeLogo}/><b>VS</b><Team name={m.away} logo={m.awayLogo}/></div>{suggestion&&<div className="recall suggestion"><Brain size={17}/><div><small>Suggested from your history</small><b>{suggestion.team}: {suggestion.label}</b><span>Worked {suggestion.w}/{suggestion.n} times across your settled tips</span></div><button disabled={blocked(suggestion.team,suggestion.market)} onClick={()=>add(m,suggestion.market,suggestion.odds)}>Add @ {suggestion.odds.toFixed(2)}</button></div>}<div className="odds">{markets.slice(0,6).map(([k,v])=>{const team=k==='awayWin'?m.away:m.home;const on=slip.some((x:any)=>x.id===`${m.id}:${k}`),ban=blocked(team,k);return <button disabled={ban} className={on?'picked':''} onClick={()=>add(m,k,v)} key={k}><span>{MARKET_LABELS[k]||k}{ban&&' 🚫'}</span><b>{v.toFixed(2)}</b></button>})}</div></article>}
-function Team({name,logo}:{name:string;logo?:string}){return <div className="team">{logo?<img src={logo}/>:<i>{name.slice(0,2).toUpperCase()}</i>}<strong>{name}</strong></div>}
-function HistoryView({tickets,setTickets}:{tickets:Ticket[];setTickets:React.Dispatch<React.SetStateAction<Ticket[]>>}){const settle=(ticketId:string,pickId:string,status:Pick['status'])=>setTickets(ts=>ts.map(t=>t.id===ticketId?{...t,picks:t.picks.map(p=>p.id===pickId?{...p,status}:p)}:t));return <section><PageHead title="My virtual slips" sub="Each ticket settles like a real accumulator: one losing leg loses the slip; every active leg must win."/><div className="tickets">{!tickets.length&&<Empty text="Your saved virtual slips will appear here."/>}{tickets.map(t=>{const state=ticketState(t),odds=ticketOdds(t),amount=state==='lost'?0:state==='void'?t.stake:t.stake*odds;return <article className={`ticket ticket-${state}`} key={t.id}><header className="ticket-head"><div><small>Virtual ticket</small><b>#{t.id}</b><span>{new Date(t.createdAt).toLocaleString()}</span></div><strong className={`ticket-state ${state}`}>{state}</strong></header><div className="ticket-legs">{t.picks.map((p,i)=>{const home=p.venue==='away'?p.opponent:p.team,away=p.venue==='away'?p.team:p.opponent;return <div className={`ticket-leg leg-${p.status}`} key={p.id}><div className="leg-number">{i+1}</div><div className="leg-copy"><small>{p.league} · {new Date(p.kickoff).toLocaleDateString()}</small><h3>{home} <span>vs {away}</span></h3><p>{p.label} <b>@ {p.odds.toFixed(2)}</b></p></div>{p.status==='pending'?<div className="settle"><button onClick={()=>settle(t.id,p.id,'won')}><Check/>Won</button><button onClick={()=>settle(t.id,p.id,'lost')}><X/>Lost</button><button onClick={()=>settle(t.id,p.id,'void')}><Clock/>Void</button></div>:<span className={`status ${p.status}`}>{p.status}</span>}</div>})}</div><footer className="ticket-foot"><div><small>Virtual stake</small><b>{t.stake.toFixed(2)} VC</b></div><div><small>Adjusted odds</small><b>{odds.toFixed(2)}</b></div><div><small>{state==='won'?'Return':state==='lost'?'Return':state==='void'?'Refund':'Potential return'}</small><b>{amount.toFixed(2)} VC</b></div></footer></article>})}</div></section>}
-function MemoryView({picks}:{picks:Pick[]}){const groups=new Map<string,{w:number,n:number;market:string}>();picks.filter(p=>['won','lost'].includes(p.status)).forEach(p=>(p.teams||[p.team]).forEach(team=>{const mm=memoryMarket(p,team);if(!mm)return;const k=team+'|'+mm.key,x=groups.get(k)||{w:0,n:0,market:mm.label};x.n++;if(p.status==='won')x.w++;groups.set(k,x)}));const rows=[...groups].sort((a,b)=>b[1].w/b[1].n-a[1].w/a[1].n||b[1].n-a[1].n);return <section><PageHead title="Personal memory" sub="Patterns are based on all your settled virtual tips for each team."/><div className="memory-grid">{!rows.length&&<Empty text="Settle a few tips to begin building your personal memory."/>}{rows.map(([k,x])=><article key={k}><div className="memory-ring">{Math.round(x.w/x.n*100)}%</div><div><h3>{k.split('|')[0]}</h3><p>{x.market}</p><small>{x.w} wins from {x.n} selections</small></div></article>)}</div></section>}
-function Blacklist({bans,setBans}:any){const[team,setTeam]=useState(''),[market,setMarket]=useState('');const add=()=>{if(team.trim()){setBans((b:Ban[])=>[...b,{team:team.trim(),market:market||undefined}]);setTeam('');setMarket('')}};return <section><PageHead title="Blacklist" sub="Block a whole team or only one market for that team."/><div className="ban-form"><input value={team} onChange={e=>setTeam(e.target.value)} placeholder="Team name"/><select value={market} onChange={e=>setMarket(e.target.value)}><option value="">All markets</option>{Object.entries(MARKET_LABELS).map(([k,v])=><option value={k}>{v}</option>)}</select><button onClick={add}><Plus/>Add</button></div><div className="ban-list">{bans.map((b:Ban,i:number)=><div><ShieldBan/><span><b>{b.team}</b><small>{b.market?MARKET_LABELS[b.market]:'Every market'}</small></span><button onClick={()=>setBans((x:Ban[])=>x.filter((_,j)=>j!==i))}><Trash2/></button></div>)}</div></section>}
-function PageHead({title,sub}:{title:string;sub:string}){return <div className="page-head"><span className="eyebrow"><Brain size={13}/> BETAGREE</span><h1>{title}</h1><p>{sub}</p></div>}function Empty({text}:{text:string}){return <div className="empty"><Brain/>{text}</div>}
-createRoot(document.getElementById('root')!).render(<App/>);
+
+function Kpi({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+  return (
+    <div className="kpi">
+      <small>{label}{hint ? ` · ${hint}` : ''}</small>
+      <strong>{value}</strong>
+    </div>
+  );
+}
+
+function Widget({ title, empty, children }: { title: string; empty: string; children: React.ReactNode }) {
+  const items = React.Children.toArray(children);
+  return (
+    <article className="widget">
+      <h2>{title}</h2>
+      {items.length ? items : <p>{empty}</p>}
+    </article>
+  );
+}
+
+function WidgetRow({ match, mode }: { match: MatchCard; mode: 'agreement' | 'value' }) {
+  return (
+    <div className="widget-row">
+      <div>
+        <b>{match.home} vs {match.away}</b>
+        <small>{match.top?.label} · {new Date(match.kickoff).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small>
+      </div>
+      <em>{mode === 'agreement' ? `${Math.round((match.top?.agreement || 0) * 100)}%` : formatEdge(match.top?.valueEdge)}</em>
+    </div>
+  );
+}
+
+function FixtureCard({ match, market, open, onToggle }: { match: MatchCard; market: MarketFilter; open: boolean; onToggle: () => void }) {
+  const focus = marketView(match, market);
+  const kickoff = new Date(match.kickoff);
+  return (
+    <article className="card">
+      <div className="card-top">
+        <span>{match.league}</span>
+        <time>{kickoff.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}</time>
+      </div>
+      <div className="teams">
+        <Team name={match.home} logo={match.homeLogo} form={match.form?.home} />
+        <b>VS</b>
+        <Team name={match.away} logo={match.awayLogo} form={match.form?.away} align="right" />
+      </div>
+      {focus?.pick && (
+        <div className="pick">
+          <div>
+            <small>Top consensus</small>
+            <strong>{focus.label}</strong>
+          </div>
+          <em>{agreementLabel(focus)}</em>
+        </div>
+      )}
+      <AgreementMeter market={focus} />
+      <div className="metrics">
+        <div><small>Blended</small><b>{pct(focus?.blendedPick)}</b></div>
+        <div><small>SportyBet</small><b>{focus?.sportyOdds ? focus.sportyOdds.toFixed(2) : '—'}</b></div>
+        <div className={hasPositiveEdge(focus) ? 'edge up' : 'edge'}><small>Value edge</small><b>{(focus?.sources || 0) < 2 ? '—' : formatEdge(focus?.valueEdge)}</b></div>
+      </div>
+      <button className="expand" onClick={onToggle}>Source breakdown <ChevronDown size={16} className={open ? 'rot' : ''} /></button>
+      {open && <Breakdown match={match} />}
+    </article>
+  );
+}
+
+function TableRow({ match, market, open, onToggle }: { match: MatchCard; market: MarketFilter; open: boolean; onToggle: () => void }) {
+  const focus = marketView(match, market);
+  return (
+    <>
+      <tr className="clickable" onClick={onToggle}>
+        <td>{new Date(match.kickoff).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</td>
+        <td><b>{match.home}</b> vs {match.away}<small>{match.league}</small></td>
+        <td>{focus?.label || '—'}</td>
+        <td><AgreementMeter market={focus} compact /></td>
+        <td>{pct(focus?.blendedPick)}</td>
+        <td>{focus?.sportyOdds ? focus.sportyOdds.toFixed(2) : '—'}</td>
+        <td className={hasPositiveEdge(focus) ? 'ok' : ''}>{(focus?.sources || 0) < 2 ? '—' : formatEdge(focus?.valueEdge)}</td>
+      </tr>
+      {open && <tr className="detail"><td colSpan={7}><Breakdown match={match} /></td></tr>}
+    </>
+  );
+}
+
+function AgreementMeter({ market, compact }: { market?: MarketConsensus | null; compact?: boolean }) {
+  const single = (market?.sources || 0) < 2;
+  const agreement = market?.sources && !single ? Math.round((market.agreement || 0) * 100) : 0;
+  return (
+    <div className={compact ? 'meter compact' : 'meter'}>
+      <i style={{ width: `${agreement}%` }} />
+      <span>{market?.sources ? (compact ? agreementLabel(market) : single ? 'Single source' : `${agreement}% agreement`) : '—'}</span>
+    </div>
+  );
+}
+
+function Breakdown({ match }: { match: MatchCard }) {
+  return (
+    <div className="breakdown">
+      {(['1x2', 'ou25', 'btts'] as MarketId[]).map((id) => (
+        <MarketBlock key={id} title={id === '1x2' ? '1X2' : id === 'ou25' ? 'Over/Under 2.5' : 'BTTS'} market={match.markets[id]} />
+      ))}
+    </div>
+  );
+}
+
+function MarketBlock({ title, market }: { title: string; market?: MarketConsensus }) {
+  if (!market?.sources) return <section><h3>{title}</h3><p>No contributing sources.</p></section>;
+  return (
+    <section>
+      <h3>{title} · {market.label} · {(market.sources || 0) < 2 ? 'Single source' : `${Math.round((market.agreement || 0) * 100)}%`}</h3>
+      {market.breakdown.map((row) => (
+        <div className="source-row" key={row.source}>
+          <b>{row.name}</b>
+          <span>{row.label}{row.predictedScore ? ` · ${row.predictedScore}` : ''}</span>
+          <em>{pct(row.probability)}</em>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function Team({ name, logo, form, align }: { name: string; logo?: string | null; form?: string | null; align?: 'right' }) {
+  return (
+    <div className={align === 'right' ? 'team right' : 'team'}>
+      {logo ? <img src={logo} alt="" /> : <i>{name.slice(0, 2).toUpperCase()}</i>}
+      <div>
+        <strong>{name}</strong>
+        {form && <small>{form}</small>}
+      </div>
+    </div>
+  );
+}
+
+function marketView(match: MatchCard, market: MarketFilter) {
+  if (market === 'all') return match.top;
+  return match.markets[market];
+}
+
+function agreementLabel(market: MarketConsensus) {
+  if ((market.sources || 0) < 2) return 'SportyBet only';
+  return `${Math.round((market.agreement || 0) * 100)}% · ${market.agreeing}/${market.sources} models`;
+}
+
+function pct(value?: number | null) {
+  return value == null ? '—' : `${Math.round(value * 100)}%`;
+}
+
+function formatEdge(value?: number | null) {
+  return value == null ? '—' : `${value > 0 ? '+' : ''}${Math.round(value * 1000) / 10}%`;
+}
+
+function localDay(date: Date) {
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+function hasPositiveEdge(market?: MarketConsensus | null) {
+  return Boolean(market && market.sources >= 2 && (market.valueEdge || 0) >= 0.01);
+}
+
+function friendlyError(error?: string | null) {
+  if (!error) return 'Unavailable';
+  if (/curl_cffi|python3 is not available|skipped/i.test(error)) return 'Skipped';
+  if (/403|cloudflare|blocked/i.test(error)) return 'Unavailable (blocked)';
+  if (/timeout|timed out/i.test(error)) return 'Unavailable (timed out)';
+  return 'Unavailable';
+}
+
+createRoot(document.getElementById('root')!).render(<App />);

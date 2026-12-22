@@ -1,17 +1,25 @@
-# BetAgree — Personal Betting Memory
+# BetAgree — Multi-Source Football Model Consensus
 
-A mock-betting platform that lets users select virtual tips, remembers which team/market combinations worked, recalls those patterns when the team plays again, and supports team or market blacklists. There is no real-money betting.
+Live football consensus analytics for [betagree.com](https://betagree.com). The dashboard blends accessible model, bookmaker, community, and editorial sources across 1X2, Over/Under 2.5, and BTTS, then compares the blended probability with SportyBet prices.
 
-## Data source
+## Data pipeline
 
-The server reads football fixtures and odds directly from SportyBet FactsCenter. It tries Ghana first and falls back across supported SportyBet regions when an edge is unavailable. No SportyBet credentials are stored in the client.
+`scripts/refresh-consensus.mjs` loads every adapter in `scripts/adapters/` through the plugin registry. Adding another prediction site only requires dropping in a new adapter file that exports `meta` and `pull()`.
+
+Current adapters: SportyBet, ESPN / DraftKings, Statarea, ZuluBet, NVtips, FootballPredictions.ai, Vitibet, OLBG, SportyTrader, and FootyStats. FootyStats uses a Python `curl_cffi` helper and is skipped cleanly when that helper or the site is unavailable. Any blocked or timed-out source is skipped. Fixtures are anchored on SportyBet, with ESPN and clustered fallbacks if SportyBet is unreachable.
+
+The GitHub Pages workflow refreshes `public/data/consensus.json` every 60 minutes and falls back to the last verified live feed at `https://betagree.com/data/consensus.json`.
 
 ## Run
 
 ```bash
 npm install
-npm run dev     # frontend on 8080
-PORT=8787 npm start # API/static server; use 8080 after npm run build
+pip install curl_cffi   # optional, enables FootyStats
+npm run refresh
+npm run dev
+npm test
+npm run typecheck
+npm run build
 ```
 
-User memory is private to the browser in this MVP. A production database/auth layer can replace the storage adapter without changing the product model.
+Predictions are model-consensus analytics for informational purposes.
