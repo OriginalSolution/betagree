@@ -1,8 +1,11 @@
 import { fetchJson, sleep } from '../lib/http.mjs';
-import { impliedFromOdds, pct } from '../lib/odds.mjs';
+import { applyVigGate, impliedFromOdds, pct } from '../lib/odds.mjs';
 
 const REGIONS = ['gh', 'ng', 'ke', 'zm'];
-const MARKETS = [1, 18, 29];
+const MARKETS = [1, 10, 18, 29];
+
+/** SportyBet Double Chance outcome IDs verified against booked codes on 22 Dec 2026. */
+export const DC_OUTCOME_IDS = { dc1x: '9', dc12: '10', dcX2: '11' };
 
 export const sourceId = 'sportybet';
 export const meta = {
@@ -50,6 +53,7 @@ async function pullRegion(region) {
           odds: {},
           implied: {},
           markets: {},
+          outcomeIds: {},
         };
         applyMarkets(row, event.markets || []);
         byId.set(event.eventId, row);
@@ -118,14 +122,20 @@ async function pullPage(region, marketId, pageNum, today) {
   return null;
 }
 
-function applyMarkets(row, markets) {
+export function applyMarkets(row, markets) {
+  row.outcomeIds = row.outcomeIds || {};
   for (const market of markets) {
     const id = String(market.id);
     if (id === '1') {
-      const home = outcome(market, /^home$/i);
-      const draw = outcome(market, /^draw$/i);
-      const away = outcome(market, /^away$/i);
+      const home = outcome(market, /^home$/i, '1');
+      const draw = outcome(market, /^draw$/i, '2');
+      const away = outcome(market, /^away$/i, '3');
       Object.assign(row.odds, { homeWin: home?.odds ?? row.odds.homeWin, draw: draw?.odds ?? row.odds.draw, awayWin: away?.odds ?? row.odds.awayWin });
+      Object.assign(row.outcomeIds, {
+        homeWin: home?.outcomeId ?? row.outcomeIds.homeWin,
+        draw: draw?.outcomeId ?? row.outcomeIds.draw,
+        awayWin: away?.outcomeId ?? row.outcomeIds.awayWin,
+      });
       const probs = {
         home: home?.probability ?? null,
         draw: draw?.probability ?? null,
@@ -133,40 +143,84 @@ function applyMarkets(row, markets) {
       };
       row.markets['1x2'] = marketFromProbs(probs, impliedFromOdds({ home: row.odds.homeWin, draw: row.odds.draw, away: row.odds.awayWin }));
     }
+    if (id === '10') {
+      const dc = parseDoubleChanceMarket(market);
+      Object.assign(row.odds, {
+        dc1x: dc.dc1x?.odds ?? row.odds.dc1x,
+        dc12: dc.dc12?.odds ?? row.odds.dc12,
+        dcX2: dc.dcX2?.odds ?? row.odds.dcX2,
+      });
+      Object.assign(row.outcomeIds, {
+        dc1x: dc.dc1x?.outcomeId ?? row.outcomeIds.dc1x ?? DC_OUTCOME_IDS.dc1x,
+        dc12: dc.dc12?.outcomeId ?? row.outcomeIds.dc12 ?? DC_OUTCOME_IDS.dc12,
+        dcX2: dc.dcX2?.outcomeId ?? row.outcomeIds.dcX2 ?? DC_OUTCOME_IDS.dcX2,
+      });
+      row.markets.dc = marketFromProbs(
+        { dc1x: dc.dc1x?.probability ?? null, dc12: dc.dc12?.probability ?? null, dcX2: dc.dcX2?.probability ?? null },
+        impliedFromOdds({ dc1x: row.odds.dc1x, dc12: row.odds.dc12, dcX2: row.odds.dcX2 }),
+      );
+    }
     if (id === '18' && /total=2\.5/.test(String(market.specifier || ''))) {
-      const over = outcome(market, /^over/i);
-      const under = outcome(market, /^under/i);
+      const over = outcome(market, /^over/i, '12');
+      const under = outcome(market, /^under/i, '13');
       Object.assign(row.odds, { over25: over?.odds ?? row.odds.over25, under25: under?.odds ?? row.odds.under25 });
+      Object.assign(row.outcomeIds, {
+        over25: over?.outcomeId ?? row.outcomeIds.over25,
+        under25: under?.outcomeId ?? row.outcomeIds.under25,
+      });
       row.markets.ou25 = marketFromProbs(
         { over: over?.probability ?? null, under: under?.probability ?? null },
         impliedFromOdds({ over: row.odds.over25, under: row.odds.under25 }),
       );
     }
     if (id === '29') {
-      const yes = outcome(market, /yes|gg/i);
-      const no = outcome(market, /no|ng/i);
+      const yes = outcome(market, /yes|gg/i, '74');
+      const no = outcome(market, /no|ng/i, '76');
       Object.assign(row.odds, { bttsYes: yes?.odds ?? row.odds.bttsYes, bttsNo: no?.odds ?? row.odds.bttsNo });
+      Object.assign(row.outcomeIds, {
+        bttsYes: yes?.outcomeId ?? row.outcomeIds.bttsYes,
+        bttsNo: no?.outcomeId ?? row.outcomeIds.bttsNo,
+      });
       row.markets.btts = marketFromProbs(
         { yes: yes?.probability ?? null, no: no?.probability ?? null },
         impliedFromOdds({ yes: row.odds.bttsYes, no: row.odds.bttsNo }),
       );
     }
   }
+  const gated = applyVigGate(row);
+  row.vig1x2Pct = gated.vig1x2Pct;
+  row.highVig = gated.highVig;
+  row.sharp1x2 = gated.sharp1x2;
+  row.fair1x2 = gated.fair1x2;
+  row.fairDc = gated.fairDc;
+  row.dcVigPct = gated.dcVigPct;
   row.implied = {
-    '1x2': row.markets['1x2']?.probs || null,
+    '1x2': row.fair1x2 || row.markets['1x2']?.probs || null,
     ou25: row.markets.ou25?.probs || null,
     btts: row.markets.btts?.probs || null,
+    dc: row.fairDc || row.markets.dc?.probs || null,
   };
 }
 
-function outcome(market, re) {
-  const found = (market?.outcomes || []).find((item) => re.test(String(item.desc)));
+export function parseDoubleChanceMarket(market) {
+  return {
+    dc1x: outcome(market, /^(1x|home\s*or\s*draw|home\/draw)$/i, DC_OUTCOME_IDS.dc1x),
+    dc12: outcome(market, /^(12|home\s*or\s*away|home\/away)$/i, DC_OUTCOME_IDS.dc12),
+    dcX2: outcome(market, /^(x2|draw\s*or\s*away|away\s*or\s*draw|draw\/away)$/i, DC_OUTCOME_IDS.dcX2),
+  };
+}
+
+function outcome(market, re, preferredId) {
+  const outcomes = market?.outcomes || [];
+  const found = (preferredId && outcomes.find((item) => String(item.id) === String(preferredId)))
+    || outcomes.find((item) => re.test(String(item.desc || item.name || '')));
   if (!found) return null;
   const odds = Number(found.odds);
   const probability = pct(found.probability);
   return {
     odds: Number.isFinite(odds) ? odds : null,
     probability: Number.isFinite(probability) ? probability : null,
+    outcomeId: found.id != null ? String(found.id) : (preferredId || null),
   };
 }
 

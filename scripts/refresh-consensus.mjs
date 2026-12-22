@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { attachSources, clusterFixtures } from './lib/match.mjs';
-import { buildMatchConsensus } from './lib/consensus.mjs';
+import { buildMatchConsensus, sharpenMatch } from './lib/consensus.mjs';
 import { loadRegistry, registryWeights } from './adapters/registry.mjs';
 import { mapPool } from './lib/http.mjs';
 import { applyMatchSignals, autoWeight, isTopModel } from './lib/signals.mjs';
@@ -15,13 +15,14 @@ import {
   snapshotOdds,
 } from './lib/history.mjs';
 import { pullFinishedResults } from './lib/results.mjs';
+import { applyPricingEdge, normalizePricingEdgeFeed } from './lib/pricing-edge.mjs';
 
 const adapters = await loadRegistry();
 const baseWeights = registryWeights(adapters);
 const started = Date.now();
 const results = {};
 
-const [previousAccuracy, previousOdds, previousConsensus, finishedResults] = await Promise.all([
+const [previousAccuracy, previousOdds, previousConsensus, finishedResults, pricingEdgeFeed] = await Promise.all([
   loadJsonState('public/data/accuracy.json', 'accuracy.json'),
   loadJsonState('public/data/odds-history.json', 'odds-history.json'),
   loadJsonState('public/data/consensus.json', 'consensus.json'),
@@ -29,6 +30,7 @@ const [previousAccuracy, previousOdds, previousConsensus, finishedResults] = awa
     console.warn(`Finished-score pull skipped: ${error.message}`);
     return [];
   }),
+  loadPricingEdgeFeed(),
 ]);
 
 const SOURCE_CONCURRENCY = 12;
@@ -133,7 +135,8 @@ const built = matched
 
 const fetchedAt = new Date().toISOString();
 const oddsState = snapshotOdds(previousOdds && previousOdds.matches ? previousOdds : emptyOddsHistory(), built, fetchedAt);
-const matches = oddsState.matches.map((match) => applyMatchSignals(match, { previousOdds: match.previousOdds }));
+const signaled = oddsState.matches.map((match) => applyMatchSignals(match, { previousOdds: match.previousOdds }));
+const matches = applyPricingEdge(signaled, pricingEdgeFeed);
 
 accuracy.pending = mergePending(accuracy.pending, pendingFromMatches(matches), accuracy.gradedIds);
 const accuracyPublic = publicAccuracy(accuracy, adapters);
@@ -239,11 +242,16 @@ function withTimeout(promise, ms, label) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+async function loadPricingEdgeFeed() {
+  const raw = await loadJsonState('public/data/pricing-edge.json', 'pricing-edge.json');
+  return raw ? normalizePricingEdgeFeed(raw) : null;
+}
+
 function toPublicMatch(row, sourceWeights) {
   const espn = row.sources.espn;
   const consensus = buildMatchConsensus(row, { weights: sourceWeights });
   const sourceCount = Object.keys(row.sources).length;
-  return {
+  return sharpenMatch({
     id: row.id,
     home: row.home,
     away: row.away,
@@ -253,10 +261,15 @@ function toPublicMatch(row, sourceWeights) {
     awayLogo: row.awayLogo || espn?.awayLogo || null,
     form: espn?.form || null,
     odds: row.odds || {},
+    outcomeIds: row.outcomeIds || row.sources?.sportybet?.outcomeIds || null,
     implied: row.implied || consensus.sportyImplied,
+    vig1x2Pct: row.vig1x2Pct ?? row.sources?.sportybet?.vig1x2Pct ?? null,
+    highVig: Boolean(row.highVig ?? row.sources?.sportybet?.highVig),
+    fair1x2: row.fair1x2 || row.sources?.sportybet?.fair1x2 || null,
+    fairDc: row.fairDc || row.sources?.sportybet?.fairDc || null,
     sourceCount,
     contributingSources: Object.keys(row.sources),
     markets: consensus.markets,
     top: consensus.top,
-  };
+  });
 }

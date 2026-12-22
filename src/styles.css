@@ -108,6 +108,31 @@ main { padding: 8px 0 20px; }
 .badge.trap { background: #F9731622; color: #FDBA74; }
 .badge.steam { background: #38BDF822; color: #7DD3FC; }
 .badge.chaos { background: #FACC1522; color: #FDE047; }
+.badge.vig { background: #F9731622; color: #FDBA74; }
+.badge.counter { background: #FB718522; color: #FDA4AF; }
+.badge.veto { background: #F43F5E22; color: #FDA4AF; }
+.badge.confirm { background: #22C55E22; color: #4ADE80; }
+.badge.pivot { background: #38BDF822; color: #7DD3FC; }
+.badge.kings { background: #FACC15; color: #1C1402; }
+.counter-note, .veto-note { color: #FDA4AF; }
+.pe-banner { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 8px 0 16px; }
+.pe-banner > div, .pe-leg { background: #0C1813; border: 1px solid #172A20; border-radius: 14px; padding: 12px; }
+.pe-banner span, .kings-split span, .kings-split em, .pe-book .muted { display: block; color: #8FA69A; font-size: 12px; margin-top: 4px; }
+.pe-banner b { font: 800 28px "Barlow Condensed", sans-serif; }
+.pe-book { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pe-book a { text-decoration: none; }
+.pe-group { margin-top: 8px; }
+.pe-list { display: grid; gap: 10px; }
+.pe-leg.pivot { border-color: #38BDF866; }
+.pe-leg.kings { border-color: #FACC1566; background: linear-gradient(160deg, #2A2410, #0C1813 70%); }
+.pe-pick { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.pe-pick b { color: #4ADE80; }
+.pe-meta { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 10px; color: #8FA69A; font-size: 12.5px; }
+.pe-meta b { color: #fff; }
+.kings-split { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
+.kings-split > div { background: #07100D; border-radius: 12px; padding: 10px; }
+.kings-split b { display: block; margin-top: 4px; }
+.muted { color: #8FA69A; font-size: 12px; }
 .share-row a { text-decoration: none; }
 .signal { color: #C7D6CD; font-size: 12px; margin: 8px 0 0; }
 .slip-controls { margin: 8px 0 14px; }
@@ -128,4 +153,7 @@ main { padding: 8px 0 20px; }
   .spot { grid-template-columns: repeat(3, 1fr); }
   .feed { grid-template-columns: repeat(3, 1fr); }
   .source-grid { grid-template-columns: repeat(3, 1fr); }
+  .pe-banner { grid-template-columns: repeat(4, 1fr); }
+  .pe-list { grid-template-columns: repeat(2, 1fr); }
+  .kings-split { grid-template-columns: 1fr 1fr; }
 }

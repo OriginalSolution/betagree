@@ -1,4 +1,4 @@
-import { impliedFromOdds, pickFromProbs, round4 } from './odds.mjs';
+import { impliedFromOdds, overround, pickFromProbs, round4, vig1x2 } from './odds.mjs';
 import { SOURCE_NAMES, sourceWeight } from './weights.mjs';
 
 const MARKETS = {
@@ -48,7 +48,11 @@ export function consensusForMarket(match, marketId, sportyImplied, weights) {
   const agreeing = grouped.filter((row) => row.pick === pick).length;
   const blended = blendProbs(grouped, spec.keys);
   const blendedPick = blended?.[pick] ?? null;
-  const impliedPick = sportyImplied?.[marketId]?.[pick] ?? impliedFromOdds(oddsForMarket(match.odds, marketId))?.[pick] ?? null;
+  const fairMarket = fairImpliedProbs(match.odds)?.[marketId];
+  const impliedPick = fairMarket?.[pick]
+    ?? sportyImplied?.[marketId]?.[pick]
+    ?? impliedFromOdds(oddsForMarket(match.odds, marketId))?.[pick]
+    ?? null;
   const valueEdge = blendedPick != null && impliedPick != null ? blendedPick - impliedPick : null;
 
   return {
@@ -156,11 +160,80 @@ function blendSafe(contributions, keys) {
   return blendProbs(contributions, keys);
 }
 
-function sportyImpliedProbs(odds, implied) {
+export function fairImpliedProbs(odds) {
+  const oneXtwo = vig1x2(odds || {});
+  const ou = overround({ over: odds?.over25, under: odds?.under25 });
+  const btts = overround({ yes: odds?.bttsYes, no: odds?.bttsNo });
   return {
-    '1x2': implied?.['1x2'] || impliedFromOdds({ home: odds?.homeWin, draw: odds?.draw, away: odds?.awayWin }),
-    ou25: implied?.ou25 || impliedFromOdds({ over: odds?.over25, under: odds?.under25 }),
-    btts: implied?.btts || impliedFromOdds({ yes: odds?.bttsYes, no: odds?.bttsNo }),
+    '1x2': oneXtwo.fair,
+    ou25: ou.vigPct == null ? null : { over: ou.fair.over, under: ou.fair.under },
+    btts: btts.vigPct == null ? null : { yes: btts.fair.yes, no: btts.fair.no },
+  };
+}
+
+export function applyFairValueEdges(match) {
+  const fair = fairImpliedProbs(match?.odds || {});
+  const markets = { ...(match.markets || {}) };
+  for (const marketId of Object.keys(MARKETS)) {
+    const market = markets[marketId];
+    if (!market?.pick) continue;
+    const impliedPick = fair?.[marketId]?.[market.pick];
+    if (impliedPick == null || market.blendedPick == null) continue;
+    const edge = market.blendedPick - impliedPick;
+    markets[marketId] = {
+      ...market,
+      sportyImplied: round4(impliedPick),
+      valueEdge: round4(edge),
+      positiveEdge: edge >= 0.01,
+    };
+  }
+  const top = match.top?.market && markets[match.top.market] ? markets[match.top.market] : match.top;
+  return { ...match, markets, top, fairImplied: fair };
+}
+
+export function attachDcAlternative(match) {
+  const top = match?.top;
+  if (top?.market !== '1x2' || (top.pick !== 'home' && top.pick !== 'away')) {
+    return { ...match, dcAlternative: null };
+  }
+  const fair = match.fair1x2 || vig1x2(match.odds || {}).fair;
+  const blendedDraw = match.markets?.['1x2']?.blended?.draw ?? 0;
+  const drawRisk = (fair?.draw || 0) >= 0.27 || blendedDraw >= 0.27;
+  const moderate = (top.agreement || 0) < 0.85 || (top.blendedPick || 0) < 0.58;
+  if (!drawRisk && !moderate) return { ...match, dcAlternative: null };
+  const dcPick = top.pick === 'home' ? 'dc1x' : 'dcX2';
+  const odds = Number(match.odds?.[dcPick]);
+  if (!Number.isFinite(odds) || odds < 1.12 || odds > 1.65) return { ...match, dcAlternative: null };
+  const fairCover = top.pick === 'home'
+    ? (fair ? fair.home + fair.draw : null)
+    : (fair ? fair.away + fair.draw : null);
+  const label = top.pick === 'home' ? `${match.home} 1X` : `${match.away} X2`;
+  return {
+    ...match,
+    dcAlternative: {
+      market: 'dc',
+      pick: dcPick,
+      selection: top.pick === 'home' ? '1X' : 'X2',
+      label,
+      odds,
+      fair: fairCover != null ? round4(fairCover) : null,
+      reason: drawRisk
+        ? 'Draw risk is elevated, so Double Chance is the safer consensus cover'
+        : 'Consensus 1X2 confidence is moderate, so Double Chance is the safer cover',
+    },
+  };
+}
+
+export function sharpenMatch(match) {
+  return attachDcAlternative(applyFairValueEdges(match));
+}
+
+function sportyImpliedProbs(odds, implied) {
+  const fair = fairImpliedProbs(odds || {});
+  return {
+    '1x2': fair['1x2'] || implied?.['1x2'] || impliedFromOdds({ home: odds?.homeWin, draw: odds?.draw, away: odds?.awayWin }),
+    ou25: fair.ou25 || implied?.ou25 || impliedFromOdds({ over: odds?.over25, under: odds?.under25 }),
+    btts: fair.btts || implied?.btts || impliedFromOdds({ yes: odds?.bttsYes, no: odds?.bttsNo }),
   };
 }
 

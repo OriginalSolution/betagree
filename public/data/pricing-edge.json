@@ -1,0 +1,779 @@
+{
+  "schema": "betagree.pricing-edge.v1",
+  "model": "pricing_edge_v1.1",
+  "date": "2026-12-22",
+  "publishedAt": "2026-12-22T21:57:00.000Z",
+  "stage": "STAGE_2",
+  "status": "APPROVED",
+  "source": "evening_evidence_investigation_2026-12-22.json (17:45-17:50 GMT team-news check)",
+  "shareCode": null,
+  "link": null,
+  "pendingTeamNews": true,
+  "slip": {
+    "nLegs": 8,
+    "totalOdds": 104.72,
+    "legs": [
+      {
+        "eventId": "sr:match:73463782",
+        "kickoffGmt": "18:00",
+        "home": "National Bank of Egypt SC",
+        "away": "El Qanah FC",
+        "match": "National Bank of Egypt SC v El Qanah FC",
+        "league": "Egypt | Premier League",
+        "cup": false,
+        "selection": "GG",
+        "selectionLabel": "GG",
+        "odds": 2.1,
+        "fairImpliedProb": 0.4459,
+        "vig1x2Pct": 4.79,
+        "rules": [
+          "VENUE_GG_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "home venue GG 70%, away venue GG 70% (avg 70%) vs GG @ 2.1 (vig-free 44.6%)"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "No adverse team news found.",
+        "sporty": {
+          "eventId": "sr:match:73463782",
+          "marketId": "29",
+          "specifier": null,
+          "outcomeId": "74"
+        },
+        "result": "HIT",
+        "score": "2-2"
+      },
+      {
+        "eventId": "sr:match:76969968",
+        "kickoffGmt": "19:00",
+        "home": "West Ham U21",
+        "away": "Millwall U21",
+        "match": "West Ham U21 v Millwall U21",
+        "league": "England Amateur | Premier League Cup",
+        "cup": true,
+        "selection": "1X",
+        "selectionLabel": "West Ham U21 1X",
+        "odds": 1.24,
+        "fairImpliedProb": 0.7532,
+        "vig1x2Pct": 8.06,
+        "rules": [
+          "FTS_OPPONENT_DC"
+        ],
+        "tags": [],
+        "details": [
+          "Millwall U21 venue FTS 50% (2W-0D-8L at venue); opponent 80% unbeaten at venue (7W-1D-2L); 1X @ 1.24 -> BANKER_DC"
+        ],
+        "tier": "BANKER",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "Booked leg (FU172W/8L76AC); no adverse team news recorded on 22 Dec.",
+        "sporty": {
+          "eventId": "sr:match:76969968",
+          "marketId": "10",
+          "specifier": null,
+          "outcomeId": "9"
+        },
+        "result": "HIT",
+        "score": "1-0"
+      },
+      {
+        "eventId": "sr:match:77192576",
+        "kickoffGmt": "19:00",
+        "home": "Barnet FC",
+        "away": "Leicester",
+        "match": "Barnet FC v Leicester",
+        "league": "England | EFL Trophy",
+        "cup": true,
+        "selection": "O2.5",
+        "selectionLabel": "O2.5",
+        "odds": 1.54,
+        "fairImpliedProb": 0.614,
+        "vig1x2Pct": 6.06,
+        "rules": [
+          "RULE_CUP_ROTATION_GOALS"
+        ],
+        "tags": [
+          "RULE_CUP_ROTATION_GOALS"
+        ],
+        "details": [
+          "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.54 >= 1.35; 1X2 vig 6.06%"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": null,
+        "sporty": {
+          "eventId": "sr:match:77192576",
+          "marketId": "18",
+          "specifier": "total=2.5",
+          "outcomeId": "12"
+        },
+        "result": "HIT",
+        "score": "1-5"
+      },
+      {
+        "eventId": "sr:match:77192592",
+        "kickoffGmt": "19:00",
+        "home": "Notts County",
+        "away": "Blackpool FC",
+        "match": "Notts County v Blackpool FC",
+        "league": "England | EFL Trophy",
+        "cup": true,
+        "selection": "O2.5",
+        "selectionLabel": "O2.5",
+        "odds": 1.73,
+        "fairImpliedProb": 0.5483,
+        "vig1x2Pct": 5.75,
+        "rules": [
+          "RULE_CUP_ROTATION_GOALS"
+        ],
+        "tags": [
+          "RULE_CUP_ROTATION_GOALS"
+        ],
+        "details": [
+          "cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); O2.5 @ 1.73 >= 1.35; 1X2 vig 5.75%"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": null,
+        "sporty": {
+          "eventId": "sr:match:77192592",
+          "marketId": "18",
+          "specifier": "total=2.5",
+          "outcomeId": "12"
+        },
+        "result": "HIT",
+        "score": "2-2"
+      },
+      {
+        "eventId": "sr:match:77795348",
+        "kickoffGmt": "19:45",
+        "home": "Caernarfon Town FC",
+        "away": "Haverfordwest County AFC",
+        "match": "Caernarfon Town FC v Haverfordwest County AFC",
+        "league": "Wales | Cymru Premier",
+        "cup": false,
+        "selection": "X2",
+        "selectionLabel": "Haverfordwest County AFC X2",
+        "odds": 2.45,
+        "fairImpliedProb": 0.3498,
+        "vig1x2Pct": 6.81,
+        "rules": [
+          "H2H_DC_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "underdog Haverfordwest County AFC unbeaten in 90% of last 10 H2H (3W-6D-1L); X2 @ 2.45 (vig-free 35.0%); underdog not in collapse (5W-0D-5L last 10); favourite priced short @ 1.44"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [
+          "NEUTRAL_VENUE_FAV_PENALTY: Rearranged tie moved to neutral Llandudno; abandoned 5 Dec tie was 2-1 Haverfordwest."
+        ],
+        "teamNewsNotes": null,
+        "sporty": {
+          "eventId": "sr:match:77795348",
+          "marketId": "10",
+          "specifier": null,
+          "outcomeId": "11"
+        },
+        "result": "HIT",
+        "score": "0-0"
+      },
+      {
+        "eventId": "sr:match:77653766",
+        "kickoffGmt": "19:45",
+        "home": "Mansfield Town",
+        "away": "Leyton Orient London",
+        "match": "Mansfield Town v Leyton Orient London",
+        "league": "England | League One",
+        "cup": false,
+        "selection": "X2",
+        "selectionLabel": "Leyton Orient London X2",
+        "odds": 1.68,
+        "fairImpliedProb": 0.5457,
+        "vig1x2Pct": 4.81,
+        "rules": [
+          "H2H_DC_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "underdog Leyton Orient London unbeaten in 80% of last 10 H2H (5W-3D-2L); X2 @ 1.68 (vig-free 54.6%); underdog not in collapse (5W-1D-4L last 10)"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "Neither side expected to rotate; Mansfield missing Bolton, Hewitt, Maris.",
+        "sporty": {
+          "eventId": "sr:match:77653766",
+          "marketId": "10",
+          "specifier": null,
+          "outcomeId": "11"
+        },
+        "result": "HIT",
+        "score": "1-1"
+      },
+      {
+        "eventId": "sr:match:75360192",
+        "kickoffGmt": "20:00",
+        "home": "Inter",
+        "away": "Lazio",
+        "match": "Inter v Lazio",
+        "league": "Italy | Supercoppa",
+        "cup": true,
+        "selection": "X2",
+        "selectionLabel": "Lazio X2",
+        "odds": 1.92,
+        "fairImpliedProb": 0.4762,
+        "vig1x2Pct": 2.08,
+        "rules": [
+          "SHARP_FORM_DC"
+        ],
+        "tags": [],
+        "details": [
+          "sharp 1X2 vig 2.08%; Lazio 8W-2D-0L last 10 (100% unbeaten), 9W-1D-0L at venue; X2 @ 1.92"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [
+          "SHARP_STEAM_CONFIRMATION: Lazio steamed 4.41 -> 4.07 in a 2.08% vig market."
+        ],
+        "teamNewsNotes": "Lazio CB depth thin (Sutalo out, Doekhi doubtful) - noted risk, not a confirmed 2-CB crisis.",
+        "sporty": {
+          "eventId": "sr:match:75360192",
+          "marketId": "10",
+          "specifier": null,
+          "outcomeId": "11"
+        },
+        "result": "HIT",
+        "score": "1-2"
+      },
+      {
+        "eventId": "sr:match:72531088",
+        "kickoffGmt": "20:45",
+        "home": "Sporting",
+        "away": "Estoril Praia",
+        "match": "Sporting v Estoril Praia",
+        "league": "Portugal | Liga Portugal",
+        "cup": false,
+        "selection": "GG",
+        "selectionLabel": "GG",
+        "odds": 1.91,
+        "fairImpliedProb": 0.4987,
+        "vig1x2Pct": 2.89,
+        "rules": [
+          "VENUE_GG_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "home venue GG 80%, away venue GG 70% (avg 75%) vs GG @ 1.91 (vig-free 49.9%)"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "Sporting only missing Maxi Araujo (suspended); Estoril bottom, league-low 8 goals.",
+        "sporty": {
+          "eventId": "sr:match:72531088",
+          "marketId": "29",
+          "specifier": null,
+          "outcomeId": "74"
+        },
+        "result": "PENDING (0-1 LIVE - Half Time (as of 21:57 GMT))",
+        "score": "0-1"
+      }
+    ]
+  },
+  "legs": [
+    {
+      "eventId": "sr:match:73463776",
+      "kickoffGmt": "15:00",
+      "home": "Asyut Petroleum",
+      "away": "Al Sharqiya Enppi",
+      "match": "Asyut Petroleum v Al Sharqiya Enppi",
+      "league": "Egypt | Premier League",
+      "cup": false,
+      "selection": "X2",
+      "selectionLabel": "Al Sharqiya Enppi X2",
+      "odds": 1.21,
+      "fairImpliedProb": 0.7887,
+      "vig1x2Pct": 5.16,
+      "rules": [
+        "FTS_OPPONENT_DC"
+      ],
+      "tags": [],
+      "details": [
+        "Asyut Petroleum venue FTS 60% / overall FTS 60% (2W-2D-6L at venue); opponent 60% unbeaten at venue (3W-3D-4L); X2 @ 1.21 -> BANKER_DC"
+      ],
+      "tier": "BANKER",
+      "status": "PENDING_TEAM_NEWS",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": null,
+      "sporty": {
+        "eventId": "sr:match:73463776",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "11"
+      },
+      "result": "PENDING (n/a )",
+      "score": null
+    },
+    {
+      "eventId": "sr:match:73463782",
+      "kickoffGmt": "18:00",
+      "home": "National Bank of Egypt SC",
+      "away": "El Qanah FC",
+      "match": "National Bank of Egypt SC v El Qanah FC",
+      "league": "Egypt | Premier League",
+      "cup": false,
+      "selection": "GG",
+      "selectionLabel": "GG",
+      "odds": 2.1,
+      "fairImpliedProb": 0.4459,
+      "vig1x2Pct": 4.79,
+      "rules": [
+        "VENUE_GG_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "home venue GG 70%, away venue GG 70% (avg 70%) vs GG @ 2.1 (vig-free 44.6%)"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "No adverse team news found.",
+      "sporty": {
+        "eventId": "sr:match:73463782",
+        "marketId": "29",
+        "specifier": null,
+        "outcomeId": "74"
+      },
+      "result": "HIT",
+      "score": "2-2"
+    },
+    {
+      "eventId": "sr:match:76969968",
+      "kickoffGmt": "19:00",
+      "home": "West Ham U21",
+      "away": "Millwall U21",
+      "match": "West Ham U21 v Millwall U21",
+      "league": "England Amateur | Premier League Cup",
+      "cup": true,
+      "selection": "1X",
+      "selectionLabel": "West Ham U21 1X",
+      "odds": 1.24,
+      "fairImpliedProb": 0.7532,
+      "vig1x2Pct": 8.06,
+      "rules": [
+        "FTS_OPPONENT_DC"
+      ],
+      "tags": [],
+      "details": [
+        "Millwall U21 venue FTS 50% (2W-0D-8L at venue); opponent 80% unbeaten at venue (7W-1D-2L); 1X @ 1.24 -> BANKER_DC"
+      ],
+      "tier": "BANKER",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Booked leg (FU172W/8L76AC); no adverse team news recorded on 22 Dec.",
+      "sporty": {
+        "eventId": "sr:match:76969968",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "9"
+      },
+      "result": "HIT",
+      "score": "1-0"
+    },
+    {
+      "eventId": "sr:match:77795348",
+      "kickoffGmt": "19:45",
+      "home": "Caernarfon Town FC",
+      "away": "Haverfordwest County AFC",
+      "match": "Caernarfon Town FC v Haverfordwest County AFC",
+      "league": "Wales | Cymru Premier",
+      "cup": false,
+      "selection": "X2",
+      "selectionLabel": "Haverfordwest County AFC X2",
+      "odds": 2.45,
+      "fairImpliedProb": 0.3498,
+      "vig1x2Pct": 6.81,
+      "rules": [
+        "H2H_DC_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "underdog Haverfordwest County AFC unbeaten in 90% of last 10 H2H (3W-6D-1L); X2 @ 2.45 (vig-free 35.0%); underdog not in collapse (5W-0D-5L last 10); favourite priced short @ 1.44"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [
+        "NEUTRAL_VENUE_FAV_PENALTY: Rearranged tie moved to neutral Llandudno; abandoned 5 Dec tie was 2-1 Haverfordwest."
+      ],
+      "teamNewsNotes": null,
+      "sporty": {
+        "eventId": "sr:match:77795348",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "11"
+      },
+      "result": "HIT",
+      "score": "0-0"
+    },
+    {
+      "eventId": "sr:match:77653766",
+      "kickoffGmt": "19:45",
+      "home": "Mansfield Town",
+      "away": "Leyton Orient London",
+      "match": "Mansfield Town v Leyton Orient London",
+      "league": "England | League One",
+      "cup": false,
+      "selection": "X2",
+      "selectionLabel": "Leyton Orient London X2",
+      "odds": 1.68,
+      "fairImpliedProb": 0.5457,
+      "vig1x2Pct": 4.81,
+      "rules": [
+        "H2H_DC_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "underdog Leyton Orient London unbeaten in 80% of last 10 H2H (5W-3D-2L); X2 @ 1.68 (vig-free 54.6%); underdog not in collapse (5W-1D-4L last 10)"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Neither side expected to rotate; Mansfield missing Bolton, Hewitt, Maris.",
+      "sporty": {
+        "eventId": "sr:match:77653766",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "11"
+      },
+      "result": "HIT",
+      "score": "1-1"
+    },
+    {
+      "eventId": "sr:match:75360192",
+      "kickoffGmt": "20:00",
+      "home": "Inter",
+      "away": "Lazio",
+      "match": "Inter v Lazio",
+      "league": "Italy | Supercoppa",
+      "cup": true,
+      "selection": "X2",
+      "selectionLabel": "Lazio X2",
+      "odds": 1.92,
+      "fairImpliedProb": 0.4762,
+      "vig1x2Pct": 2.08,
+      "rules": [
+        "SHARP_FORM_DC"
+      ],
+      "tags": [],
+      "details": [
+        "sharp 1X2 vig 2.08%; Lazio 8W-2D-0L last 10 (100% unbeaten), 9W-1D-0L at venue; X2 @ 1.92"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [
+        "SHARP_STEAM_CONFIRMATION: Lazio steamed 4.41 -> 4.07 in a 2.08% vig market."
+      ],
+      "teamNewsNotes": "Lazio CB depth thin (Sutalo out, Doekhi doubtful) - noted risk, not a confirmed 2-CB crisis.",
+      "sporty": {
+        "eventId": "sr:match:75360192",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "11"
+      },
+      "result": "HIT",
+      "score": "1-2"
+    },
+    {
+      "eventId": "sr:match:72531088",
+      "kickoffGmt": "20:45",
+      "home": "Sporting",
+      "away": "Estoril Praia",
+      "match": "Sporting v Estoril Praia",
+      "league": "Portugal | Liga Portugal",
+      "cup": false,
+      "selection": "GG",
+      "selectionLabel": "GG",
+      "odds": 1.91,
+      "fairImpliedProb": 0.4987,
+      "vig1x2Pct": 2.89,
+      "rules": [
+        "VENUE_GG_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "home venue GG 80%, away venue GG 70% (avg 75%) vs GG @ 1.91 (vig-free 49.9%)"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Sporting only missing Maxi Araujo (suspended); Estoril bottom, league-low 8 goals.",
+      "sporty": {
+        "eventId": "sr:match:72531088",
+        "marketId": "29",
+        "specifier": null,
+        "outcomeId": "74"
+      },
+      "result": "PENDING (0-1 LIVE - Half Time (as of 21:57 GMT))",
+      "score": "0-1"
+    },
+    {
+      "eventId": "sr:match:77192576",
+      "kickoffGmt": "19:00",
+      "home": "Barnet FC",
+      "away": "Leicester",
+      "match": "Barnet FC v Leicester",
+      "league": "England | EFL Trophy",
+      "cup": true,
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 1.54,
+      "fairImpliedProb": 0.614,
+      "vig1x2Pct": 6.06,
+      "rules": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "tags": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "details": [
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.54 >= 1.35; 1X2 vig 6.06%"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": null,
+      "sporty": {
+        "eventId": "sr:match:77192576",
+        "marketId": "18",
+        "specifier": "total=2.5",
+        "outcomeId": "12"
+      },
+      "result": "HIT",
+      "score": "1-5"
+    },
+    {
+      "eventId": "sr:match:77192592",
+      "kickoffGmt": "19:00",
+      "home": "Notts County",
+      "away": "Blackpool FC",
+      "match": "Notts County v Blackpool FC",
+      "league": "England | EFL Trophy",
+      "cup": true,
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 1.73,
+      "fairImpliedProb": 0.5483,
+      "vig1x2Pct": 5.75,
+      "rules": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "tags": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "details": [
+        "cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); O2.5 @ 1.73 >= 1.35; 1X2 vig 5.75%"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": null,
+      "sporty": {
+        "eventId": "sr:match:77192592",
+        "marketId": "18",
+        "specifier": "total=2.5",
+        "outcomeId": "12"
+      },
+      "result": "HIT",
+      "score": "2-2"
+    },
+    {
+      "eventId": "sr:match:77192592",
+      "kickoffGmt": "19:00",
+      "home": "Notts County",
+      "away": "Blackpool FC",
+      "match": "Notts County v Blackpool FC",
+      "league": "",
+      "cup": false,
+      "selection": "U2.5",
+      "selectionLabel": "U2.5",
+      "odds": 2,
+      "fairImpliedProb": null,
+      "vig1x2Pct": 5.75,
+      "rules": [],
+      "tags": [],
+      "details": [],
+      "tier": null,
+      "status": "VETOED",
+      "vetoReasons": [
+        "CUP_TOTALS_MISMATCH: All 7 Blackpool cup ties this season averaged over 2.5 goals; conceded 2 in each Trophy group game.",
+        "CUP_ROTATION_GOALS_PIVOT: cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); Under 2.5 vetoed, pivot to goals"
+      ],
+      "boosters": [],
+      "teamNewsNotes": null,
+      "sporty": null,
+      "result": "MISS",
+      "score": "2-2"
+    },
+    {
+      "eventId": "sr:match:77192576",
+      "kickoffGmt": "19:00",
+      "home": "Barnet FC",
+      "away": "Leicester",
+      "match": "Barnet FC v Leicester",
+      "league": "",
+      "cup": false,
+      "selection": "1X",
+      "selectionLabel": "Barnet FC 1X",
+      "odds": 2.2,
+      "fairImpliedProb": null,
+      "vig1x2Pct": 6.06,
+      "rules": [],
+      "tags": [],
+      "details": [],
+      "tier": null,
+      "status": "VETOED",
+      "vetoReasons": [
+        "YOUTH_OR_HEAVY_ROTATION: Barnet depleted (Tshimanga, Comley, Nik Tavares, Kane Smith out; 6 subs at Grimsby); Brennan: 'we'll probably play some young players'.",
+        "LOW_MOTIVATION_CUP: Brennan called the EFL Trophy tie 'a disastrous fixture'.",
+        "CUP_ROTATION_GOALS_PIVOT: cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); fragile side pick vetoed, pivot to goals"
+      ],
+      "boosters": [
+        "OPPONENT_ROTATION: Leicester illness/rotation expected (outweighed by Barnet's own depletion)."
+      ],
+      "teamNewsNotes": null,
+      "sporty": null,
+      "result": "MISS",
+      "score": "1-5"
+    },
+    {
+      "eventId": "sr:match:77192576",
+      "kickoffGmt": "19:00",
+      "home": "Barnet FC",
+      "away": "Leicester",
+      "match": "Barnet FC v Leicester",
+      "league": "",
+      "cup": false,
+      "selection": "2",
+      "selectionLabel": "Leicester Win",
+      "odds": 1.61,
+      "fairImpliedProb": null,
+      "vig1x2Pct": 6.06,
+      "rules": [],
+      "tags": [],
+      "details": [],
+      "tier": null,
+      "status": "VETOED",
+      "vetoReasons": [
+        "CUP_ROTATION_GOALS_PIVOT: cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); fragile side pick vetoed, pivot to goals"
+      ],
+      "boosters": [],
+      "teamNewsNotes": null,
+      "sporty": null,
+      "result": "HIT",
+      "score": "1-5"
+    },
+    {
+      "eventId": "sr:match:77192592",
+      "kickoffGmt": "19:00",
+      "home": "Notts County",
+      "away": "Blackpool FC",
+      "match": "Notts County v Blackpool FC",
+      "league": "",
+      "cup": false,
+      "selection": "1",
+      "selectionLabel": "Notts County Win",
+      "odds": 2.25,
+      "fairImpliedProb": null,
+      "vig1x2Pct": 5.75,
+      "rules": [],
+      "tags": [],
+      "details": [],
+      "tier": null,
+      "status": "VETOED",
+      "vetoReasons": [
+        "CUP_ROTATION_GOALS_PIVOT: cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); fragile side pick vetoed, pivot to goals"
+      ],
+      "boosters": [],
+      "teamNewsNotes": null,
+      "sporty": null,
+      "result": "MISS",
+      "score": "2-2"
+    }
+  ],
+  "pivots": [
+    {
+      "eventId": "sr:match:77192576",
+      "match": "Barnet FC v Leicester",
+      "home": "Barnet FC",
+      "away": "Leicester",
+      "kickoffGmt": "19:00",
+      "triggerFlags": [
+        "YOUTH_OR_HEAVY_ROTATION"
+      ],
+      "vetoedOnMatch": [
+        "Barnet FC 1X @ 2.2",
+        "Leicester Win @ 1.61"
+      ],
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 1.54,
+      "fairImpliedProb": 0.614,
+      "vig1x2Pct": 6.06,
+      "tier": "CORE",
+      "details": [
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.54 >= 1.35; 1X2 vig 6.06%"
+      ],
+      "note": "pivoted",
+      "status": "APPROVED"
+    },
+    {
+      "eventId": "sr:match:77192592",
+      "match": "Notts County v Blackpool FC",
+      "home": "Notts County",
+      "away": "Blackpool FC",
+      "kickoffGmt": "19:00",
+      "triggerFlags": [
+        "CUP_TOTALS_MISMATCH"
+      ],
+      "vetoedOnMatch": [
+        "U2.5 @ 2.0",
+        "Notts County Win @ 2.25"
+      ],
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 1.73,
+      "fairImpliedProb": 0.5483,
+      "vig1x2Pct": 5.75,
+      "tier": "CORE",
+      "details": [
+        "cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); O2.5 @ 1.73 >= 1.35; 1X2 vig 5.75%"
+      ],
+      "note": "pivoted",
+      "status": "APPROVED"
+    }
+  ]
+}
