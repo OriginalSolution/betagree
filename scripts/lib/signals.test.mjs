@@ -29,6 +29,25 @@ test('flags a trap when tipsters lean hard and models or odds disagree', () => {
   assert.equal(trap.modelPick, 'away');
 });
 
+test('does not double-count sister tipsters in trap alerts', () => {
+  const match = {
+    implied: { '1x2': { home: 0.28, draw: 0.29, away: 0.43 } },
+    markets: {
+      '1x2': {
+        breakdown: [
+          { source: 'mybets', category: 'editorial', pick: 'home', sisterGroup: 'siron_apps' },
+          { source: 'footballsuper', category: 'editorial', pick: 'home', sisterGroup: 'siron_apps' },
+          { source: 'statarea', category: 'statistical model', pick: 'away' },
+          { source: 'zulubet', category: 'statistical model', pick: 'away' },
+        ],
+      },
+    },
+  };
+  const trap = detectTrap(match, '1x2');
+  assert.equal(trap.tipsterSources, 1);
+  assert.equal(trap.alert, false);
+});
+
 test('does not flag a trap when tipsters and models agree', () => {
   const match = {
     implied: { '1x2': { home: 0.52, draw: 0.26, away: 0.22 } },

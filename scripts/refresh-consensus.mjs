@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { attachSources, clusterFixtures } from './lib/match.mjs';
 import { buildMatchConsensus } from './lib/consensus.mjs';
 import { loadRegistry, registryWeights } from './adapters/registry.mjs';
+import { mapPool } from './lib/http.mjs';
 import { applyMatchSignals, autoWeight, isTopModel } from './lib/signals.mjs';
 import {
   emptyAccuracy,
@@ -30,31 +31,36 @@ const [previousAccuracy, previousOdds, previousConsensus, finishedResults] = awa
   }),
 ]);
 
-await Promise.all(
-  adapters.map(async (adapter) => {
-    const t0 = Date.now();
-    try {
-      const payload = await adapter.pull();
-      results[adapter.id] = {
-        ok: true,
-        count: payload.fixtures.length,
-        ms: Date.now() - t0,
-        error: null,
-        region: payload.region || null,
-        fixtures: payload.fixtures.map((fixture) => ({
-          ...fixture,
-          name: adapter.name,
-          category: adapter.category,
-          sisterGroup: adapter.sisterGroup || null,
-        })),
-      };
-      console.log(`✓ ${adapter.name}: ${payload.fixtures.length} fixtures in ${Date.now() - t0}ms`);
-    } catch (error) {
-      results[adapter.id] = { ok: false, count: 0, ms: Date.now() - t0, error: error.message, fixtures: [] };
-      console.warn(`✗ ${adapter.name}: ${error.message}`);
-    }
-  }),
-);
+const SOURCE_CONCURRENCY = 12;
+const SOURCE_TIMEOUT_MS = 25000;
+const SLOW_SOURCES = new Set(['sportybet', 'espn', 'statarea', 'footystats']);
+
+await mapPool(adapters, SOURCE_CONCURRENCY, async (adapter) => {
+  const t0 = Date.now();
+  try {
+    const timeoutMs = adapter.timeoutMs || (SLOW_SOURCES.has(adapter.id) ? 120000 : SOURCE_TIMEOUT_MS);
+    const payload = await withTimeout(adapter.pull(), timeoutMs, adapter.name);
+    const fixtures = Array.isArray(payload?.fixtures) ? payload.fixtures : [];
+    results[adapter.id] = {
+      ok: fixtures.length > 0,
+      count: fixtures.length,
+      ms: Date.now() - t0,
+      error: fixtures.length ? null : `${adapter.name} returned no fixtures`,
+      region: payload.region || null,
+      fixtures: fixtures.map((fixture) => ({
+        ...fixture,
+        name: adapter.name,
+        category: adapter.category,
+        sisterGroup: adapter.sisterGroup || null,
+      })),
+    };
+    if (fixtures.length) console.log(`✓ ${adapter.name}: ${fixtures.length} fixtures in ${Date.now() - t0}ms`);
+    else console.warn(`✗ ${adapter.name}: returned no fixtures`);
+  } catch (error) {
+    results[adapter.id] = { ok: false, count: 0, ms: Date.now() - t0, error: error.message, fixtures: [] };
+    console.warn(`✗ ${adapter.name}: ${error.message}`);
+  }
+});
 
 const sporty = results.sportybet?.fixtures || [];
 const espn = results.espn?.fixtures || [];
@@ -133,6 +139,9 @@ accuracy.pending = mergePending(accuracy.pending, pendingFromMatches(matches), a
 const accuracyPublic = publicAccuracy(accuracy, adapters);
 const topModelIds = adapters.filter((adapter) => isTopModel(accuracy.sources?.[adapter.id])).map((adapter) => adapter.id);
 
+const liveSources = adapters.filter((adapter) => results[adapter.id]?.ok && results[adapter.id]?.count > 0);
+const independentVoices = new Set(liveSources.map((adapter) => adapter.sisterGroup || adapter.id)).size;
+const registeredVoices = new Set(adapters.map((adapter) => adapter.sisterGroup || adapter.id)).size;
 const multiSourceMatches = matches.filter((row) => row.sourceCount >= 2).length;
 const highConsensusPicks = matches.filter((row) => (row.top?.sources || 0) >= 2 && (row.top?.agreement || 0) >= 0.8).length;
 const trapAlerts = matches.filter((row) => row.trap?.alert).length;
@@ -192,6 +201,10 @@ const feed = {
     accuracy: accuracyPublic.status,
     finishedResults: finishedResults.length,
   },
+  registeredSources: adapters.length,
+  liveSources: liveSources.length,
+  independentVoices,
+  registeredVoices,
   matchedFixtures: matches.length,
   multiSourceMatches,
   highConsensusPicks,
@@ -212,8 +225,19 @@ console.log(
   `Saved ${feed.matches.length} fixtures (${multiSourceMatches} multi-source, ${trapAlerts} traps, ${chaosMatches} chaos, ${steamConfirmed} steam) via ${anchor} in ${Date.now() - started}ms`,
 );
 console.log(
+  `Sources ${liveSources.length}/${adapters.length} live, ${independentVoices} independent voices`,
+);
+console.log(
   `Accuracy ${accuracyPublic.status}: ${accuracyPublic.gradedMatches} graded matches, ${finishedResults.length} finished scores, odds baseline ${oddsBaseline}`,
 );
+
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 
 function toPublicMatch(row, sourceWeights) {
   const espn = row.sources.espn;

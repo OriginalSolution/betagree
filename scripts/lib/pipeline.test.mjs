@@ -63,7 +63,9 @@ test('discovers drop-in adapters from the plugin registry', async () => {
   const ids = adapters.map((adapter) => adapter.id);
   assert.ok(ids.includes('sportybet'));
   assert.ok(ids.includes('footystats'));
-  assert.ok(adapters.length >= 30);
+  assert.ok(adapters.length >= 110);
+  assert.ok(adapters.some((adapter) => adapter.id === 'clubelo'));
+  assert.ok(adapters.some((adapter) => adapter.sisterGroup === 'beta_web_network'));
   for (const adapter of adapters) {
     assert.equal(typeof adapter.pull, 'function');
     assert.ok(adapter.name);

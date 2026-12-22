@@ -50,10 +50,26 @@ export function majorityPick(rows, keys) {
   };
 }
 
+export function collapseIndependentVotes(rows) {
+  const groups = new Map();
+  for (const row of rows || []) {
+    const key = row.sisterGroup || `source:${row.source || row.name || Math.random()}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(row);
+  }
+  return [...groups.values()].map((members) => {
+    if (members.length === 1) return members[0];
+    const votes = {};
+    for (const member of members) votes[member.pick] = (votes[member.pick] || 0) + 1;
+    const pick = Object.entries(votes).sort((a, b) => b[1] - a[1])[0][0];
+    return { ...members[0], pick, source: members.map((member) => member.source).join('+') };
+  });
+}
+
 export function detectTrap(match, marketId = '1x2') {
   const keys = MARKET_KEYS[marketId] || MARKET_KEYS['1x2'];
   const market = match?.markets?.[marketId];
-  const breakdown = market?.breakdown || [];
+  const breakdown = collapseIndependentVotes(market?.breakdown || []);
   const tipsters = breakdown.filter((row) => isTipsterCategory(row.category));
   const models = breakdown.filter((row) => isModelCategory(row.category));
   const tipsterVote = majorityPick(tipsters, keys);
@@ -94,7 +110,7 @@ export function detectTrap(match, marketId = '1x2') {
 
 export function chaosScore(market) {
   const keys = MARKET_KEYS[market?.market] || [];
-  const breakdown = market?.breakdown || [];
+  const breakdown = collapseIndependentVotes(market?.breakdown || []);
   if (!market?.pick || breakdown.length < 2 || !keys.length) {
     return { score: null, entropy: null, high: false, split: false };
   }
