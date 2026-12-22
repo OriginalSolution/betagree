@@ -8,7 +8,7 @@
     "start": "node server.mjs",
     "typecheck": "tsc --noEmit",
     "refresh": "node scripts/refresh-consensus.mjs",
-    "test": "node --test scripts/lib/pipeline.test.mjs"
+    "test": "node --test scripts/lib/pipeline.test.mjs scripts/lib/signals.test.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.4",

@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ChevronDown, Search } from 'lucide-react';
+import { buildSlip, removeLeg, replaceLeg, RISK_PROFILES, type Slip } from '../scripts/lib/slip';
 import type { ConsensusFeed, MarketConsensus, MarketId, MatchCard } from './types';
 import './styles.css';
 
 type MarketFilter = 'all' | MarketId;
 type DateFilter = 'today' | 'tomorrow' | 'all';
-type Tab = 'today' | 'tomorrow' | 'value' | 'sources' | 'results';
+type Tab = 'today' | 'tomorrow' | 'value' | 'slip' | 'skip' | 'sources' | 'results';
+type FeedChip = 'all' | 'trap' | 'steam' | 'top';
 
 function App() {
   const [feed, setFeed] = useState<ConsensusFeed | null>(null);
@@ -22,6 +24,12 @@ function App() {
   const [league, setLeague] = useState('all');
   const [visibleCount, setVisibleCount] = useState(24);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [chip, setChip] = useState<FeedChip>('all');
+  const [targetOdds, setTargetOdds] = useState(5);
+  const [customTarget, setCustomTarget] = useState('5');
+  const [profile, setProfile] = useState('balanced');
+  const [slip, setSlip] = useState<Slip | null>(null);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     fetch('/data/consensus.json', { cache: 'no-store' })
@@ -42,24 +50,32 @@ function App() {
     return ['all', ...[...names].sort((a, b) => a.localeCompare(b))];
   }, [feed]);
 
+  const topModelsReady = (feed?.topModelIds || []).length > 0;
   const visible = useMemo(() => {
     const now = new Date();
     const today = localDay(now);
     const tomorrow = localDay(new Date(now.getTime() + 86400000));
+    const skipMode = tab === 'skip';
     const rows = (feed?.matches || []).filter((match) => {
       const haystack = `${match.home} ${match.away} ${match.league}`.toLowerCase();
       if (query && !haystack.includes(query.toLowerCase())) return false;
       if (league !== 'all' && match.league !== league) return false;
       const kickoffDay = localDay(new Date(match.kickoff));
-      if (date === 'today' && kickoffDay !== today) return false;
-      if (date === 'tomorrow' && kickoffDay !== tomorrow) return false;
+      const ignoreDate = skipMode || chip === 'trap' || chip === 'steam';
+      if (!ignoreDate && date === 'today' && kickoffDay !== today) return false;
+      if (!ignoreDate && date === 'tomorrow' && kickoffDay !== tomorrow) return false;
       const focus = marketView(match, market);
       if (!focus?.pick) return false;
       if (minAgreement > 0 && ((focus.sources || 0) < 2 || (focus.agreement || 0) * 100 < minAgreement)) return false;
       if (valueOnly && !hasPositiveEdge(focus)) return false;
+      if (skipMode && !match.chaos?.high) return false;
+      if (chip === 'trap' && !match.trap?.alert) return false;
+      if (chip === 'steam' && !match.steam?.confirmed) return false;
+      if (chip === 'top' && topModelsReady && !topModelAgreement(match, focus, feed?.topModelIds || [])) return false;
       return true;
     });
     return rows.sort((a, b) => {
+      if (skipMode) return (b.chaos?.score || 0) - (a.chaos?.score || 0) || a.kickoff.localeCompare(b.kickoff);
       const left = marketView(a, market);
       const right = marketView(b, market);
       if (valueOnly) return (right?.valueEdge || -99) - (left?.valueEdge || -99);
@@ -67,15 +83,15 @@ function App() {
       const rightMulti = (right?.sources || 0) >= 2 ? 1 : 0;
       return rightMulti - leftMulti || (right?.agreement || 0) - (left?.agreement || 0) || a.kickoff.localeCompare(b.kickoff);
     });
-  }, [feed, query, league, date, market, minAgreement, valueOnly]);
+  }, [feed, query, league, date, market, minAgreement, valueOnly, tab, chip, topModelsReady]);
 
-  useEffect(() => { setVisibleCount(24); }, [query, league, date, market, minAgreement, valueOnly, tab]);
+  useEffect(() => { setVisibleCount(24); }, [query, league, date, market, minAgreement, valueOnly, tab, chip]);
 
   const sources = useMemo(() => Object.entries(feed?.sources || {}), [feed]);
   const healthy = sources.filter(([, source]) => source.ok);
   const locks = useMemo(() => {
     const today = localDay(new Date());
-    const pool = (feed?.matches || []).filter((match) => localDay(new Date(match.kickoff)) === today && (match.top?.sources || 0) >= 2 && (match.top?.agreement || 0) >= 0.65);
+    const pool = (feed?.matches || []).filter((match) => localDay(new Date(match.kickoff)) === today && (match.top?.sources || 0) >= 2 && (match.top?.agreement || 0) >= 0.65 && !match.trap?.alert && !match.chaos?.high);
     const byAgreement = [...pool].sort((a, b) => (b.top?.agreement || 0) - (a.top?.agreement || 0) || (b.top?.sources || 0) - (a.top?.sources || 0));
     const topValue = [...pool].filter((match) => hasPositiveEdge(match.top)).sort((a, b) => (b.top?.valueEdge || 0) - (a.top?.valueEdge || 0))[0];
     const featured = byAgreement.slice(0, 2);
@@ -86,12 +102,29 @@ function App() {
   const highConsensus = feed?.highConsensusPicks ?? 0;
   const topEdge = Math.max(0, ...(feed?.matches || []).map((match) => ((match.top?.sources || 0) >= 2 && (match.top?.agreement || 0) >= 0.65 ? match.top?.valueEdge || 0 : 0)));
   const filteredSources = sources.filter(([, source]) => `${source.name} ${source.category || ''}`.toLowerCase().includes(sourceQuery.toLowerCase()));
+  const leaderboard = [...sources].sort((a, b) => (b[1].graded || 0) - (a[1].graded || 0) || (b[1].hitRate || -1) - (a[1].hitRate || -1) || Number(b[1].ok) - Number(a[1].ok) || a[1].name.localeCompare(b[1].name));
 
   function openTab(next: Tab) {
     setTab(next);
     if (next === 'today') { setDate('today'); setValueOnly(false); }
     if (next === 'tomorrow') { setDate('tomorrow'); setValueOnly(false); }
     if (next === 'value') { setDate('all'); setValueOnly(true); }
+    if (next === 'skip') { setDate('all'); setValueOnly(false); setChip('all'); }
+  }
+
+  function generateSlip(nextTarget = targetOdds, nextProfile = profile) {
+    if (!feed) return;
+    setSlip(buildSlip(feed.matches, { targetOdds: nextTarget, profile: nextProfile }));
+  }
+
+  async function copyText(text: string, ok: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice(ok);
+      window.setTimeout(() => setNotice(''), 1800);
+    } catch {
+      setNotice('Copy failed — select the text manually.');
+    }
   }
 
   return (
@@ -102,6 +135,8 @@ function App() {
           <button className={tab === 'today' ? 'on' : ''} onClick={() => openTab('today')}>Today</button>
           <button className={tab === 'tomorrow' ? 'on' : ''} onClick={() => openTab('tomorrow')}>Tomorrow</button>
           <button className={tab === 'value' ? 'on' : ''} onClick={() => openTab('value')}>Value Edge</button>
+          <button className={tab === 'slip' ? 'on' : ''} onClick={() => openTab('slip')}>Slip</button>
+          <button className={tab === 'skip' ? 'on' : ''} onClick={() => openTab('skip')}>Skip List</button>
           <button className={tab === 'sources' ? 'on' : ''} onClick={() => openTab('sources')}>Sources</button>
           <button className={tab === 'results' ? 'on' : ''} onClick={() => openTab('results')}>Results</button>
         </nav>
@@ -111,10 +146,11 @@ function App() {
       <main>
         {loading && <div className="empty">Loading consensus feed…</div>}
         {error && <div className="error">Consensus feed: {error}</div>}
+        {notice && <div className="notice">{notice}</div>}
 
-        {tab !== 'sources' && tab !== 'results' && feed && (
+        {tab !== 'sources' && tab !== 'results' && tab !== 'slip' && feed && (
           <>
-            {tab === 'today' && (
+            {tab === 'today' && chip === 'all' && (
               <>
                 <div className="sec-h">
                   <h2>Top Consensus <em>Locks</em> Today</h2>
@@ -127,14 +163,24 @@ function App() {
               </>
             )}
 
+            {tab === 'skip' && (
+              <div className="sec-h">
+                <h2>Skip List <em>/ High Chaos</em></h2>
+                <span>Split, high-entropy fixtures to leave alone</span>
+              </div>
+            )}
+
             <div className="chips">
-              <span className="lbl">Match Feed</span>
+              <span className="lbl">{tab === 'skip' ? 'Chaos Feed' : 'Match Feed'}</span>
               <button className={market === 'all' && !valueOnly && minAgreement === 0 ? 'chip on' : 'chip'} onClick={() => { setMarket('all'); setMinAgreement(0); setValueOnly(false); }}>All</button>
               <button className={market === '1x2' ? 'chip on' : 'chip'} onClick={() => setMarket('1x2')}>1X2</button>
               <button className={market === 'ou25' ? 'chip on' : 'chip'} onClick={() => setMarket('ou25')}>O2.5</button>
               <button className={market === 'btts' ? 'chip on' : 'chip'} onClick={() => setMarket('btts')}>BTTS</button>
               <button className={minAgreement === 80 ? 'chip y on' : 'chip y'} onClick={() => setMinAgreement(minAgreement === 80 ? 0 : 80)}>80%+ Only</button>
               <button className={valueOnly ? 'chip y on' : 'chip y'} onClick={() => setValueOnly((value) => !value)}>Value Edge</button>
+              <button className={chip === 'trap' ? 'chip trap on' : 'chip trap'} onClick={() => setChip(chip === 'trap' ? 'all' : 'trap')}>Trap Alert</button>
+              <button className={chip === 'steam' ? 'chip steam on' : 'chip steam'} onClick={() => setChip(chip === 'steam' ? 'all' : 'steam')}>Steam Confirmed</button>
+              <button className={chip === 'top' ? 'chip y on' : 'chip y'} onClick={() => setChip(chip === 'top' ? 'all' : 'top')}>Top Models Only</button>
               <label className="search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search teams" /></label>
               <select value={league} onChange={(event) => setLeague(event.target.value)}>
                 {leagues.map((name) => <option key={name} value={name}>{name === 'all' ? 'All leagues' : name}</option>)}
@@ -142,20 +188,81 @@ function App() {
               <span className="legend"><i className="agree" />agrees <i className="dissent" />dissents</span>
             </div>
 
-            <p className="count">{visible.length} matches</p>
-            {!visible.length && <div className="empty">No matches fit these filters.</div>}
+            {feed.history?.odds === 'collecting' && <p className="baseline">Collecting baseline odds — Steam Confirmed appears after the next scheduled refresh.</p>}
+            {chip === 'top' && !topModelsReady && <p className="baseline">Collecting baseline — Top Models Only unlocks after sources accumulate graded results.</p>}
+            {chip === 'steam' && feed.history?.odds !== 'collecting' && <p className="baseline">Steam Confirmed appears only after SportyBet odds shorten meaningfully in the consensus direction.</p>}
+
+            <p className="count">{visible.length} {visible.length === 1 ? 'match' : 'matches'}</p>
+            {!visible.length && <div className="empty">{emptyFeedMessage(tab, chip)}</div>}
             <section className="feed">
               {visible.slice(0, visibleCount).map((match) => (
-                <FeedCard key={match.id} match={match} market={market} open={expanded === match.id} onToggle={() => setExpanded(expanded === match.id ? null : match.id)} />
+                <FeedCard
+                  key={match.id}
+                  match={match}
+                  market={market}
+                  open={expanded === match.id}
+                  onToggle={() => setExpanded(expanded === match.id ? null : match.id)}
+                  onCopy={() => copyText(matchShareText(match, market), 'Pick copied')}
+                />
               ))}
             </section>
             {visible.length > visibleCount && <button className="more" onClick={() => setVisibleCount((count) => count + 24)}>Show more matches</button>}
           </>
         )}
 
+        {tab === 'slip' && feed && (
+          <section className="sources-panel">
+            <div className="sec-h"><h2>Smart Acca <em>/ Slip Builder</em></h2><span>Highest-agreement picks across distinct matches</span></div>
+            <div className="slip-controls">
+              {[2, 5, 10].map((value) => (
+                <button key={value} className={targetOdds === value ? 'chip on' : 'chip'} onClick={() => { setTargetOdds(value); setCustomTarget(String(value)); }}>{value}x</button>
+              ))}
+              <label className="search slim">Custom<input value={customTarget} onChange={(event) => setCustomTarget(event.target.value)} /></label>
+              {Object.values(RISK_PROFILES).map((row) => (
+                <button key={row.id} className={profile === row.id ? 'chip y on' : 'chip y'} onClick={() => setProfile(row.id)}>{row.label}</button>
+              ))}
+              <button className="chip on" onClick={() => generateSlip(Number(customTarget) || targetOdds, profile)}>Build slip</button>
+            </div>
+            {!slip && <div className="empty">Choose a target multiplier and risk profile, then build a slip from live consensus.</div>}
+            {slip && (
+              <div className="slip">
+                <div className="slip-sum">
+                  <div><span>Combined odds</span><b>{slip.combinedOdds?.toFixed(2) ?? '—'}</b></div>
+                  <div><span>Blended win</span><b>{slip.blendedWin == null ? '—' : `${Math.round(slip.blendedWin * 1000) / 10}%`}</b></div>
+                  <div><span>Target</span><b>{slip.hitTarget ? 'Reached' : `${slip.targetOdds}x`}</b></div>
+                </div>
+                {!slip.legs.length && <div className="empty">No legs fit this risk profile in the current feed.</div>}
+                {slip.legs.map((leg) => (
+                  <article className="slip-leg" key={leg.matchId}>
+                    <div>
+                      <b>{leg.home} vs {leg.away}</b>
+                      <span>{leg.league} · {leg.label} · {Math.round(leg.agreement * 100)}% agree · {leg.odds.toFixed(2)}</span>
+                    </div>
+                    <div className="slip-actions">
+                      <button className="chip" onClick={() => setSlip(replaceLeg(slip, feed.matches, leg.matchId))}>Swap</button>
+                      <button className="chip" onClick={() => setSlip(removeLeg(slip, leg.matchId))}>Remove</button>
+                    </div>
+                  </article>
+                ))}
+                {!!slip.legs.length && <ShareRow text={slipShareText(slip)} onCopy={() => copyText(slipShareText(slip), 'Slip copied')} copyLabel="Copy Slip" />}
+              </div>
+            )}
+          </section>
+        )}
+
         {tab === 'sources' && feed && (
           <section className="sources-panel">
             <div className="sec-h"><h2>Sources <em>& Coverage</em></h2><span>{healthy.length} of {sources.length} registered sources contributed</span></div>
+            <div className="sec-h"><h2>Model <em>Leaderboard</em></h2><span>{feed.accuracy?.gradedMatches ? `${feed.accuracy.gradedMatches} graded matches` : 'Tracking — awaiting finished results'}</span></div>
+            <div className="leaderboard">
+              {leaderboard.map(([id, source], index) => (
+                <article key={id} className="leader-row">
+                  <b>{source.graded ? `#${index + 1} ` : ''}{source.name}</b>
+                  <span>{source.graded ? `${source.graded} graded · ${Math.round((source.hitRate || 0) * 100)}% hit` : 'Tracking — awaiting finished results'}</span>
+                  <em>Weight {(source.weight ?? 1).toFixed(2)}</em>
+                </article>
+              ))}
+            </div>
             <label className="search"><Search size={15} /><input value={sourceQuery} onChange={(event) => setSourceQuery(event.target.value)} placeholder="Filter sources" /></label>
             <div className="source-grid">
               {filteredSources.map(([id, source]) => (
@@ -165,6 +272,7 @@ function App() {
                     <div><dt>Status</dt><dd className={source.ok ? 'ok' : 'bad'}>{source.ok ? 'Live' : friendlyError(source.error)}</dd></div>
                     <div><dt>Fixtures</dt><dd>{source.ok ? source.count : '—'}</dd></div>
                     <div><dt>Weight</dt><dd>{(source.weight ?? 1).toFixed(2)}</dd></div>
+                    <div><dt>Record</dt><dd>{source.graded ? `${Math.round((source.hitRate || 0) * 100)}% · ${source.graded}` : 'Tracking'}</dd></div>
                     <div><dt>Group</dt><dd>{source.sisterGroup || 'Independent'}</dd></div>
                   </dl>
                 </article>
@@ -175,8 +283,17 @@ function App() {
 
         {tab === 'results' && (
           <section className="sources-panel">
-            <div className="sec-h"><h2>Results</h2></div>
-            <div className="empty">This live feed tracks upcoming consensus. Settled results are not published in the current matchday board.</div>
+            <div className="sec-h"><h2>Results</h2><span>Graded from ESPN final scores</span></div>
+            {!feed?.accuracy?.recent?.length && <div className="empty">Tracking upcoming picks. Hit rates stay blank until saved consensus snapshots are graded against finished scores.</div>}
+            <div className="leaderboard">
+              {(feed?.accuracy?.recent || []).map((row) => (
+                <article key={row.id} className="leader-row">
+                  <b>{row.home} {row.score.home}–{row.score.away} {row.away}</b>
+                  <span>{row.league}</span>
+                  <em>{row.picks} picks graded</em>
+                </article>
+              ))}
+            </div>
           </section>
         )}
 
@@ -209,6 +326,7 @@ function LockCard({ match, rank, gold }: { match: MatchCard; rank: number; gold?
         <div className="lk-lg">{match.league} · {new Date(match.kickoff).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
         <div className="lk-teams">{match.home}<small>vs {match.away}</small></div>
         <div className="lk-pick">{top?.label}</div>
+        <Badges match={match} />
       </div>
       <div className="gauge">
         <svg width="118" height="118"><circle cx="59" cy="59" r="50" stroke={gold ? '#3A3214' : '#173023'} strokeWidth="10" fill="none" /><circle cx="59" cy="59" r="50" stroke={gold ? '#FACC15' : '#22C55E'} strokeWidth="10" fill="none" strokeLinecap="round" strokeDasharray="314.16" strokeDashoffset={offset} /></svg>
@@ -223,14 +341,15 @@ function LockCard({ match, rank, gold }: { match: MatchCard; rank: number; gold?
   );
 }
 
-function FeedCard({ match, market, open, onToggle }: { match: MatchCard; market: MarketFilter; open: boolean; onToggle: () => void }) {
-  const focus = marketView(match, market);
+function FeedCard({ match, market, open, onToggle, onCopy }: { match: MatchCard; market: MarketFilter; open: boolean; onToggle: () => void; onCopy: () => void }) {
+  const focus = match.trap?.alert && market === 'all' ? match.markets['1x2'] : marketView(match, market);
   const dots = focus?.breakdown || [];
   return (
     <article className="m">
       <button className="card-hit" onClick={onToggle}>
         <div className="mh"><span>{match.league}</span><span>{new Date(match.kickoff).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
         <div className="mt">{match.home} <em>vs</em> {match.away}</div>
+        <Badges match={match} />
         <div className="mr">
           <span className={focus?.market === '1x2' ? 'mp' : 'mp amb'}>{focus?.label || 'No pick'}</span>
           <div className="dots">
@@ -245,8 +364,39 @@ function FeedCard({ match, market, open, onToggle }: { match: MatchCard; market:
           <ChevronDown size={16} className={open ? 'rot' : ''} />
         </div>
       </button>
-      {open && <Breakdown match={match} />}
+      {open && (
+        <>
+          <Breakdown match={match} />
+          {match.trap?.alert && <p className="signal">{match.trap.reason}</p>}
+          {match.steam?.confirmed && <p className="signal">Steam Confirmed · odds {match.steam.deltaOdds} · implied {formatEdge(match.steam.impliedShift)}</p>}
+          {match.chaos?.high && <p className="signal">High chaos · disagreement {Math.round((match.chaos.score || 0) * 100)}%</p>}
+          <ShareRow text={matchShareText(match, market)} onCopy={onCopy} copyLabel="Copy Pick" />
+        </>
+      )}
     </article>
+  );
+}
+
+function Badges({ match }: { match: MatchCard }) {
+  if (!match.trap?.alert && !match.steam?.confirmed && !match.chaos?.high) return null;
+  return (
+    <div className="badges">
+      {match.trap?.alert && <span className="badge trap">Trap Alert</span>}
+      {match.steam?.confirmed && <span className="badge steam">Steam Confirmed</span>}
+      {match.chaos?.high && <span className="badge chaos">High Chaos</span>}
+    </div>
+  );
+}
+
+function ShareRow({ text, onCopy, copyLabel }: { text: string; onCopy: () => void; copyLabel: string }) {
+  const encoded = encodeURIComponent(text);
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="share-row">
+      <a className="chip" href={`https://wa.me/?text=${encoded}`} target="_blank" rel="noreferrer">Share to WhatsApp</a>
+      <a className="chip" href={`https://t.me/share/url?url=${encodeURIComponent('https://betagree.com')}&text=${encoded}`} target="_blank" rel="noreferrer">Share to Telegram</a>
+      <button className="chip" onClick={() => { onCopy(); setCopied(true); window.setTimeout(() => setCopied(false), 1600); }}>{copied ? 'Copied' : copyLabel}</button>
+    </div>
   );
 }
 
@@ -276,6 +426,33 @@ function MarketBlock({ title, market }: { title: string; market?: MarketConsensu
   );
 }
 
+function matchShareText(match: MatchCard, market: MarketFilter) {
+  const focus = match.trap?.alert && market === 'all' ? match.markets['1x2'] : marketView(match, market);
+  const agree = (focus?.sources || 0) < 2 ? 'Single source' : `${Math.round((focus?.agreement || 0) * 100)}% agree · ${focus?.agreeing}/${focus?.sources} models`;
+  return [
+    `BetAgree · ${match.home} vs ${match.away}`,
+    `${focus?.label || 'No pick'} · ${agree}`,
+    `SportyBet ${focus?.sportyOdds ? focus.sportyOdds.toFixed(2) : '—'} · edge ${formatEdge(focus?.valueEdge)}`,
+    'https://betagree.com',
+  ].join('\n');
+}
+
+function slipShareText(slip: Slip) {
+  return [
+    'BetAgree Smart Acca',
+    ...slip.legs.map((leg, index) => `${index + 1}. ${leg.home} vs ${leg.away} — ${leg.label} @ ${leg.odds.toFixed(2)}`),
+    `Combined odds: ${slip.combinedOdds?.toFixed(2) ?? '—'}`,
+    `Blended win chance: ${slip.blendedWin == null ? '—' : `${Math.round(slip.blendedWin * 1000) / 10}%`}`,
+    'https://betagree.com',
+  ].join('\n');
+}
+
+function topModelAgreement(match: MatchCard, focus: MarketConsensus | null | undefined, topModelIds: string[]) {
+  if (!focus?.pick || !topModelIds.length) return false;
+  const hits = (focus.breakdown || []).filter((row) => topModelIds.includes(row.source) && row.pick === focus.pick);
+  return hits.length >= 2;
+}
+
 function marketView(match: MatchCard, market: MarketFilter) {
   if (market === 'all') return match.top;
   return match.markets[market];
@@ -284,6 +461,12 @@ function pct(value?: number | null) { return value == null ? '—' : `${Math.rou
 function formatEdge(value?: number | null) { return value == null ? '—' : `${value > 0 ? '+' : ''}${Math.round(value * 1000) / 10}%`; }
 function localDay(date: Date) { return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`; }
 function hasPositiveEdge(market?: MarketConsensus | null) { return Boolean(market && market.sources >= 2 && (market.valueEdge || 0) >= 0.01); }
+function emptyFeedMessage(tab: Tab, chip: FeedChip) {
+  if (tab === 'skip') return 'No high-chaos matches in the current feed.';
+  if (chip === 'trap') return 'No Trap Alert matches in the current feed.';
+  if (chip === 'steam') return 'No Steam Confirmed matches yet. Odds moves are tracked, and the badge appears only after a meaningful drop in the consensus direction.';
+  return 'No matches fit these filters.';
+}
 function friendlyError(error?: string | null) {
   if (!error) return 'Unavailable';
   if (/curl_cffi|skipped/i.test(error)) return 'Skipped';

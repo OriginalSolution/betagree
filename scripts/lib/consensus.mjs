@@ -27,6 +27,7 @@ export function consensusForMarket(match, marketId, sportyImplied, weights) {
     contributions.push({
       source: sourceId,
       name: source?.name || SOURCE_NAMES[sourceId] || sourceId,
+      category: source?.category || null,
       pick: market.pick,
       probability: probs?.[market.pick] ?? market.probability ?? null,
       probs,
@@ -67,6 +68,7 @@ export function consensusForMarket(match, marketId, sportyImplied, weights) {
     breakdown: contributions.map((row) => ({
       source: row.source,
       name: row.name,
+      category: row.category || null,
       pick: row.pick,
       label: spec.labels[row.pick],
       probability: round4(row.probability),

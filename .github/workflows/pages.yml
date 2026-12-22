@@ -26,6 +26,12 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Install optional FootyStats TLS helper
         run: pip install curl_cffi || echo "curl_cffi unavailable; FootyStats will be skipped"
+      - name: Restore previous history snapshots
+        run: |
+          mkdir -p public/data
+          curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/accuracy.json --output public/data/accuracy.json || true
+          curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/odds-history.json --output public/data/odds-history.json || true
+          curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus.json --output public/data/consensus.json || true
       - name: Refresh multi-source consensus
         run: |
           for attempt in 1 2 3; do

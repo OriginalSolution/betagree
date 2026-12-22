@@ -98,6 +98,28 @@ main { padding: 8px 0 20px; }
 .disclaimer { color: #8FA69A; font-size: 12px; line-height: 1.5; margin: 22px 0 0; }
 .empty, .error { padding: 24px; color: #8FA69A; border: 1px dashed #1E3A2A; border-radius: 14px; }
 .error { color: #ff8585; }
+.notice, .baseline { margin: 12px 0; color: #FDE047; font-size: 13px; }
+.chip.trap { border-color: #F9731666; color: #FDBA74; }
+.chip.trap.on { background: #F97316; color: #1C0A02; }
+.chip.steam { border-color: #38BDF866; color: #7DD3FC; }
+.chip.steam.on { background: #38BDF8; color: #08202A; }
+.badges, .share-row, .slip-controls, .slip-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.badge { border-radius: 999px; padding: 3px 8px; font-size: 11px; font-weight: 750; }
+.badge.trap { background: #F9731622; color: #FDBA74; }
+.badge.steam { background: #38BDF822; color: #7DD3FC; }
+.badge.chaos { background: #FACC1522; color: #FDE047; }
+.share-row a { text-decoration: none; }
+.signal { color: #C7D6CD; font-size: 12px; margin: 8px 0 0; }
+.slip-controls { margin: 8px 0 14px; }
+.search.slim { min-width: 110px; }
+.search.slim input { width: 56px; }
+.slip { display: grid; gap: 10px; }
+.slip-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.slip-sum div, .slip-leg, .leader-row { background: #0C1813; border: 1px solid #172A20; border-radius: 14px; padding: 12px; }
+.slip-sum span, .slip-leg span, .leader-row span { display: block; color: #8FA69A; font-size: 12px; margin-top: 4px; }
+.slip-leg, .leader-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
+.leaderboard { display: grid; gap: 8px; margin: 8px 0 16px; }
+.leader-row em { color: #FACC15; font-style: normal; font-weight: 700; }
 
 @media (min-width: 980px) {
   .app { padding: 0 36px 92px; }

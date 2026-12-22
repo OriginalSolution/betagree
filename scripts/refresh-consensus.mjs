@@ -2,11 +2,33 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { attachSources, clusterFixtures } from './lib/match.mjs';
 import { buildMatchConsensus } from './lib/consensus.mjs';
 import { loadRegistry, registryWeights } from './adapters/registry.mjs';
+import { applyMatchSignals, autoWeight, isTopModel } from './lib/signals.mjs';
+import {
+  emptyAccuracy,
+  emptyOddsHistory,
+  gradePending,
+  loadJsonState,
+  mergePending,
+  pendingFromMatches,
+  publicAccuracy,
+  snapshotOdds,
+} from './lib/history.mjs';
+import { pullFinishedResults } from './lib/results.mjs';
 
 const adapters = await loadRegistry();
-const weights = registryWeights(adapters);
+const baseWeights = registryWeights(adapters);
 const started = Date.now();
 const results = {};
+
+const [previousAccuracy, previousOdds, previousConsensus, finishedResults] = await Promise.all([
+  loadJsonState('public/data/accuracy.json', 'accuracy.json'),
+  loadJsonState('public/data/odds-history.json', 'odds-history.json'),
+  loadJsonState('public/data/consensus.json', 'consensus.json'),
+  pullFinishedResults({ daysBack: 2 }).catch((error) => {
+    console.warn(`Finished-score pull skipped: ${error.message}`);
+    return [];
+  }),
+]);
 
 await Promise.all(
   adapters.map(async (adapter) => {
@@ -22,6 +44,7 @@ await Promise.all(
         fixtures: payload.fixtures.map((fixture) => ({
           ...fixture,
           name: adapter.name,
+          category: adapter.category,
           sisterGroup: adapter.sisterGroup || null,
         })),
       };
@@ -80,14 +103,42 @@ const sourceFixtures = Object.fromEntries(
     .map(([id, row]) => [id, row.fixtures || []]),
 );
 
+let accuracy = previousAccuracy && Array.isArray(previousAccuracy.pending) ? previousAccuracy : emptyAccuracy();
+if ((!accuracy.pending || !accuracy.pending.length) && previousConsensus?.matches?.length) {
+  accuracy = { ...accuracy, pending: pendingFromMatches(previousConsensus.matches) };
+}
+accuracy = gradePending(
+  {
+    ...accuracy,
+    pending: mergePending(accuracy.pending, pendingFromMatches(previousConsensus?.matches || []), accuracy.gradedIds),
+  },
+  finishedResults,
+);
+
+const weights = Object.fromEntries(
+  adapters.map((adapter) => [adapter.id, autoWeight(baseWeights[adapter.id], accuracy.sources?.[adapter.id])]),
+);
+
 const matched = attachSources(anchors, sourceFixtures);
-const matches = matched
+const built = matched
   .map((row) => toPublicMatch(row, weights))
   .filter((row) => Date.parse(row.kickoff) > Date.now() - 36e5)
   .sort((a, b) => a.kickoff.localeCompare(b.kickoff));
 
+const fetchedAt = new Date().toISOString();
+const oddsState = snapshotOdds(previousOdds && previousOdds.matches ? previousOdds : emptyOddsHistory(), built, fetchedAt);
+const matches = oddsState.matches.map((match) => applyMatchSignals(match, { previousOdds: match.previousOdds }));
+
+accuracy.pending = mergePending(accuracy.pending, pendingFromMatches(matches), accuracy.gradedIds);
+const accuracyPublic = publicAccuracy(accuracy, adapters);
+const topModelIds = adapters.filter((adapter) => isTopModel(accuracy.sources?.[adapter.id])).map((adapter) => adapter.id);
+
 const multiSourceMatches = matches.filter((row) => row.sourceCount >= 2).length;
 const highConsensusPicks = matches.filter((row) => (row.top?.sources || 0) >= 2 && (row.top?.agreement || 0) >= 0.8).length;
+const trapAlerts = matches.filter((row) => row.trap?.alert).length;
+const chaosMatches = matches.filter((row) => row.chaos?.high).length;
+const steamConfirmed = matches.filter((row) => row.steam?.confirmed).length;
+const oddsBaseline = matches.every((row) => !row.previousOdds) ? 'collecting' : 'live';
 const topValueEdge = matches.reduce((best, row) => {
   const edge = row.top?.sources >= 2 ? row.top.valueEdge : null;
   return edge != null && (best == null || edge > best) ? edge : best;
@@ -96,32 +147,57 @@ const topValueEdge = matches.reduce((best, row) => {
 const feed = {
   product: 'BetAgree',
   title: 'Multi-Source Football Model Consensus',
-  fetchedAt: new Date().toISOString(),
+  fetchedAt,
   anchor,
   weights,
-  registry: adapters.map(({ id, name, category, weight, sisterGroup }) => ({ id, name, category, weight, sisterGroup })),
+  baseWeights,
+  registry: adapters.map(({ id, name, category, weight, sisterGroup }) => ({
+    id,
+    name,
+    category,
+    weight: weights[id],
+    baseWeight: weight,
+    sisterGroup,
+  })),
   sources: Object.fromEntries(
     adapters.map((adapter) => {
       const row = results[adapter.id] || { ok: false, count: 0, ms: 0, error: 'Not run' };
+      const stats = accuracyPublic.sources[adapter.id];
       return [
         adapter.id,
         {
           name: adapter.name,
           category: adapter.category,
-          weight: adapter.weight,
+          weight: weights[adapter.id],
+          baseWeight: adapter.weight,
           sisterGroup: adapter.sisterGroup || null,
           ok: row.ok,
           count: row.count,
           ms: row.ms,
           error: row.error,
           region: row.region || null,
+          graded: stats?.graded || 0,
+          hitRate: stats?.hitRate ?? null,
+          brier: stats?.brier ?? null,
+          trackingLabel: stats?.label || null,
+          topModel: topModelIds.includes(adapter.id),
         },
       ];
     }),
   ),
+  accuracy: accuracyPublic,
+  topModelIds,
+  history: {
+    odds: oddsBaseline,
+    accuracy: accuracyPublic.status,
+    finishedResults: finishedResults.length,
+  },
   matchedFixtures: matches.length,
   multiSourceMatches,
   highConsensusPicks,
+  trapAlerts,
+  chaosMatches,
+  steamConfirmed,
   topValueEdge,
   matches,
 };
@@ -130,8 +206,13 @@ if (!feed.matches.length) throw new Error('Consensus refresh produced no upcomin
 
 await mkdir('public/data', { recursive: true });
 await writeFile('public/data/consensus.json', JSON.stringify(feed));
+await writeFile('public/data/accuracy.json', JSON.stringify(accuracy));
+await writeFile('public/data/odds-history.json', JSON.stringify(oddsState.history));
 console.log(
-  `Saved ${feed.matches.length} fixtures (${multiSourceMatches} multi-source) via ${anchor} in ${Date.now() - started}ms`,
+  `Saved ${feed.matches.length} fixtures (${multiSourceMatches} multi-source, ${trapAlerts} traps, ${chaosMatches} chaos, ${steamConfirmed} steam) via ${anchor} in ${Date.now() - started}ms`,
+);
+console.log(
+  `Accuracy ${accuracyPublic.status}: ${accuracyPublic.gradedMatches} graded matches, ${finishedResults.length} finished scores, odds baseline ${oddsBaseline}`,
 );
 
 function toPublicMatch(row, sourceWeights) {
@@ -155,4 +236,3 @@ function toPublicMatch(row, sourceWeights) {
     top: consensus.top,
   };
 }
-

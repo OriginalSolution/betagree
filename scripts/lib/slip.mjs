@@ -1,0 +1,113 @@
+export const RISK_PROFILES = {
+  safe: { id: 'safe', label: 'Ultra-Safe 80%+', minAgreement: 0.8, minSources: 2, requireEdge: false, maxOdds: 1.75, minOdds: 1.12 },
+  balanced: { id: 'balanced', label: 'Balanced Value', minAgreement: 0.65, minSources: 2, requireEdge: true, maxOdds: 2.6, minOdds: 1.2 },
+  upside: { id: 'upside', label: 'High Upside', minAgreement: 0.55, minSources: 2, requireEdge: false, maxOdds: 6, minOdds: 1.7 },
+};
+
+export function candidateLegs(matches, profileId = 'balanced') {
+  const profile = RISK_PROFILES[profileId] || RISK_PROFILES.balanced;
+  return (matches || [])
+    .map((match) => legFromMatch(match, profile))
+    .filter(Boolean)
+    .sort((a, b) => b.score - a.score || a.kickoff.localeCompare(b.kickoff));
+}
+
+export function buildSlip(matches, { targetOdds = 2, profile = 'balanced', excludeIds = [] } = {}) {
+  const target = Number(targetOdds) > 1 ? Number(targetOdds) : 2;
+  const excluded = new Set(excludeIds);
+  const pool = candidateLegs(matches, profile).filter((leg) => !excluded.has(leg.matchId));
+  const legs = [];
+  const usedLeagues = new Set();
+  let combined = 1;
+
+  const preferred = [...pool].sort((a, b) => {
+    const aNew = usedLeagues.has(a.league) ? 0 : 1;
+    const bNew = usedLeagues.has(b.league) ? 0 : 1;
+    return bNew - aNew || b.score - a.score;
+  });
+
+  for (const leg of preferred) {
+    if (combined >= target && legs.length) break;
+    if (legs.some((row) => row.matchId === leg.matchId)) continue;
+    legs.push(leg);
+    usedLeagues.add(leg.league);
+    combined *= leg.odds;
+  }
+
+  if (combined < target) {
+    for (const leg of pool) {
+      if (combined >= target) break;
+      if (legs.some((row) => row.matchId === leg.matchId)) continue;
+      legs.push(leg);
+      combined *= leg.odds;
+    }
+  }
+
+  return summarizeSlip(legs, { targetOdds: target, profile });
+}
+
+export function replaceLeg(slip, matches, matchId) {
+  const remaining = (slip?.legs || []).filter((leg) => leg.matchId !== matchId);
+  const excludeIds = [...remaining.map((leg) => leg.matchId), matchId];
+  const pool = candidateLegs(matches, slip?.profile || 'balanced').filter((leg) => !excludeIds.includes(leg.matchId));
+  const current = (slip?.legs || []).find((leg) => leg.matchId === matchId);
+  const replacement = pool.find((leg) => leg.league !== current?.league) || pool[0] || null;
+  const legs = replacement
+    ? (slip.legs || []).map((leg) => (leg.matchId === matchId ? replacement : leg))
+    : remaining;
+  return summarizeSlip(legs, { targetOdds: slip?.targetOdds || 2, profile: slip?.profile || 'balanced' });
+}
+
+export function removeLeg(slip, matchId) {
+  const legs = (slip?.legs || []).filter((leg) => leg.matchId !== matchId);
+  return summarizeSlip(legs, { targetOdds: slip?.targetOdds || 2, profile: slip?.profile || 'balanced' });
+}
+
+export function summarizeSlip(legs, { targetOdds = 2, profile = 'balanced' } = {}) {
+  const combinedOdds = legs.reduce((product, leg) => product * leg.odds, 1);
+  const blendedWin = legs.reduce((product, leg) => product * (leg.blendedPick ?? 0), legs.length ? 1 : 0);
+  return {
+    profile,
+    targetOdds,
+    legs,
+    combinedOdds: legs.length ? round2(combinedOdds) : null,
+    blendedWin: legs.length ? round4(blendedWin) : null,
+    hitTarget: legs.length ? combinedOdds + 1e-9 >= targetOdds : false,
+  };
+}
+
+function legFromMatch(match, profile) {
+  const top = match?.top;
+  if (!top?.pick || (top.sources || 0) < profile.minSources) return null;
+  if ((top.agreement || 0) < profile.minAgreement) return null;
+  if (profile.requireEdge && !(top.valueEdge >= 0.01)) return null;
+  const odds = Number(top.sportyOdds);
+  if (!Number.isFinite(odds) || odds < profile.minOdds || odds > profile.maxOdds) return null;
+  if (match.trap?.alert || match.chaos?.high) return null;
+  const edgeBoost = Math.max(top.valueEdge || 0, 0);
+  return {
+    matchId: match.id,
+    home: match.home,
+    away: match.away,
+    league: match.league,
+    kickoff: match.kickoff,
+    market: top.market,
+    pick: top.pick,
+    label: top.label,
+    odds,
+    agreement: top.agreement,
+    sources: top.sources,
+    agreeing: top.agreeing,
+    blendedPick: top.blendedPick,
+    valueEdge: top.valueEdge,
+    score: (top.agreement || 0) * 100 + (top.sources || 0) + edgeBoost * 40,
+  };
+}
+
+function round2(value) {
+  return Math.round(value * 100) / 100;
+}
+
+function round4(value) {
+  return Math.round(value * 10000) / 10000;
+}
