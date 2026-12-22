@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { autoWeight, brierScore, chaosScore, detectSteam, detectTrap, isTopModel, outcomeForMarket } from './signals.mjs';
+import { autoWeight, brierScore, chaosScore, detectSteam, detectTrap, isTopModel, outcomeForMarket, pickWins } from './signals.mjs';
 import { gradePending, mergePending, snapshotOdds } from './history.mjs';
 import { buildSlip, candidateLegs, removeLeg, replaceLeg } from './slip.mjs';
 
@@ -158,12 +158,20 @@ test('grades finished scores and leaves hit rate empty until results exist', () 
 
 test('auto-weights only after enough graded picks and keeps base weight while tracking', () => {
   assert.equal(autoWeight(1.1, { graded: 3, hitRate: 0.9, brier: 0.18 }), 1.1);
-  const boosted = autoWeight(1.1, { graded: 12, hitRate: 0.72, brier: 0.18 });
-  const reduced = autoWeight(1.1, { graded: 12, hitRate: 0.32, brier: 0.4 });
+  assert.equal(autoWeight(1.1, { graded: 12, hitRate: 0.72, brier: 0.18, wins: 9 }), 1.1);
+  const boosted = autoWeight(1.1, { graded: 18, hitRate: 0.72, brier: 0.18, wins: 13 });
+  const reduced = autoWeight(1.1, { graded: 18, hitRate: 0.32, brier: 0.4, wins: 6 });
   assert.ok(boosted > 1.1);
   assert.ok(reduced < 1.1);
   assert.equal(isTopModel({ graded: 12, hitRate: 0.72 }), true);
   assert.equal(isTopModel({ graded: 4, hitRate: 0.9 }), false);
+});
+
+test('grades Double Chance covers from the final score', () => {
+  assert.equal(outcomeForMarket('dc', { home: 1, away: 1 }), 'dc1x');
+  assert.equal(pickWins('dc', 'dc1x', { home: 1, away: 1 }), true);
+  assert.equal(pickWins('dc', 'dcX2', { home: 0, away: 2 }), true);
+  assert.equal(pickWins('dc', '1X', { home: 0, away: 1 }), false);
 });
 
 test('builds a smart acca toward the target odds and supports swap or remove', () => {

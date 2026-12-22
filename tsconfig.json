@@ -16,5 +16,5 @@
     "noEmit": true,
     "jsx": "react-jsx"
   },
-  "include": ["src", "scripts/lib/slip.d.ts"]
+  "include": ["src", "scripts/lib/slip.d.ts", "scripts/lib/pricing-edge.d.ts", "scripts/lib/locks.d.ts"]
 }

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { matchFixture } from './match.mjs';
-import { brierScore, MARKET_KEYS, outcomeForMarket } from './signals.mjs';
+import { brierScore, MARKET_KEYS, outcomeForMarket, pickWins } from './signals.mjs';
 
 const LIVE_BASE = 'https://betagree.com/data';
 
@@ -105,12 +105,12 @@ export function gradePending(accuracy, results) {
     const gradedPicks = [];
     for (const pick of pending.picks || []) {
       const outcome = outcomeForMarket(pick.market, score);
-      if (!outcome) continue;
-      const won = pick.pick === outcome;
+      const won = pickWins(pick.market, pick.pick, score);
+      if (won == null) continue;
       const keys = MARKET_KEYS[pick.market] || [];
-      const brier = brierScore(pick.probs, outcome, keys);
+      const brier = outcome ? brierScore(pick.probs, outcome, keys) : null;
       applyGrade(state.sources, pick.source, pick.market, pending.league, won, brier);
-      gradedPicks.push({ source: pick.source, market: pick.market, pick: pick.pick, outcome, won });
+      gradedPicks.push({ source: pick.source, market: pick.market, pick: pick.pick, outcome: outcome || (won ? pick.pick : 'miss'), won });
     }
     graded.add(pending.id);
     state.gradedIds.push(pending.id);
@@ -173,6 +173,15 @@ function collectPicks(match) {
         probs: row.probs,
       });
     }
+  }
+  if (match.dcAlternative?.pick) {
+    picks.push({
+      source: 'betagree',
+      market: 'dc',
+      pick: match.dcAlternative.pick,
+      probability: match.dcAlternative.fair,
+      probs: null,
+    });
   }
   return picks;
 }

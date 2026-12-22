@@ -1,0 +1,991 @@
+{
+  "schema": "betagree.pricing-edge.v1",
+  "model": "pricing_edge_v1.1",
+  "date": "2026-12-22",
+  "publishedAt": "2026-12-22T22:49:30.198646Z",
+  "stage": "STAGE_2",
+  "status": "APPROVED",
+  "source": "pricing_edge_v1.1 hourly scan + automated_stage2_hourly",
+  "shareCode": "AKCLJR",
+  "link": "https://www.sportybet.com/gh/?shareCode=AKCLJR",
+  "pendingTeamNews": false,
+  "slip": {
+    "nLegs": 8,
+    "totalOdds": 1160.58,
+    "legs": [
+      {
+        "eventId": "sr:match:77499746",
+        "kickoffGmt": "12:00",
+        "home": "Sivasspor",
+        "away": "Samsunspor",
+        "match": "Sivasspor v Samsunspor",
+        "league": "Turkiye | Turkiye Kupasi",
+        "cup": true,
+        "selection": "1X",
+        "selectionLabel": "Sivasspor 1X",
+        "odds": 5.8,
+        "fairImpliedProb": 0.1028,
+        "vig1x2Pct": 6.16,
+        "rules": [
+          "H2H_DC_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "underdog Sivasspor unbeaten in 70% of last 10 H2H (4W-3D-3L); 1X @ 5.8 (vig-free 10.3%); favourite priced short @ 1.05"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+        "sporty": {
+          "eventId": "sr:match:77499746",
+          "marketId": "10",
+          "specifier": null,
+          "outcomeId": "9"
+        }
+      },
+      {
+        "eventId": "sr:match:77499728",
+        "kickoffGmt": "14:00",
+        "home": "Fatih Karagumruk Istanbul",
+        "away": "Caykur Rizespor",
+        "match": "Fatih Karagumruk Istanbul v Caykur Rizespor",
+        "league": "Turkiye | Turkiye Kupasi",
+        "cup": true,
+        "selection": "1X",
+        "selectionLabel": "Fatih Karagumruk Istanbul 1X",
+        "odds": 2.2,
+        "fairImpliedProb": 0.4015,
+        "vig1x2Pct": 6.42,
+        "rules": [
+          "H2H_DC_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "underdog Fatih Karagumruk Istanbul unbeaten in 78% of last 9 H2H (5W-2D-2L); 1X @ 2.2 (vig-free 40.1%); underdog not in collapse (5W-2D-3L last 10); favourite priced short @ 1.57"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+        "sporty": {
+          "eventId": "sr:match:77499728",
+          "marketId": "10",
+          "specifier": null,
+          "outcomeId": "9"
+        }
+      },
+      {
+        "eventId": "sr:match:77867118",
+        "kickoffGmt": "18:00",
+        "home": "Maghreb AS de Fes",
+        "away": "Moghreb Athletic de Tetouan",
+        "match": "Maghreb AS de Fes v Moghreb Athletic de Tetouan",
+        "league": "Morocco | Botola Pro D1",
+        "cup": false,
+        "selection": "X2",
+        "selectionLabel": "Moghreb Athletic de Tetouan X2",
+        "odds": 2.9,
+        "fairImpliedProb": 0.286,
+        "vig1x2Pct": 6.91,
+        "rules": [
+          "H2H_DC_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "underdog Moghreb Athletic de Tetouan unbeaten in 70% of last 10 H2H (0W-7D-3L); X2 @ 2.9 (vig-free 28.6%); underdog not in collapse (1W-4D-5L last 10); favourite priced short @ 1.31"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+        "sporty": {
+          "eventId": "sr:match:77867118",
+          "marketId": "10",
+          "specifier": null,
+          "outcomeId": "11"
+        }
+      },
+      {
+        "eventId": "sr:match:72202780",
+        "kickoffGmt": "19:30",
+        "home": "Arbroath FC",
+        "away": "Inverness Caledonian Thistle FC",
+        "match": "Arbroath FC v Inverness Caledonian Thistle FC",
+        "league": "Scotland | Championship",
+        "cup": false,
+        "selection": "1X",
+        "selectionLabel": "Arbroath FC 1X",
+        "odds": 1.87,
+        "fairImpliedProb": 0.4817,
+        "vig1x2Pct": 6.0,
+        "rules": [
+          "H2H_DC_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "underdog Arbroath FC unbeaten in 70% of last 10 H2H (4W-3D-3L); 1X @ 1.87 (vig-free 48.2%); underdog not in collapse (6W-0D-4L last 10)"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+        "sporty": {
+          "eventId": "sr:match:72202780",
+          "marketId": "10",
+          "specifier": null,
+          "outcomeId": "9"
+        }
+      },
+      {
+        "eventId": "sr:match:72204390",
+        "kickoffGmt": "19:45",
+        "home": "Stranraer FC",
+        "away": "Annan Athletic FC",
+        "match": "Stranraer FC v Annan Athletic FC",
+        "league": "Scotland | League 2",
+        "cup": false,
+        "selection": "X2",
+        "selectionLabel": "Annan Athletic FC X2",
+        "odds": 2.35,
+        "fairImpliedProb": 0.3668,
+        "vig1x2Pct": 8.17,
+        "rules": [
+          "H2H_DC_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "underdog Annan Athletic FC unbeaten in 90% of last 10 H2H (5W-4D-1L); X2 @ 2.35 (vig-free 36.7%); underdog not in collapse (2W-2D-6L last 10); favourite priced short @ 1.46"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+        "sporty": {
+          "eventId": "sr:match:72204390",
+          "marketId": "10",
+          "specifier": null,
+          "outcomeId": "11"
+        }
+      },
+      {
+        "eventId": "sr:match:72202782",
+        "kickoffGmt": "19:45",
+        "home": "Ayr United FC",
+        "away": "Greenock Morton FC",
+        "match": "Ayr United FC v Greenock Morton FC",
+        "league": "Scotland | Championship",
+        "cup": false,
+        "selection": "X2",
+        "selectionLabel": "Greenock Morton FC X2",
+        "odds": 2.0,
+        "fairImpliedProb": 0.4435,
+        "vig1x2Pct": 6.32,
+        "rules": [
+          "H2H_DC_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "underdog Greenock Morton FC unbeaten in 70% of last 10 H2H (2W-5D-3L); X2 @ 2.0 (vig-free 44.3%); underdog not in collapse (5W-0D-5L last 10)"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+        "sporty": {
+          "eventId": "sr:match:72202782",
+          "marketId": "10",
+          "specifier": null,
+          "outcomeId": "11"
+        }
+      },
+      {
+        "eventId": "sr:match:72204026",
+        "kickoffGmt": "19:45",
+        "home": "Alloa Athletic FC",
+        "away": "East Fife FC",
+        "match": "Alloa Athletic FC v East Fife FC",
+        "league": "Scotland | League 1",
+        "cup": false,
+        "selection": "GG",
+        "selectionLabel": "GG",
+        "odds": 1.83,
+        "fairImpliedProb": 0.5014,
+        "vig1x2Pct": 6.61,
+        "rules": [
+          "VENUE_GG_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "home venue GG 70.0%, away venue GG 70.0% (avg 70%) vs GG @ 1.83 (vig-free 50.1%)"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+        "sporty": {
+          "eventId": "sr:match:72204026",
+          "marketId": "29",
+          "specifier": null,
+          "outcomeId": "74"
+        }
+      },
+      {
+        "eventId": "sr:match:77708604",
+        "kickoffGmt": "20:00",
+        "home": "Portmore United",
+        "away": "Cavalier FC",
+        "match": "Portmore United v Cavalier FC",
+        "league": "Jamaica | Premier League",
+        "cup": false,
+        "selection": "X2",
+        "selectionLabel": "Cavalier FC X2",
+        "odds": 1.95,
+        "fairImpliedProb": 0.4521,
+        "vig1x2Pct": 8.0,
+        "rules": [
+          "H2H_DC_MISMATCH"
+        ],
+        "tags": [],
+        "details": [
+          "underdog Cavalier FC unbeaten in 70% of last 10 H2H (2W-5D-3L); X2 @ 1.95 (vig-free 45.2%); underdog not in collapse (3W-2D-5L last 10)"
+        ],
+        "tier": "CORE",
+        "status": "APPROVED",
+        "vetoReasons": [],
+        "boosters": [],
+        "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+        "sporty": {
+          "eventId": "sr:match:77708604",
+          "marketId": "10",
+          "specifier": null,
+          "outcomeId": "11"
+        }
+      }
+    ]
+  },
+  "legs": [
+    {
+      "eventId": "sr:match:77689382",
+      "kickoffGmt": "09:30",
+      "home": "FC Machida Zelvia",
+      "away": "Kashiwa Reysol",
+      "match": "FC Machida Zelvia v Kashiwa Reysol",
+      "league": "Japan | Emperor Cup",
+      "cup": true,
+      "selection": "1X",
+      "selectionLabel": "FC Machida Zelvia 1X",
+      "odds": 1.38,
+      "fairImpliedProb": 0.6752,
+      "vig1x2Pct": 6.18,
+      "rules": [
+        "FTS_OPPONENT_DC"
+      ],
+      "tags": [],
+      "details": [
+        "Kashiwa Reysol venue FTS 50.0% (4W-3D-3L at venue); opponent 100% unbeaten at venue (5W-5D-0L); 1X @ 1.38 -> BANKER_DC"
+      ],
+      "tier": "BANKER",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:77689382",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "9"
+      }
+    },
+    {
+      "eventId": "sr:match:77499746",
+      "kickoffGmt": "12:00",
+      "home": "Sivasspor",
+      "away": "Samsunspor",
+      "match": "Sivasspor v Samsunspor",
+      "league": "Turkiye | Turkiye Kupasi",
+      "cup": true,
+      "selection": "1X",
+      "selectionLabel": "Sivasspor 1X",
+      "odds": 5.8,
+      "fairImpliedProb": 0.1028,
+      "vig1x2Pct": 6.16,
+      "rules": [
+        "H2H_DC_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "underdog Sivasspor unbeaten in 70% of last 10 H2H (4W-3D-3L); 1X @ 5.8 (vig-free 10.3%); favourite priced short @ 1.05"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:77499746",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "9"
+      }
+    },
+    {
+      "eventId": "sr:match:72814372",
+      "kickoffGmt": "12:30",
+      "home": "Partizani Tirana",
+      "away": "Af Elbasani",
+      "match": "Partizani Tirana v Af Elbasani",
+      "league": "Albania | Kategoria Superiore",
+      "cup": false,
+      "selection": "X2",
+      "selectionLabel": "Af Elbasani X2",
+      "odds": 1.6,
+      "fairImpliedProb": 0.5666,
+      "vig1x2Pct": 7.31,
+      "rules": [
+        "H2H_DC_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "underdog Af Elbasani unbeaten in 70% of last 10 H2H (5W-2D-3L); X2 @ 1.6 (vig-free 56.7%); underdog not in collapse (4W-2D-4L last 10)"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:72814372",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "11"
+      }
+    },
+    {
+      "eventId": "sr:match:77499756",
+      "kickoffGmt": "13:00",
+      "home": "Erzurumspor FK",
+      "away": "Antalyaspor",
+      "match": "Erzurumspor FK v Antalyaspor",
+      "league": "Turkiye | Turkiye Kupasi",
+      "cup": true,
+      "selection": "U2.5",
+      "selectionLabel": "U2.5",
+      "odds": 2.35,
+      "fairImpliedProb": 0.402,
+      "vig1x2Pct": 5.72,
+      "rules": [
+        "VENUE_TOTALS_MISMATCH"
+      ],
+      "tags": [
+        "NEEDS_CUP_PROFILE_CHECK"
+      ],
+      "details": [
+        "venue O2.5 30.0% / 30.0% (under avg 70%) vs U2.5 @ 2.35 (vig-free 40.2%)"
+      ],
+      "tier": "CORE",
+      "status": "VETOED",
+      "vetoReasons": [
+        "CUP_TOTALS_MISMATCH: Cup totals market/profile contradicts an Under 2.5 built on league splits.",
+        "CUP_ROTATION_GOALS_PIVOT: cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); Under 2.5 vetoed, pivot to goals"
+      ],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:77499756",
+        "marketId": "18",
+        "specifier": "total=2.5",
+        "outcomeId": "13"
+      }
+    },
+    {
+      "eventId": "sr:match:76638430",
+      "kickoffGmt": "13:00",
+      "home": "AL Salt",
+      "away": "Doqarah FC",
+      "match": "AL Salt v Doqarah FC",
+      "league": "Jordan | Jordan League",
+      "cup": false,
+      "selection": "1X",
+      "selectionLabel": "AL Salt 1X",
+      "odds": 1.22,
+      "fairImpliedProb": 0.7737,
+      "vig1x2Pct": 7.79,
+      "rules": [
+        "FTS_OPPONENT_DC"
+      ],
+      "tags": [],
+      "details": [
+        "Doqarah FC venue FTS 60.0% (2W-3D-5L at venue); opponent 60% unbeaten at venue (1W-5D-4L); 1X @ 1.22 -> BANKER_DC"
+      ],
+      "tier": "BANKER",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:76638430",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "9"
+      }
+    },
+    {
+      "eventId": "sr:match:77499728",
+      "kickoffGmt": "14:00",
+      "home": "Fatih Karagumruk Istanbul",
+      "away": "Caykur Rizespor",
+      "match": "Fatih Karagumruk Istanbul v Caykur Rizespor",
+      "league": "Turkiye | Turkiye Kupasi",
+      "cup": true,
+      "selection": "1X",
+      "selectionLabel": "Fatih Karagumruk Istanbul 1X",
+      "odds": 2.2,
+      "fairImpliedProb": 0.4015,
+      "vig1x2Pct": 6.42,
+      "rules": [
+        "H2H_DC_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "underdog Fatih Karagumruk Istanbul unbeaten in 78% of last 9 H2H (5W-2D-2L); 1X @ 2.2 (vig-free 40.1%); underdog not in collapse (5W-2D-3L last 10); favourite priced short @ 1.57"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:77499728",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "9"
+      }
+    },
+    {
+      "eventId": "sr:match:77867118",
+      "kickoffGmt": "18:00",
+      "home": "Maghreb AS de Fes",
+      "away": "Moghreb Athletic de Tetouan",
+      "match": "Maghreb AS de Fes v Moghreb Athletic de Tetouan",
+      "league": "Morocco | Botola Pro D1",
+      "cup": false,
+      "selection": "X2",
+      "selectionLabel": "Moghreb Athletic de Tetouan X2",
+      "odds": 2.9,
+      "fairImpliedProb": 0.286,
+      "vig1x2Pct": 6.91,
+      "rules": [
+        "H2H_DC_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "underdog Moghreb Athletic de Tetouan unbeaten in 70% of last 10 H2H (0W-7D-3L); X2 @ 2.9 (vig-free 28.6%); underdog not in collapse (1W-4D-5L last 10); favourite priced short @ 1.31"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:77867118",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "11"
+      }
+    },
+    {
+      "eventId": "sr:match:72531746",
+      "kickoffGmt": "18:00",
+      "home": "Portimonense SC",
+      "away": "Lusitania FC Lourosa",
+      "match": "Portimonense SC v Lusitania FC Lourosa",
+      "league": "Portugal | Liga Portugal 2",
+      "cup": false,
+      "selection": "X2",
+      "selectionLabel": "Lusitania FC Lourosa X2",
+      "odds": 1.54,
+      "fairImpliedProb": 0.5936,
+      "vig1x2Pct": 6.99,
+      "rules": [
+        "FTS_OPPONENT_DC"
+      ],
+      "tags": [],
+      "details": [
+        "Portimonense SC venue FTS 50.0% / overall FTS 60.0% (4W-3D-3L at venue); opponent 80% unbeaten at venue (6W-2D-2L); X2 @ 1.54 -> CORE_VALUE"
+      ],
+      "tier": "VALUE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:72531746",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "11"
+      }
+    },
+    {
+      "eventId": "sr:match:73463788",
+      "kickoffGmt": "18:00",
+      "home": "Zamalek SC",
+      "away": "Talaea El Gaish",
+      "match": "Zamalek SC v Talaea El Gaish",
+      "league": "Egypt | Premier League",
+      "cup": false,
+      "selection": "1X",
+      "selectionLabel": "Zamalek SC 1X",
+      "odds": 1.23,
+      "fairImpliedProb": 0.7796,
+      "vig1x2Pct": 5.51,
+      "rules": [
+        "FTS_OPPONENT_DC"
+      ],
+      "tags": [],
+      "details": [
+        "Talaea El Gaish venue FTS 70.0% / overall FTS 70.0% (1W-5D-4L at venue); opponent 80% unbeaten at venue (7W-1D-2L); 1X @ 1.23 -> BANKER_DC"
+      ],
+      "tier": "BANKER",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:73463788",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "9"
+      }
+    },
+    {
+      "eventId": "sr:match:72202780",
+      "kickoffGmt": "19:30",
+      "home": "Arbroath FC",
+      "away": "Inverness Caledonian Thistle FC",
+      "match": "Arbroath FC v Inverness Caledonian Thistle FC",
+      "league": "Scotland | Championship",
+      "cup": false,
+      "selection": "1X",
+      "selectionLabel": "Arbroath FC 1X",
+      "odds": 1.87,
+      "fairImpliedProb": 0.4817,
+      "vig1x2Pct": 6.0,
+      "rules": [
+        "H2H_DC_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "underdog Arbroath FC unbeaten in 70% of last 10 H2H (4W-3D-3L); 1X @ 1.87 (vig-free 48.2%); underdog not in collapse (6W-0D-4L last 10)"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:72202780",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "9"
+      }
+    },
+    {
+      "eventId": "sr:match:72204390",
+      "kickoffGmt": "19:45",
+      "home": "Stranraer FC",
+      "away": "Annan Athletic FC",
+      "match": "Stranraer FC v Annan Athletic FC",
+      "league": "Scotland | League 2",
+      "cup": false,
+      "selection": "X2",
+      "selectionLabel": "Annan Athletic FC X2",
+      "odds": 2.35,
+      "fairImpliedProb": 0.3668,
+      "vig1x2Pct": 8.17,
+      "rules": [
+        "H2H_DC_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "underdog Annan Athletic FC unbeaten in 90% of last 10 H2H (5W-4D-1L); X2 @ 2.35 (vig-free 36.7%); underdog not in collapse (2W-2D-6L last 10); favourite priced short @ 1.46"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:72204390",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "11"
+      }
+    },
+    {
+      "eventId": "sr:match:72202782",
+      "kickoffGmt": "19:45",
+      "home": "Ayr United FC",
+      "away": "Greenock Morton FC",
+      "match": "Ayr United FC v Greenock Morton FC",
+      "league": "Scotland | Championship",
+      "cup": false,
+      "selection": "X2",
+      "selectionLabel": "Greenock Morton FC X2",
+      "odds": 2.0,
+      "fairImpliedProb": 0.4435,
+      "vig1x2Pct": 6.32,
+      "rules": [
+        "H2H_DC_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "underdog Greenock Morton FC unbeaten in 70% of last 10 H2H (2W-5D-3L); X2 @ 2.0 (vig-free 44.3%); underdog not in collapse (5W-0D-5L last 10)"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:72202782",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "11"
+      }
+    },
+    {
+      "eventId": "sr:match:72204026",
+      "kickoffGmt": "19:45",
+      "home": "Alloa Athletic FC",
+      "away": "East Fife FC",
+      "match": "Alloa Athletic FC v East Fife FC",
+      "league": "Scotland | League 1",
+      "cup": false,
+      "selection": "GG",
+      "selectionLabel": "GG",
+      "odds": 1.83,
+      "fairImpliedProb": 0.5014,
+      "vig1x2Pct": 6.61,
+      "rules": [
+        "VENUE_GG_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "home venue GG 70.0%, away venue GG 70.0% (avg 70%) vs GG @ 1.83 (vig-free 50.1%)"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:72204026",
+        "marketId": "29",
+        "specifier": null,
+        "outcomeId": "74"
+      }
+    },
+    {
+      "eventId": "sr:match:77708604",
+      "kickoffGmt": "20:00",
+      "home": "Portmore United",
+      "away": "Cavalier FC",
+      "match": "Portmore United v Cavalier FC",
+      "league": "Jamaica | Premier League",
+      "cup": false,
+      "selection": "X2",
+      "selectionLabel": "Cavalier FC X2",
+      "odds": 1.95,
+      "fairImpliedProb": 0.4521,
+      "vig1x2Pct": 8.0,
+      "rules": [
+        "H2H_DC_MISMATCH"
+      ],
+      "tags": [],
+      "details": [
+        "underdog Cavalier FC unbeaten in 70% of last 10 H2H (2W-5D-3L); X2 @ 1.95 (vig-free 45.2%); underdog not in collapse (3W-2D-5L last 10)"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:77708604",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "11"
+      }
+    },
+    {
+      "eventId": "sr:match:72531748",
+      "kickoffGmt": "20:15",
+      "home": "CD Tondela",
+      "away": "SL Benfica B",
+      "match": "CD Tondela v SL Benfica B",
+      "league": "Portugal | Liga Portugal 2",
+      "cup": false,
+      "selection": "1X",
+      "selectionLabel": "CD Tondela 1X",
+      "odds": 1.28,
+      "fairImpliedProb": 0.7333,
+      "vig1x2Pct": 7.14,
+      "rules": [
+        "FTS_OPPONENT_DC"
+      ],
+      "tags": [],
+      "details": [
+        "SL Benfica B venue FTS 50.0% (5W-2D-3L at venue); opponent 80% unbeaten at venue (6W-2D-2L); 1X @ 1.28 -> BANKER_DC"
+      ],
+      "tier": "BANKER",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:72531748",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "9"
+      }
+    },
+    {
+      "eventId": "sr:match:77499756",
+      "kickoffGmt": "13:00",
+      "home": "Erzurumspor FK",
+      "away": "Antalyaspor",
+      "match": "Erzurumspor FK v Antalyaspor",
+      "league": "Turkiye | Turkiye Kupasi",
+      "cup": true,
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 1.58,
+      "fairImpliedProb": 0.598,
+      "vig1x2Pct": null,
+      "rules": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "tags": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "details": [
+        "cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); O2.5 @ 1.58 >= 1.35; 1X2 vig 5.72%"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": null,
+      "sporty": {
+        "eventId": "sr:match:77499756",
+        "marketId": "18",
+        "specifier": "total=2.5",
+        "outcomeId": "12"
+      }
+    },
+    {
+      "eventId": "sr:match:77434976",
+      "kickoffGmt": "15:00",
+      "home": "OFI Crete",
+      "away": "Asteras Tripolis",
+      "match": "OFI Crete v Asteras Tripolis",
+      "league": "Greece | Greece Cup",
+      "cup": true,
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 2.1,
+      "fairImpliedProb": 0.4474,
+      "vig1x2Pct": null,
+      "rules": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "tags": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "details": [
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 2.1 >= 1.35; 1X2 vig 7.38%"
+      ],
+      "tier": "VALUE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": null,
+      "sporty": {
+        "eventId": "sr:match:77434976",
+        "marketId": "18",
+        "specifier": "total=2.5",
+        "outcomeId": "12"
+      }
+    },
+    {
+      "eventId": "sr:match:77499732",
+      "kickoffGmt": "16:00",
+      "home": "Alanyaspor",
+      "away": "Hekimoglu Trabzon",
+      "match": "Alanyaspor v Hekimoglu Trabzon",
+      "league": "Turkiye | Turkiye Kupasi",
+      "cup": true,
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 1.51,
+      "fairImpliedProb": 0.6234,
+      "vig1x2Pct": null,
+      "rules": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "tags": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "details": [
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.51 >= 1.35; 1X2 vig 6.29%"
+      ],
+      "tier": "VALUE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": null,
+      "sporty": {
+        "eventId": "sr:match:77499732",
+        "marketId": "18",
+        "specifier": "total=2.5",
+        "outcomeId": "12"
+      }
+    },
+    {
+      "eventId": "sr:match:77434974",
+      "kickoffGmt": "17:00",
+      "home": "PAOK",
+      "away": "AE Larissa FC",
+      "match": "PAOK v AE Larissa FC",
+      "league": "Greece | Greece Cup",
+      "cup": true,
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 1.42,
+      "fairImpliedProb": 0.6635,
+      "vig1x2Pct": null,
+      "rules": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "tags": [
+        "RULE_CUP_ROTATION_GOALS"
+      ],
+      "details": [
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.42 >= 1.35; 1X2 vig 7.21%"
+      ],
+      "tier": "VALUE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": null,
+      "sporty": {
+        "eventId": "sr:match:77434974",
+        "marketId": "18",
+        "specifier": "total=2.5",
+        "outcomeId": "12"
+      }
+    }
+  ],
+  "pivots": [
+    {
+      "eventId": "sr:match:77499756",
+      "match": "Erzurumspor FK v Antalyaspor",
+      "home": "Erzurumspor FK",
+      "away": "Antalyaspor",
+      "kickoffGmt": "13:00",
+      "triggerFlags": [
+        "CUP_TOTALS_MISMATCH"
+      ],
+      "vetoedOnMatch": [
+        "U2.5"
+      ],
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 1.58,
+      "fairImpliedProb": 0.598,
+      "vig1x2Pct": null,
+      "tier": "CORE",
+      "details": [
+        "cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); O2.5 @ 1.58 >= 1.35; 1X2 vig 5.72%"
+      ],
+      "note": "pivoted",
+      "status": "APPROVED"
+    },
+    {
+      "eventId": "sr:match:77434976",
+      "match": "OFI Crete v Asteras Tripolis",
+      "home": "OFI Crete",
+      "away": "Asteras Tripolis",
+      "kickoffGmt": "15:00",
+      "triggerFlags": [
+        "YOUTH_OR_HEAVY_ROTATION"
+      ],
+      "vetoedOnMatch": [],
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 2.1,
+      "fairImpliedProb": 0.4474,
+      "vig1x2Pct": null,
+      "tier": "VALUE",
+      "details": [
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 2.1 >= 1.35; 1X2 vig 7.38%"
+      ],
+      "note": "pivoted",
+      "status": "APPROVED"
+    },
+    {
+      "eventId": "sr:match:77499732",
+      "match": "Alanyaspor v Hekimoglu Trabzon",
+      "home": "Alanyaspor",
+      "away": "Hekimoglu Trabzon",
+      "kickoffGmt": "16:00",
+      "triggerFlags": [
+        "YOUTH_OR_HEAVY_ROTATION"
+      ],
+      "vetoedOnMatch": [],
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 1.51,
+      "fairImpliedProb": 0.6234,
+      "vig1x2Pct": null,
+      "tier": "VALUE",
+      "details": [
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.51 >= 1.35; 1X2 vig 6.29%"
+      ],
+      "note": "pivoted",
+      "status": "APPROVED"
+    },
+    {
+      "eventId": "sr:match:77434974",
+      "match": "PAOK v AE Larissa FC",
+      "home": "PAOK",
+      "away": "AE Larissa FC",
+      "kickoffGmt": "17:00",
+      "triggerFlags": [
+        "YOUTH_OR_HEAVY_ROTATION"
+      ],
+      "vetoedOnMatch": [],
+      "selection": "O2.5",
+      "selectionLabel": "O2.5",
+      "odds": 1.42,
+      "fairImpliedProb": 0.6635,
+      "vig1x2Pct": null,
+      "tier": "VALUE",
+      "details": [
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.42 >= 1.35; 1X2 vig 7.21%"
+      ],
+      "note": "pivoted",
+      "status": "APPROVED"
+    }
+  ],
+  "fixturesScanned": 91,
+  "catalogueEvents": 804
+}

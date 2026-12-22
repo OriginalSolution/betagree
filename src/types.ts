@@ -73,6 +73,32 @@ export type SteamSignal = {
   impliedShift: number | null;
 };
 
+export type PricingEdgeFlags = {
+  confirmed: boolean;
+  counter: boolean;
+  vetoed: boolean;
+  cupRotation: boolean;
+  pending: boolean;
+  betKings: boolean;
+};
+
+export type PricingEdgeMatchSignal = {
+  joined: boolean;
+  signal: 'confirmed' | 'counter' | 'vetoed' | 'cup_rotation' | 'pending' | null;
+  flags: PricingEdgeFlags;
+  note: string | null;
+  excludeFromLocks: boolean;
+  excludeFromSlips: boolean;
+  pivot?: {
+    selection: string | null;
+    selectionLabel: string | null;
+    odds: number | null;
+  } | null;
+  confirming?: { selectionLabel: string; odds: number | null; rules: string[]; fairImpliedProb: number | null; vig1x2Pct: number | null } | null;
+  opposing?: { selectionLabel: string; odds: number | null } | null;
+  vetoHit?: { selectionLabel: string; vetoReasons: string[] } | null;
+};
+
 export type MatchCard = {
   id: string;
   home: string;
@@ -92,6 +118,23 @@ export type MatchCard = {
   trap?: TrapSignal;
   chaos?: ChaosSignal;
   steam?: SteamSignal;
+  vig1x2Pct?: number | null;
+  highVig?: boolean;
+  fair1x2?: { home: number; draw: number; away: number } | null;
+  fairDc?: { dc1x: number; dc12: number; dcX2: number } | null;
+  pricingEdge?: PricingEdgeMatchSignal;
+  excludeFromLocks?: boolean;
+  excludeFromSlips?: boolean;
+  betKings?: boolean;
+  dcAlternative?: {
+    market: 'dc';
+    pick: string;
+    selection: string;
+    label: string;
+    odds: number;
+    fair: number | null;
+    reason: string;
+  } | null;
 };
 
 export type AccuracySource = {
