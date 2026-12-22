@@ -526,7 +526,7 @@ function BetExPanel({ feed, error, notice, onCopy }: { feed: PricingEdgeFeed | n
       {feed && (
         <>
           <div className="pe-banner">
-            <div><span>Approved legs</span><b>{feed.slip.nLegs}</b></div>
+            <div><span>Slip legs</span><b>{feed.slip.nLegs}</b></div>
             <div><span>Combined odds</span><b>{feed.slip.totalOdds != null ? feed.slip.totalOdds.toFixed(2) : '—'}</b></div>
             <div><span>Stage</span><b>{feed.stage.replaceAll('_', ' ')} · {feed.status.replaceAll('_', ' ')}</b></div>
             <div className="pe-book">

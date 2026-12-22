@@ -8,13 +8,13 @@ Live football consensus analytics for [betagree.com](https://betagree.com). The 
 
 The registry currently includes the original feeds plus Wave 1–4 sources. New sites are added as drop-in adapters under `scripts/adapters/`, with shared HTML/JSON parsers in `scripts/lib/wave3.mjs`. Fetches run through a bounded pool of 12 concurrent sources with per-source timeouts so one slow site cannot stall the hourly refresh. Cloudflare-fronted sources use a Python `curl_cffi` helper and are skipped cleanly when blocked. Sister-site groups share one vote weight so correlated clones are not double-counted in consensus, Trap Alert, or chaos scoring. Fixtures are anchored on SportyBet, with ESPN and clustered fallbacks if SportyBet is unreachable.
 
-The GitHub Pages workflow refreshes `public/data/consensus.json` every 60 minutes and falls back to the last verified live feed at `https://betagree.com/data/consensus.json`. The hourly deploy also restores `https://betagree.com/data/pricing-edge.json` so the daily BetEX Picks snapshot is never wiped.
+The GitHub Pages workflow refreshes `public/data/consensus.json` every 60 minutes and falls back to the last verified live feed at `https://betagree.com/data/consensus.json`. Before that refresh, the vendored BetEX engine in `scripts/betex/` scans SportyBet GH + Sportradar, runs automated Stage 2 and the cup-rotation goals pivot, and writes `public/data/pricing-edge.json`. If that live scan fails, the workflow keeps the restored snapshot and the deploy continues.
 
 SportyBet Double Chance (`marketId: 10`) is fetched with 1X2 / O2.5 / BTTS. Matches with 1X2 vig above 9.5% are flagged `highVig` and kept out of Top Consensus Locks and auto slips. Value edge is priced against vig-free fair probabilities. Top Locks require non-negative edge and prefer 3+ sources when the slate allows. Source weights use Bayesian shrinkage from `accuracy.json` only after a source has at least 15 graded picks. When a 1X2 consensus pick has moderate confidence or elevated draw risk, BetAgree exposes the safer SportyBet Double Chance cover and the Ultra-Safe slip profile can book it. `public/data/pricing-edge.json` is joined onto consensus fixtures by SportyBet `eventId === match.id`, with a team-name + kickoff fallback. Counter-Edge, Vetoed / Trap, BetEX Confirms, Cup Rotation → Goals, and BetKings (BetEX agrees with BetAgree, not high-vig, not vetoed) are derived from that join.
 
 ## `public/data/pricing-edge.json` schema
 
-The daily 8:30 AM GMT Python routine should overwrite this file and commit/push. Keep this shape:
+The hourly GitHub Actions build regenerates this file automatically via `scripts/betex/publish.py`. Keep this shape:
 
 ```json
 {
@@ -76,6 +76,7 @@ The daily 8:30 AM GMT Python routine should overwrite this file and commit/push.
 ```bash
 npm install
 pip install curl_cffi   # optional, enables FootyStats
+npm run refresh:pricing-edge
 npm run refresh
 npm run dev
 npm test
