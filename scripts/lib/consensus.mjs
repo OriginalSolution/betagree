@@ -76,6 +76,7 @@ export function consensusForMarket(match, marketId, sportyImplied, weights) {
         ? Object.fromEntries(Object.entries(row.probs).map(([key, value]) => [key, round4(value)]))
         : null,
       predictedScore: row.predictedScore,
+      sisterGroup: row.sisterGroup || null,
     })),
   };
 }

@@ -252,7 +252,7 @@ function App() {
 
         {tab === 'sources' && feed && (
           <section className="sources-panel">
-            <div className="sec-h"><h2>Sources <em>& Coverage</em></h2><span>{healthy.length} of {sources.length} registered sources contributed</span></div>
+            <div className="sec-h"><h2>Sources <em>& Coverage</em></h2><span>{healthy.length} of {sources.length} registered sources contributed · {independentVoiceCount(sources)} independent voices</span></div>
             <div className="sec-h"><h2>Model <em>Leaderboard</em></h2><span>{feed.accuracy?.gradedMatches ? `${feed.accuracy.gradedMatches} graded matches` : 'Tracking — awaiting finished results'}</span></div>
             <div className="leaderboard">
               {leaderboard.map(([id, source], index) => (
@@ -302,7 +302,9 @@ function App() {
 
       <footer className="status">
         <span className="live"><i /><b>{healthy.length} Sources Live</b></span>
-        <div className="mini">{sources.slice(0, 36).map(([id, source]) => <i key={id} className={source.ok ? '' : 'o'} />)}</div>
+        <div className="mini">{sources.map(([id, source]) => <i key={id} className={source.ok ? '' : 'o'} />)}</div>
+        <span className="sep" />
+        <span><b>{feed?.independentVoices ?? independentVoiceCount(sources)}</b> independent voices</span>
         <span className="sep" />
         <span><b>{feed?.matchedFixtures ?? '—'}</b> matches tracked</span>
         <span className="sep" />
@@ -466,6 +468,9 @@ function emptyFeedMessage(tab: Tab, chip: FeedChip) {
   if (chip === 'trap') return 'No Trap Alert matches in the current feed.';
   if (chip === 'steam') return 'No Steam Confirmed matches yet. Odds moves are tracked, and the badge appears only after a meaningful drop in the consensus direction.';
   return 'No matches fit these filters.';
+}
+function independentVoiceCount(sources: [string, { sisterGroup?: string | null; ok?: boolean }][]) {
+  return new Set(sources.filter(([, source]) => source.ok !== false).map(([id, source]) => source.sisterGroup || id)).size;
 }
 function friendlyError(error?: string | null) {
   if (!error) return 'Unavailable';

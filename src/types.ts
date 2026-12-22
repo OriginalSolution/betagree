@@ -130,6 +130,10 @@ export type ConsensusFeed = {
   };
   topModelIds?: string[];
   history?: { odds: string; accuracy: string; finishedResults: number };
+  registeredSources?: number;
+  liveSources?: number;
+  independentVoices?: number;
+  registeredVoices?: number;
   matchedFixtures: number;
   multiSourceMatches: number;
   highConsensusPicks?: number;
