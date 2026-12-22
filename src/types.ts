@@ -1,0 +1,141 @@
+export type MarketId = '1x2' | 'ou25' | 'btts';
+export type SourceCategory = 'bookmaker' | 'statistical model' | 'community' | 'editorial' | string;
+
+export type SourceHealth = {
+  name: string;
+  category?: SourceCategory;
+  weight?: number;
+  baseWeight?: number;
+  sisterGroup?: string | null;
+  ok: boolean;
+  count: number;
+  ms: number;
+  error: string | null;
+  region?: string | null;
+  graded?: number;
+  hitRate?: number | null;
+  brier?: number | null;
+  trackingLabel?: string | null;
+  topModel?: boolean;
+};
+
+export type BreakdownRow = {
+  source: string;
+  name: string;
+  category?: string | null;
+  pick: string;
+  label: string;
+  probability: number | null;
+  probs: Record<string, number> | null;
+  predictedScore: string | null;
+};
+
+export type MarketConsensus = {
+  market: MarketId;
+  pick: string | null;
+  label: string | null;
+  agreement: number | null;
+  agreeing: number;
+  sources: number;
+  blended: Record<string, number> | null;
+  blendedPick: number | null;
+  sportyImplied: number | null;
+  sportyOdds: number | null;
+  valueEdge: number | null;
+  positiveEdge: boolean;
+  breakdown: BreakdownRow[];
+};
+
+export type TrapSignal = {
+  alert: boolean;
+  market: string;
+  tipsterPick: string | null;
+  tipsterShare: number | null;
+  tipsterSources: number;
+  modelPick: string | null;
+  modelShare: number | null;
+  modelSources: number;
+  oddsFavorite: string | null;
+  reason: string | null;
+};
+
+export type ChaosSignal = {
+  score: number | null;
+  entropy: number | null;
+  high: boolean;
+  split: boolean;
+};
+
+export type SteamSignal = {
+  confirmed: boolean;
+  status: 'collecting' | 'steady' | 'confirmed' | 'unavailable' | string;
+  deltaOdds: number | null;
+  impliedShift: number | null;
+};
+
+export type MatchCard = {
+  id: string;
+  home: string;
+  away: string;
+  kickoff: string;
+  league: string;
+  homeLogo?: string | null;
+  awayLogo?: string | null;
+  form?: { home?: string | null; away?: string | null } | null;
+  odds: Record<string, number | null | undefined>;
+  openingOdds?: Record<string, number | null | undefined> | null;
+  previousOdds?: Record<string, number | null | undefined> | null;
+  sourceCount: number;
+  contributingSources: string[];
+  markets: Record<MarketId, MarketConsensus>;
+  top: MarketConsensus | null;
+  trap?: TrapSignal;
+  chaos?: ChaosSignal;
+  steam?: SteamSignal;
+};
+
+export type AccuracySource = {
+  graded: number;
+  wins: number;
+  losses: number;
+  hitRate: number | null;
+  brier: number | null;
+  tracking: boolean;
+  label: string | null;
+};
+
+export type GradedResult = {
+  id: string;
+  home: string;
+  away: string;
+  league: string;
+  kickoff: string;
+  score: { home: number; away: number };
+  source: string;
+  picks: number;
+};
+
+export type ConsensusFeed = {
+  product: string;
+  fetchedAt: string;
+  anchor: string;
+  sources: Record<string, SourceHealth>;
+  registry?: { id: string; name: string; category: string; weight: number }[];
+  accuracy?: {
+    updatedAt: string | null;
+    status: string;
+    gradedMatches: number;
+    sources: Record<string, AccuracySource>;
+    recent: GradedResult[];
+  };
+  topModelIds?: string[];
+  history?: { odds: string; accuracy: string; finishedResults: number };
+  matchedFixtures: number;
+  multiSourceMatches: number;
+  highConsensusPicks?: number;
+  trapAlerts?: number;
+  chaosMatches?: number;
+  steamConfirmed?: number;
+  topValueEdge?: number | null;
+  matches: MatchCard[];
+};
