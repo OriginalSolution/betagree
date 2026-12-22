@@ -109,6 +109,13 @@ export type MatchCard = {
   awayLogo?: string | null;
   form?: { home?: string | null; away?: string | null } | null;
   odds: Record<string, number | null | undefined>;
+  oddsSources?: Record<string, string> | null;
+  oddsMeta?: {
+    carriedForward?: boolean;
+    live?: boolean;
+    liveSporty?: boolean;
+    primary?: string;
+  } | null;
   openingOdds?: Record<string, number | null | undefined> | null;
   previousOdds?: Record<string, number | null | undefined> | null;
   sourceCount: number;
@@ -178,6 +185,17 @@ export type ConsensusFeed = {
   independentVoices?: number;
   registeredVoices?: number;
   matchedFixtures: number;
+  oddsCoverage?: {
+    total: number;
+    oneXtwo: number;
+    ou25: number;
+    btts: number;
+    doubleChance: number;
+    oneXtwoPct: number;
+    ou25Pct: number;
+    bttsPct: number;
+    doubleChancePct: number;
+  };
   multiSourceMatches: number;
   highConsensusPicks?: number;
   trapAlerts?: number;

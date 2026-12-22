@@ -45,6 +45,8 @@ export function snapshotOdds(history, matches, fetchedAt) {
       openingOdds,
       previousOdds,
       odds: match.odds || {},
+      oddsLive: match.oddsMeta?.live !== false && !match.oddsMeta?.carriedForward,
+      oddsMeta: match.oddsMeta || null,
       firstSeenAt: prior?.firstSeenAt || fetchedAt,
       updatedAt: fetchedAt,
     };
