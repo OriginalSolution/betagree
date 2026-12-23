@@ -5,6 +5,7 @@ import { resolveBookedFeed } from '../lib/booking';
 import type { ShootPool, ShootTarget } from '../lib/targets';
 import MarketBookSheet from '../components/MarketBookSheet';
 import { mountShootout, type ShootoutEngine, type ShootoutInfo } from './engine';
+import { feedback } from '../lib/feedback';
 
 const POOLS: { id: ShootPool; label: string }[] = [
   { id: 'safe', label: 'Safe' },
@@ -61,10 +62,12 @@ export default function ShootoutView({
     const engine = mountShootout({
       scene: sceneRef.current,
       canvas: canvasRef.current,
-      onScore: (target) => scoreRef.current(target),
+      onScore: (target) => { feedback('goal', [20, 40, 30]); scoreRef.current(target); },
       onInfo: setInfo,
       getSlipIds: () => slipRef.current,
       getLastId: () => lastRef.current,
+      onKick: () => feedback('kick', 18),
+      onSkip: () => feedback('skip', 10),
     });
     engineRef.current = engine;
     engine.setPool(targets);

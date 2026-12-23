@@ -3,7 +3,7 @@ import { FILTER_MARKETS, MARKET_LABELS } from './markets';
 import { clock, hashColour, shortName } from './format';
 import type { SlipLeg } from '../slip';
 import { isSrlMatch } from '../../scripts/lib/srl';
-import { isNgPick, preferredBestMarket } from '../../scripts/lib/avoid-ng';
+import { bttsYesMarket, isNgPick, preferredBestMarket } from '../../scripts/lib/avoid-ng';
 
 export type ShootPool = 'safe' | 'balanced' | 'value';
 
@@ -38,20 +38,18 @@ export type ShootTarget = {
 };
 
 export function marketView(match: MatchCard, market: MarketFilter): MarketConsensus | null {
-  if (market === 'all') return preferredBestMarket(match) || (match.top?.market && match.markets[match.top.market]) || match.top;
+  if (market === 'all') return preferredBestMarket(match);
   const ids = FILTER_MARKETS[market] || [market as MarketId];
   const ranked = ids
     .map((id) => match.markets[id])
     .filter((row) => row?.pick)
     .sort((a, b) => (b.sources || 0) - (a.sources || 0) || (b.agreement || 0) - (a.agreement || 0));
-  if (market === 'btts') {
-    const yes = ranked.find((row) => row.pick === 'yes');
-    return yes || ranked[0] || match.markets[ids[0]] || null;
-  }
+  if (market === 'btts') return bttsYesMarket(match);
   if (market === 'combos' || market === 'ht' || market === 'team') {
-    return ranked.find((row) => !isNgPick(row)) || ranked[0] || match.markets[ids[0]] || null;
+    return ranked.find((row) => !isNgPick(row)) || null;
   }
-  return ranked[0] || match.markets[ids[0]] || null;
+  const picked = ranked[0] || match.markets[ids[0]] || null;
+  return picked && isNgPick(picked) ? null : picked;
 }
 
 export function streakMarketView(match: MatchCard) {

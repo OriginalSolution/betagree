@@ -304,7 +304,12 @@ function pickTopMarket(markets) {
     .filter((market) => market?.pick && market.sources)
     .sort((a, b) => rankMarket(b) - rankMarket(a));
   const preferred = ranked.find((market) => !isNgPick(market));
-  return preferred || ranked[0] || null;
+  if (preferred) return preferred;
+  const btts = markets?.btts;
+  if (btts?.pick === 'no') {
+    return { ...btts, pick: 'yes', label: 'BTTS Yes' };
+  }
+  return ranked.find((market) => market?.pick !== 'no') || null;
 }
 
 export { MARKETS, pickFromProbs, blendSafe };

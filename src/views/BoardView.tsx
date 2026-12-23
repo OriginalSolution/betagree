@@ -8,7 +8,7 @@ import type { SlipLeg } from '../slip';
 import BookingBar from '../components/BookingBar';
 import MarketInvestigationPanel from '../components/MarketInvestigation';
 import { selectTopLocks } from '../../scripts/lib/locks';
-import { preferredBestMarket } from '../../scripts/lib/avoid-ng';
+import { bttsYesMarket, isNgPick, preferredBestMarket } from '../../scripts/lib/avoid-ng';
 
 type DateFilter = 'today' | 'tomorrow' | 'all';
 type FeedChip = 'all' | 'safe' | 'value' | 'trap' | 'skip' | 'top' | 'squad' | 'hide-downgrade' | 'steam' | 'high-odds';
@@ -184,12 +184,15 @@ function FeedCard({ match, market, open, onToggle, onSlip, onSlipAlready }: {
   const focus = match.trap?.alert && market === 'all' ? match.markets['1x2'] : marketView(match, market);
   const [cardMarket, setCardMarket] = useState<MarketId | null>(null);
   const [showAllMarkets, setShowAllMarkets] = useState(false);
-  const detail = cardMarket ? match.markets[cardMarket] : focus;
+  const detail = cardMarket === 'btts' ? bttsYesMarket(match) : cardMarket ? match.markets[cardMarket] : focus;
   const headline = open && cardMarket ? detail : focus;
   const recommended = !cardMarket && market === 'all' ? match.squadVerdict?.recommended : null;
   const recommendedMarket = recommended?.market ? match.markets[recommended.market as MarketId] : null;
   const dots = (recommendedMarket || headline)?.breakdown || [];
-  const visiblePills = CARD_MARKETS.filter((row) => match.markets[row.id]?.pick);
+  const visiblePills = CARD_MARKETS.filter((row) => {
+    const marketRow = row.id === 'btts' ? bttsYesMarket(match) : match.markets[row.id];
+    return Boolean(marketRow?.pick) && !isNgPick(marketRow);
+  });
   const corePills = visiblePills.filter((row) => ['1x2', 'dc', 'dnb', 'ou15', 'ou25', 'ou35', 'btts'].includes(row.id));
   const slipFocus = (open && cardMarket ? detail : recommendedMarket || headline) || focus;
   return (
@@ -223,7 +226,7 @@ function FeedCard({ match, market, open, onToggle, onSlip, onSlipAlready }: {
           <div className="market-pills">
             {(showAllMarkets ? visiblePills : corePills).map((row) => (
               <button key={row.id} type="button" className={((cardMarket || focus?.market) === row.id) ? 'chip on' : 'chip'} onClick={() => setCardMarket(row.id)}>
-                {row.label} · {match.markets[row.id]?.label}{match.markets[row.id]?.sportyOdds ? ` @ ${match.markets[row.id].sportyOdds?.toFixed(2)}` : ''}
+                {row.label} · {(row.id === 'btts' ? bttsYesMarket(match) : match.markets[row.id])?.label}{(row.id === 'btts' ? bttsYesMarket(match) : match.markets[row.id])?.sportyOdds ? ` @ ${Number((row.id === 'btts' ? bttsYesMarket(match) : match.markets[row.id])?.sportyOdds).toFixed(2)}` : ''}
               </button>
             ))}
             {visiblePills.length > corePills.length && (

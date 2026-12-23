@@ -2,16 +2,16 @@
   "schema": "betagree.pricing-edge.v1",
   "model": "pricing_edge_v1.1",
   "date": "2026-12-23",
-  "publishedAt": "2026-12-23T08:57:44.064547Z",
+  "publishedAt": "2026-12-23T11:47:19.288982Z",
   "stage": "STAGE_2",
   "status": "APPROVED",
   "source": "pricing_edge_v1.1 hourly scan + automated_stage2_hourly",
-  "shareCode": "CXL42S",
-  "link": "https://www.sportybet.com/gh/?shareCode=CXL42S",
+  "shareCode": "8PV10P",
+  "link": "https://www.sportybet.com/gh/?shareCode=8PV10P",
   "pendingTeamNews": false,
   "slip": {
     "nLegs": 8,
-    "totalOdds": 1944.36,
+    "totalOdds": 708.36,
     "legs": [
       {
         "eventId": "sr:match:77499750",
@@ -23,20 +23,22 @@
         "cup": true,
         "selection": "X2",
         "selectionLabel": "Balikesirspor X2",
-        "odds": 4.1,
-        "fairImpliedProb": 0.1777,
-        "vig1x2Pct": 5.74,
+        "odds": 3.8,
+        "fairImpliedProb": 0.2025,
+        "vig1x2Pct": 6.26,
         "rules": [
           "H2H_DC_MISMATCH"
         ],
         "tags": [],
         "details": [
-          "underdog Balikesirspor unbeaten in 90% of last 10 H2H (6W-3D-1L); X2 @ 4.1 (vig-free 17.8%); underdog not in collapse (6W-2D-2L last 10); favourite priced short @ 1.15"
+          "underdog Balikesirspor unbeaten in 90% of last 10 H2H (6W-3D-1L); X2 @ 3.8 (vig-free 20.2%); underdog not in collapse (6W-2D-2L last 10); favourite priced short @ 1.18"
         ],
         "tier": "CORE",
         "status": "APPROVED",
         "vetoReasons": [],
-        "boosters": [],
+        "boosters": [
+          "SHARP_STEAM_CONFIRMATION: Odds shortened -0.30 toward the BetEX selection."
+        ],
         "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
         "sporty": {
           "eventId": "sr:match:77499750",
@@ -46,34 +48,32 @@
         }
       },
       {
-        "eventId": "sr:match:77499746",
-        "kickoffGmt": "12:00",
-        "home": "Sivasspor",
-        "away": "Samsunspor",
-        "match": "Sivasspor v Samsunspor",
+        "eventId": "sr:match:77499728",
+        "kickoffGmt": "14:00",
+        "home": "Fatih Karagumruk Istanbul",
+        "away": "Caykur Rizespor",
+        "match": "Fatih Karagumruk Istanbul v Caykur Rizespor",
         "league": "Turkiye | Turkiye Kupasi",
         "cup": true,
         "selection": "1X",
-        "selectionLabel": "Sivasspor 1X",
-        "odds": 5.2,
-        "fairImpliedProb": 0.1288,
-        "vig1x2Pct": 6.28,
+        "selectionLabel": "Fatih Karagumruk Istanbul 1X",
+        "odds": 2.3,
+        "fairImpliedProb": 0.3796,
+        "vig1x2Pct": 6.05,
         "rules": [
           "H2H_DC_MISMATCH"
         ],
         "tags": [],
         "details": [
-          "underdog Sivasspor unbeaten in 70% of last 10 H2H (4W-3D-3L); 1X @ 5.2 (vig-free 12.9%); favourite priced short @ 1.08"
+          "underdog Fatih Karagumruk Istanbul unbeaten in 78% of last 9 H2H (5W-2D-2L); 1X @ 2.3 (vig-free 38.0%); underdog not in collapse (5W-2D-3L last 10); favourite priced short @ 1.52"
         ],
         "tier": "CORE",
         "status": "APPROVED",
         "vetoReasons": [],
-        "boosters": [
-          "SHARP_STEAM_CONFIRMATION: Odds shortened -0.60 toward the BetEX selection."
-        ],
+        "boosters": [],
         "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
         "sporty": {
-          "eventId": "sr:match:77499746",
+          "eventId": "sr:match:77499728",
           "marketId": "10",
           "specifier": null,
           "outcomeId": "9"
@@ -89,20 +89,22 @@
         "cup": true,
         "selection": "GG",
         "selectionLabel": "GG",
-        "odds": 1.92,
-        "fairImpliedProb": 0.4825,
-        "vig1x2Pct": 5.99,
+        "odds": 1.81,
+        "fairImpliedProb": 0.5108,
+        "vig1x2Pct": 5.56,
         "rules": [
           "VENUE_GG_MISMATCH"
         ],
         "tags": [],
         "details": [
-          "home venue GG 70.0%, away venue GG 70.0% (avg 70%) vs GG @ 1.92 (vig-free 48.2%)"
+          "home venue GG 70.0%, away venue GG 70.0% (avg 70%) vs GG @ 1.81 (vig-free 51.1%)"
         ],
         "tier": "CORE",
         "status": "APPROVED",
         "vetoReasons": [],
-        "boosters": [],
+        "boosters": [
+          "SHARP_STEAM_CONFIRMATION: Odds shortened -0.11 toward the BetEX selection."
+        ],
         "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
         "sporty": {
           "eventId": "sr:match:77499730",
@@ -134,9 +136,7 @@
         "tier": "CORE",
         "status": "APPROVED",
         "vetoReasons": [],
-        "boosters": [
-          "SHARP_STEAM_CONFIRMATION: Odds shortened -0.10 toward the BetEX selection."
-        ],
+        "boosters": [],
         "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
         "sporty": {
           "eventId": "sr:match:77867118",
@@ -155,15 +155,15 @@
         "cup": false,
         "selection": "1X",
         "selectionLabel": "Arbroath FC 1X",
-        "odds": 1.84,
-        "fairImpliedProb": 0.4904,
-        "vig1x2Pct": 6.08,
+        "odds": 1.81,
+        "fairImpliedProb": 0.5024,
+        "vig1x2Pct": 6.33,
         "rules": [
           "H2H_DC_MISMATCH"
         ],
         "tags": [],
         "details": [
-          "underdog Arbroath FC unbeaten in 70% of last 10 H2H (4W-3D-3L); 1X @ 1.84 (vig-free 49.0%); underdog not in collapse (6W-0D-4L last 10)"
+          "underdog Arbroath FC unbeaten in 70% of last 10 H2H (4W-3D-3L); 1X @ 1.81 (vig-free 50.2%); underdog not in collapse (6W-0D-4L last 10)"
         ],
         "tier": "CORE",
         "status": "APPROVED",
@@ -187,20 +187,22 @@
         "cup": false,
         "selection": "X2",
         "selectionLabel": "Annan Athletic FC X2",
-        "odds": 2.4,
-        "fairImpliedProb": 0.3527,
-        "vig1x2Pct": 8.03,
+        "odds": 2.3,
+        "fairImpliedProb": 0.3684,
+        "vig1x2Pct": 7.7,
         "rules": [
           "H2H_DC_MISMATCH"
         ],
         "tags": [],
         "details": [
-          "underdog Annan Athletic FC unbeaten in 90% of last 10 H2H (5W-4D-1L); X2 @ 2.4 (vig-free 35.3%); underdog not in collapse (2W-2D-6L last 10); favourite priced short @ 1.43"
+          "underdog Annan Athletic FC unbeaten in 90% of last 10 H2H (5W-4D-1L); X2 @ 2.3 (vig-free 36.8%); underdog not in collapse (2W-2D-6L last 10); favourite priced short @ 1.47"
         ],
         "tier": "CORE",
         "status": "APPROVED",
         "vetoReasons": [],
-        "boosters": [],
+        "boosters": [
+          "SHARP_STEAM_CONFIRMATION: Odds shortened -0.10 toward the BetEX selection."
+        ],
         "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
         "sporty": {
           "eventId": "sr:match:72204390",
@@ -277,38 +279,6 @@
   },
   "legs": [
     {
-      "eventId": "sr:match:77689382",
-      "kickoffGmt": "09:30",
-      "home": "FC Machida Zelvia",
-      "away": "Kashiwa Reysol",
-      "match": "FC Machida Zelvia v Kashiwa Reysol",
-      "league": "Japan | Emperor Cup",
-      "cup": true,
-      "selection": "1X",
-      "selectionLabel": "FC Machida Zelvia 1X",
-      "odds": 1.49,
-      "fairImpliedProb": 0.6227,
-      "vig1x2Pct": 6.02,
-      "rules": [
-        "FTS_OPPONENT_DC"
-      ],
-      "tags": [],
-      "details": [
-        "Kashiwa Reysol venue FTS 50.0% (4W-3D-3L at venue); opponent 100% unbeaten at venue (5W-5D-0L); 1X @ 1.49 -> BANKER_DC"
-      ],
-      "tier": "BANKER",
-      "status": "APPROVED",
-      "vetoReasons": [],
-      "boosters": [],
-      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
-      "sporty": {
-        "eventId": "sr:match:77689382",
-        "marketId": "10",
-        "specifier": null,
-        "outcomeId": "9"
-      }
-    },
-    {
       "eventId": "sr:match:77499750",
       "kickoffGmt": "10:00",
       "home": "Gaziantep FK",
@@ -318,20 +288,22 @@
       "cup": true,
       "selection": "X2",
       "selectionLabel": "Balikesirspor X2",
-      "odds": 4.1,
-      "fairImpliedProb": 0.1777,
-      "vig1x2Pct": 5.74,
+      "odds": 3.8,
+      "fairImpliedProb": 0.2025,
+      "vig1x2Pct": 6.26,
       "rules": [
         "H2H_DC_MISMATCH"
       ],
       "tags": [],
       "details": [
-        "underdog Balikesirspor unbeaten in 90% of last 10 H2H (6W-3D-1L); X2 @ 4.1 (vig-free 17.8%); underdog not in collapse (6W-2D-2L last 10); favourite priced short @ 1.15"
+        "underdog Balikesirspor unbeaten in 90% of last 10 H2H (6W-3D-1L); X2 @ 3.8 (vig-free 20.2%); underdog not in collapse (6W-2D-2L last 10); favourite priced short @ 1.18"
       ],
       "tier": "CORE",
       "status": "APPROVED",
       "vetoReasons": [],
-      "boosters": [],
+      "boosters": [
+        "SHARP_STEAM_CONFIRMATION: Odds shortened -0.30 toward the BetEX selection."
+      ],
       "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
       "sporty": {
         "eventId": "sr:match:77499750",
@@ -350,15 +322,15 @@
       "cup": false,
       "selection": "1X",
       "selectionLabel": "Pattani FC 1X",
-      "odds": 1.69,
-      "fairImpliedProb": 0.5337,
-      "vig1x2Pct": 8.31,
+      "odds": 1.71,
+      "fairImpliedProb": 0.529,
+      "vig1x2Pct": 6.69,
       "rules": [
         "FTS_OPPONENT_DC"
       ],
       "tags": [],
       "details": [
-        "Chonburi FC venue FTS 50.0% (2W-2D-6L at venue); opponent 60% unbeaten at venue (4W-2D-4L); 1X @ 1.69 -> CORE_VALUE"
+        "Chonburi FC venue FTS 50.0% (2W-2D-6L at venue); opponent 60% unbeaten at venue (4W-2D-4L); 1X @ 1.71 -> CORE_VALUE"
       ],
       "tier": "VALUE",
       "status": "APPROVED",
@@ -367,40 +339,6 @@
       "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
       "sporty": {
         "eventId": "sr:match:72942646",
-        "marketId": "10",
-        "specifier": null,
-        "outcomeId": "9"
-      }
-    },
-    {
-      "eventId": "sr:match:77499746",
-      "kickoffGmt": "12:00",
-      "home": "Sivasspor",
-      "away": "Samsunspor",
-      "match": "Sivasspor v Samsunspor",
-      "league": "Turkiye | Turkiye Kupasi",
-      "cup": true,
-      "selection": "1X",
-      "selectionLabel": "Sivasspor 1X",
-      "odds": 5.2,
-      "fairImpliedProb": 0.1288,
-      "vig1x2Pct": 6.28,
-      "rules": [
-        "H2H_DC_MISMATCH"
-      ],
-      "tags": [],
-      "details": [
-        "underdog Sivasspor unbeaten in 70% of last 10 H2H (4W-3D-3L); 1X @ 5.2 (vig-free 12.9%); favourite priced short @ 1.08"
-      ],
-      "tier": "CORE",
-      "status": "APPROVED",
-      "vetoReasons": [],
-      "boosters": [
-        "SHARP_STEAM_CONFIRMATION: Odds shortened -0.60 toward the BetEX selection."
-      ],
-      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
-      "sporty": {
-        "eventId": "sr:match:77499746",
         "marketId": "10",
         "specifier": null,
         "outcomeId": "9"
@@ -448,8 +386,8 @@
       "cup": true,
       "selection": "U2.5",
       "selectionLabel": "U2.5",
-      "odds": 3.2,
-      "fairImpliedProb": 0.2952,
+      "odds": 4.0,
+      "fairImpliedProb": 0.2366,
       "vig1x2Pct": 6.01,
       "rules": [
         "VENUE_TOTALS_MISMATCH"
@@ -458,12 +396,12 @@
         "NEEDS_CUP_PROFILE_CHECK"
       ],
       "details": [
-        "venue O2.5 30.0% / 30.0% (under avg 70%) vs U2.5 @ 3.2 (vig-free 29.5%)"
+        "venue O2.5 30.0% / 30.0% (under avg 70%) vs U2.5 @ 4.0 (vig-free 23.7%)"
       ],
       "tier": "CORE",
       "status": "VETOED",
       "vetoReasons": [
-        "UNEXPLAINED_REVERSE_STEAM: Selection drifted out 2.35 -> 3.2 (+0.85).",
+        "UNEXPLAINED_REVERSE_STEAM: Selection drifted out 3.2 -> 4.0 (+0.8).",
         "CUP_TOTALS_MISMATCH: Cup totals market/profile contradicts an Under 2.5 built on league splits.",
         "CUP_ROTATION_GOALS_PIVOT: cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); Under 2.5 vetoed, pivot to goals"
       ],
@@ -486,15 +424,15 @@
       "cup": false,
       "selection": "1X",
       "selectionLabel": "AL Salt 1X",
-      "odds": 1.23,
-      "fairImpliedProb": 0.7618,
-      "vig1x2Pct": 7.65,
+      "odds": 1.2,
+      "fairImpliedProb": 0.7898,
+      "vig1x2Pct": 8.14,
       "rules": [
         "FTS_OPPONENT_DC"
       ],
       "tags": [],
       "details": [
-        "Doqarah FC venue FTS 60.0% (2W-3D-5L at venue); opponent 60% unbeaten at venue (1W-5D-4L); 1X @ 1.23 -> BANKER_DC"
+        "Doqarah FC venue FTS 60.0% (2W-3D-5L at venue); opponent 60% unbeaten at venue (1W-5D-4L); 1X @ 1.2 -> BANKER_DC"
       ],
       "tier": "BANKER",
       "status": "APPROVED",
@@ -503,6 +441,38 @@
       "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
       "sporty": {
         "eventId": "sr:match:76638430",
+        "marketId": "10",
+        "specifier": null,
+        "outcomeId": "9"
+      }
+    },
+    {
+      "eventId": "sr:match:76570862",
+      "kickoffGmt": "13:30",
+      "home": "Aluminium Arak",
+      "away": "Tractor Tabriz",
+      "match": "Aluminium Arak v Tractor Tabriz",
+      "league": "Iran | Pro League",
+      "cup": false,
+      "selection": "1X",
+      "selectionLabel": "Aluminium Arak 1X",
+      "odds": 1.56,
+      "fairImpliedProb": 0.5743,
+      "vig1x2Pct": 9.25,
+      "rules": [
+        "FTS_OPPONENT_DC"
+      ],
+      "tags": [],
+      "details": [
+        "Tractor Tabriz venue FTS 60.0% (2W-3D-5L at venue); opponent 100% unbeaten at venue (2W-8D-0L); 1X @ 1.56 -> CORE_VALUE"
+      ],
+      "tier": "CORE",
+      "status": "APPROVED",
+      "vetoReasons": [],
+      "boosters": [],
+      "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
+      "sporty": {
+        "eventId": "sr:match:76570862",
         "marketId": "10",
         "specifier": null,
         "outcomeId": "9"
@@ -518,21 +488,19 @@
       "cup": true,
       "selection": "1X",
       "selectionLabel": "Fatih Karagumruk Istanbul 1X",
-      "odds": 2.35,
-      "fairImpliedProb": 0.3726,
-      "vig1x2Pct": 6.26,
+      "odds": 2.3,
+      "fairImpliedProb": 0.3796,
+      "vig1x2Pct": 6.05,
       "rules": [
         "H2H_DC_MISMATCH"
       ],
       "tags": [],
       "details": [
-        "underdog Fatih Karagumruk Istanbul unbeaten in 78% of last 9 H2H (5W-2D-2L); 1X @ 2.35 (vig-free 37.3%); underdog not in collapse (5W-2D-3L last 10); favourite priced short @ 1.5"
+        "underdog Fatih Karagumruk Istanbul unbeaten in 78% of last 9 H2H (5W-2D-2L); 1X @ 2.3 (vig-free 38.0%); underdog not in collapse (5W-2D-3L last 10); favourite priced short @ 1.52"
       ],
       "tier": "CORE",
-      "status": "VETOED",
-      "vetoReasons": [
-        "UNEXPLAINED_REVERSE_STEAM: Selection drifted out 2.2 -> 2.35 (+0.15)."
-      ],
+      "status": "APPROVED",
+      "vetoReasons": [],
       "boosters": [],
       "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
       "sporty": {
@@ -552,15 +520,15 @@
       "cup": true,
       "selection": "X2",
       "selectionLabel": "Maccabi Achi Nazareth FC X2",
-      "odds": 1.36,
-      "fairImpliedProb": 0.6819,
-      "vig1x2Pct": 8.42,
+      "odds": 1.37,
+      "fairImpliedProb": 0.6742,
+      "vig1x2Pct": 7.71,
       "rules": [
         "FTS_OPPONENT_DC"
       ],
       "tags": [],
       "details": [
-        "Hapoel Acre FC venue FTS 60.0% (1W-2D-7L at venue); opponent 60% unbeaten at venue (3W-3D-4L); X2 @ 1.36 -> BANKER_DC"
+        "Hapoel Acre FC venue FTS 60.0% (1W-2D-7L at venue); opponent 60% unbeaten at venue (3W-3D-4L); X2 @ 1.37 -> BANKER_DC"
       ],
       "tier": "BANKER",
       "status": "APPROVED",
@@ -584,20 +552,22 @@
       "cup": true,
       "selection": "GG",
       "selectionLabel": "GG",
-      "odds": 1.92,
-      "fairImpliedProb": 0.4825,
-      "vig1x2Pct": 5.99,
+      "odds": 1.81,
+      "fairImpliedProb": 0.5108,
+      "vig1x2Pct": 5.56,
       "rules": [
         "VENUE_GG_MISMATCH"
       ],
       "tags": [],
       "details": [
-        "home venue GG 70.0%, away venue GG 70.0% (avg 70%) vs GG @ 1.92 (vig-free 48.2%)"
+        "home venue GG 70.0%, away venue GG 70.0% (avg 70%) vs GG @ 1.81 (vig-free 51.1%)"
       ],
       "tier": "CORE",
       "status": "APPROVED",
       "vetoReasons": [],
-      "boosters": [],
+      "boosters": [
+        "SHARP_STEAM_CONFIRMATION: Odds shortened -0.11 toward the BetEX selection."
+      ],
       "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
       "sporty": {
         "eventId": "sr:match:77499730",
@@ -661,9 +631,7 @@
       "tier": "CORE",
       "status": "APPROVED",
       "vetoReasons": [],
-      "boosters": [
-        "SHARP_STEAM_CONFIRMATION: Odds shortened -0.10 toward the BetEX selection."
-      ],
+      "boosters": [],
       "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
       "sporty": {
         "eventId": "sr:match:77867118",
@@ -714,15 +682,15 @@
       "cup": false,
       "selection": "1X",
       "selectionLabel": "Zamalek SC 1X",
-      "odds": 1.23,
-      "fairImpliedProb": 0.7776,
-      "vig1x2Pct": 5.79,
+      "odds": 1.21,
+      "fairImpliedProb": 0.792,
+      "vig1x2Pct": 4.54,
       "rules": [
         "FTS_OPPONENT_DC"
       ],
       "tags": [],
       "details": [
-        "Talaea El Gaish venue FTS 70.0% / overall FTS 70.0% (1W-5D-4L at venue); opponent 80% unbeaten at venue (7W-1D-2L); 1X @ 1.23 -> BANKER_DC"
+        "Talaea El Gaish venue FTS 70.0% / overall FTS 70.0% (1W-5D-4L at venue); opponent 80% unbeaten at venue (7W-1D-2L); 1X @ 1.21 -> BANKER_DC"
       ],
       "tier": "BANKER",
       "status": "APPROVED",
@@ -746,15 +714,15 @@
       "cup": false,
       "selection": "1X",
       "selectionLabel": "Arbroath FC 1X",
-      "odds": 1.84,
-      "fairImpliedProb": 0.4904,
-      "vig1x2Pct": 6.08,
+      "odds": 1.81,
+      "fairImpliedProb": 0.5024,
+      "vig1x2Pct": 6.33,
       "rules": [
         "H2H_DC_MISMATCH"
       ],
       "tags": [],
       "details": [
-        "underdog Arbroath FC unbeaten in 70% of last 10 H2H (4W-3D-3L); 1X @ 1.84 (vig-free 49.0%); underdog not in collapse (6W-0D-4L last 10)"
+        "underdog Arbroath FC unbeaten in 70% of last 10 H2H (4W-3D-3L); 1X @ 1.81 (vig-free 50.2%); underdog not in collapse (6W-0D-4L last 10)"
       ],
       "tier": "CORE",
       "status": "APPROVED",
@@ -778,20 +746,22 @@
       "cup": false,
       "selection": "X2",
       "selectionLabel": "Annan Athletic FC X2",
-      "odds": 2.4,
-      "fairImpliedProb": 0.3527,
-      "vig1x2Pct": 8.03,
+      "odds": 2.3,
+      "fairImpliedProb": 0.3684,
+      "vig1x2Pct": 7.7,
       "rules": [
         "H2H_DC_MISMATCH"
       ],
       "tags": [],
       "details": [
-        "underdog Annan Athletic FC unbeaten in 90% of last 10 H2H (5W-4D-1L); X2 @ 2.4 (vig-free 35.3%); underdog not in collapse (2W-2D-6L last 10); favourite priced short @ 1.43"
+        "underdog Annan Athletic FC unbeaten in 90% of last 10 H2H (5W-4D-1L); X2 @ 2.3 (vig-free 36.8%); underdog not in collapse (2W-2D-6L last 10); favourite priced short @ 1.47"
       ],
       "tier": "CORE",
       "status": "APPROVED",
       "vetoReasons": [],
-      "boosters": [],
+      "boosters": [
+        "SHARP_STEAM_CONFIRMATION: Odds shortened -0.10 toward the BetEX selection."
+      ],
       "teamNewsNotes": "Automated Stage 2: live odds, cup profile, and optional public news checks.",
       "sporty": {
         "eventId": "sr:match:72204390",
@@ -938,8 +908,8 @@
       "cup": true,
       "selection": "GG",
       "selectionLabel": "GG",
-      "odds": 1.65,
-      "fairImpliedProb": 0.56,
+      "odds": 1.56,
+      "fairImpliedProb": 0.5959,
       "vig1x2Pct": null,
       "rules": [
         "RULE_CUP_ROTATION_GOALS"
@@ -948,7 +918,7 @@
         "RULE_CUP_ROTATION_GOALS"
       ],
       "details": [
-        "cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); O2.5 @ 1.34 < 1.35, GG @ 1.65 >= 1.45; 1X2 vig 6.01%"
+        "cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); O2.5 @ 1.24 < 1.35, GG @ 1.56 >= 1.45; 1X2 vig 6.01%"
       ],
       "tier": "CORE",
       "status": "APPROVED",
@@ -972,8 +942,8 @@
       "cup": true,
       "selection": "O2.5",
       "selectionLabel": "O2.5",
-      "odds": 1.78,
-      "fairImpliedProb": 0.5253,
+      "odds": 1.64,
+      "fairImpliedProb": 0.5673,
       "vig1x2Pct": null,
       "rules": [
         "RULE_CUP_ROTATION_GOALS"
@@ -982,7 +952,7 @@
         "RULE_CUP_ROTATION_GOALS"
       ],
       "details": [
-        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.78 >= 1.35; 1X2 vig 6.26%"
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.64 >= 1.35; 1X2 vig 6.33%"
       ],
       "tier": "VALUE",
       "status": "APPROVED",
@@ -1006,8 +976,8 @@
       "cup": true,
       "selection": "O2.5",
       "selectionLabel": "O2.5",
-      "odds": 2.25,
-      "fairImpliedProb": 0.4171,
+      "odds": 2.3,
+      "fairImpliedProb": 0.4103,
       "vig1x2Pct": null,
       "rules": [
         "RULE_CUP_ROTATION_GOALS"
@@ -1016,7 +986,7 @@
         "RULE_CUP_ROTATION_GOALS"
       ],
       "details": [
-        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 2.25 >= 1.35; 1X2 vig 7.33%"
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 2.3 >= 1.35; 1X2 vig 6.69%"
       ],
       "tier": "VALUE",
       "status": "APPROVED",
@@ -1084,7 +1054,7 @@
         "RULE_CUP_ROTATION_GOALS"
       ],
       "details": [
-        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.43 >= 1.35; 1X2 vig 7.4%"
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.43 >= 1.35; 1X2 vig 7.04%"
       ],
       "tier": "VALUE",
       "status": "APPROVED",
@@ -1114,12 +1084,12 @@
       ],
       "selection": "GG",
       "selectionLabel": "GG",
-      "odds": 1.65,
-      "fairImpliedProb": 0.56,
+      "odds": 1.56,
+      "fairImpliedProb": 0.5959,
       "vig1x2Pct": null,
       "tier": "CORE",
       "details": [
-        "cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); O2.5 @ 1.34 < 1.35, GG @ 1.65 >= 1.45; 1X2 vig 6.01%"
+        "cup tie with confirmed rotation (CUP_TOTALS_MISMATCH); O2.5 @ 1.24 < 1.35, GG @ 1.56 >= 1.45; 1X2 vig 6.01%"
       ],
       "note": "pivoted",
       "status": "APPROVED"
@@ -1136,12 +1106,12 @@
       "vetoedOnMatch": [],
       "selection": "O2.5",
       "selectionLabel": "O2.5",
-      "odds": 1.78,
-      "fairImpliedProb": 0.5253,
+      "odds": 1.64,
+      "fairImpliedProb": 0.5673,
       "vig1x2Pct": null,
       "tier": "VALUE",
       "details": [
-        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.78 >= 1.35; 1X2 vig 6.26%"
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.64 >= 1.35; 1X2 vig 6.33%"
       ],
       "note": "pivoted",
       "status": "APPROVED"
@@ -1158,12 +1128,12 @@
       "vetoedOnMatch": [],
       "selection": "O2.5",
       "selectionLabel": "O2.5",
-      "odds": 2.25,
-      "fairImpliedProb": 0.4171,
+      "odds": 2.3,
+      "fairImpliedProb": 0.4103,
       "vig1x2Pct": null,
       "tier": "VALUE",
       "details": [
-        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 2.25 >= 1.35; 1X2 vig 7.33%"
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 2.3 >= 1.35; 1X2 vig 6.69%"
       ],
       "note": "pivoted",
       "status": "APPROVED"
@@ -1207,12 +1177,12 @@
       "vig1x2Pct": null,
       "tier": "VALUE",
       "details": [
-        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.43 >= 1.35; 1X2 vig 7.4%"
+        "cup tie with confirmed rotation (YOUTH_OR_HEAVY_ROTATION); O2.5 @ 1.43 >= 1.35; 1X2 vig 7.04%"
       ],
       "note": "pivoted",
       "status": "APPROVED"
     }
   ],
-  "fixturesScanned": 141,
-  "catalogueEvents": 831
+  "fixturesScanned": 121,
+  "catalogueEvents": 819
 }

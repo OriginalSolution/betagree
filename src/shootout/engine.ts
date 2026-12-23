@@ -20,6 +20,8 @@ type Options = {
   onInfo: (info: ShootoutInfo) => void;
   getSlipIds: () => string[];
   getLastId: () => string | null;
+  onKick?: () => void;
+  onSkip?: () => void;
 };
 
 const SPARE = ['#C8102E', '#1D3F9C', '#0B7A3E', '#E05A1E', '#5B2A8C', '#20242A', '#0B78D0'];
@@ -176,9 +178,10 @@ export function mountShootout(opts: Options): ShootoutEngine {
 
   function shoot(board: number | null, x?: number, y?: number) {
     if (shot || home < 1 || (board !== null && !slots[board])) return;
-    if (reduced.matches) { if (board !== null) score(board); return; }
+    if (reduced.matches) { opts.onKick?.(); if (board !== null) score(board); else opts.onSkip?.(); return; }
     const to = board !== null ? spot(board) : { x: x || W / 2, y: y || goalTop };
     const wide = board === null && ((x || 0) < 14 || (x || 0) > W - 14), side = Math.sign(to.x - W / 2);
+    opts.onKick?.();
     shot = { board, wide, k: 0, x: to.x, y: to.y, bend: (rnd() - 0.5) * 90 + (W / 2 - to.x) * -0.25 };
     if (board === null) keeper.to = wide ? side || 1 : side * 0.35 || 0.2;
     else keeper.to = side && rnd() < 0.65 ? -side : side || (rnd() < 0.5 ? -1 : 1);
@@ -219,7 +222,7 @@ export function mountShootout(opts: Options): ShootoutEngine {
         const s = shot; shot = null; home = -0.55;
         loose = { x: s.x, y: s.y, vx: s.board !== null ? 0 : (rnd() - 0.5) * 5 + (s.wide ? Math.sign(s.x - W / 2) * 5 : 0), vy: s.board !== null ? 1 : -4 };
         if (s.board !== null) score(s.board);
-        else { shake = s.wide ? 0 : 4; message = s.wide ? 'Wide. Have another go.' : 'Saved. Aim for a corner.'; renderChrome(); }
+        else { shake = s.wide ? 0 : 4; message = s.wide ? 'Wide. Have another go.' : 'Saved. Aim for a corner.'; opts.onSkip?.(); renderChrome(); }
       }
     } else if (home < 1) {
       home += 1 / 48;

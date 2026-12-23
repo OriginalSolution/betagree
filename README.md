@@ -14,7 +14,13 @@ Live squad intelligence is collected during the same refresh from 365Scores (pre
 
 High-odds market investigation runs on every non-SRL fixture whose pick is priced at 2.20+, where consensus beats the bookie implied probability by 12+ points, where a 65%+ consensus favourite is still 1.95+, or where odds drift against the pick. `scripts/lib/high-odds-investigator.mjs` combines squad news, cup/rotation context, Form/FTS DNA, and SportyBet vs BetKing prices, then writes a `marketInvestigation` verdict of Market Trap, High-Odds Caution, or Verified Value. Confirmed traps are excluded from Safe, Confidence, Top Locks, and auto-booked SportyBet GH slips.
 
-Best picks, Shootout default boards, Full feed, Safe / Balanced / Value / Confidence / Top Locks / Acca slips, and BetEX / BetKing default picks avoid BTTS No (`NG`) whenever another valid market exists. The dedicated BTTS market filter can still show BTTS No.
+Best picks, Shootout boards, Board filters, Codes, Full feed, BTTS market slips, Safe / Balanced / Value / Confidence / Top Locks / Acca slips, and BetEX / BetKing default picks use BTTS Yes (`GG`) only. BetAgree never surfaces or books BTTS No (`NG`).
+
+`scripts/grade-results.mjs` snapshots consensus and source picks, pulls live ESPN and 365Scores finals, and writes `public/data/track-record.json` with WON/LOST/VOID outcomes, 1u ROI, source accuracy, market splits, and High-Odds Intel verdict performance. Verified source hit rates feed Bayesian auto-weights after 15 graded picks. The Track Record view shows pending vs settled counts from those real scores.
+
+`scripts/publish-lite-feeds.mjs` writes `public/data/feeds-lite.json` and `public/data/high-odds-intel.json` so partners can syndicate SportyBet GH codes and high-odds verdicts without downloading `consensus.json`. Both files stay mobile-sized, exclude SRL, and exclude BTTS No / NG.
+
+Custom Shootout slips book through `VITE_SPORTYBET_PROXY_URL` when set, using the Cloudflare Worker in `workers/sportybet-proxy/`. If live booking is blocked, the slip drawer surfaces the closest real pre-booked SportyBet GH code plus copy/WhatsApp/Telegram sharing. Booking codes are never invented.
 
 SportyBet markets are fetched in comma-separated batches (`1,10,11,18,29,60`, `19,20,35,36,37,63`, `68,546,547`) so 1X2, Double Chance, Draw No Bet, O/U 1.5/2.5/3.5, BTTS, first-half, team totals, and combo prices land in one refresh. Models that only publish 1X2 / O/U 2.5 / BTTS still contribute derived consensus for the extra markets. BetExplorer Streaks adds winning, losing, unbeaten, winless, no-draw, and Over/Under 2.5 streaks, plus offense/defense form, as a high-signal source with match-card badges. After consensus, `scripts/lib/sportybet-book.mjs` books every major feed on SportyBet GH, including the Streaks feed, and stores the codes in `consensus.json` under `bookedFeeds`. Market feeds (`full` and every `market-*` tab) book up to 50 unique-match legs — SportyBet's per-slip maximum — in five groupings: Market, Odds Low → High, Odds High → Low, Confidence, and Kickoff. The dashboard booking bar switches among those live codes. SportyBet Double Chance (`marketId: 10`) is fetched with 1X2 / O2.5 / BTTS. Matches with 1X2 vig above 9.5% are flagged `highVig` and kept out of Top Consensus Locks and auto slips. Value edge is priced against vig-free fair probabilities. Top Locks require non-negative edge and prefer 3+ sources when the slate allows. Source weights use Bayesian shrinkage from `accuracy.json` only after a source has at least 15 graded picks. When a 1X2 consensus pick has moderate confidence or elevated draw risk, BetAgree exposes the safer SportyBet Double Chance cover and the Ultra-Safe slip profile can book it. `public/data/pricing-edge.json` is joined onto consensus fixtures by SportyBet `eventId === match.id`, with a team-name + kickoff fallback. Counter-Edge, Vetoed / Trap, BetEX Confirms, Cup Rotation → Goals, and BetKings (BetEX agrees with BetAgree, not high-vig, not vetoed) are derived from that join. The Shootout nav also has dedicated **BetEX** and **BetKing** views. BetKing is a live bookmaker adapter (`scripts/adapters/betking.mjs`) that reads BetKing display feeds and popular football boards, drops every SRL / Simulated Reality League match, and books SportyBet GH codes for both BetEX and BetKing on the Codes tab.
 
@@ -84,6 +90,8 @@ npm install
 pip install curl_cffi   # optional, enables FootyStats
 npm run refresh:pricing-edge
 npm run refresh
+npm run lite
+npm run grade
 npm run dev
 npm test
 npm run typecheck

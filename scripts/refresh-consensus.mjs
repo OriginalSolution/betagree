@@ -365,6 +365,8 @@ await mkdir('public/data', { recursive: true });
 await writeFile('public/data/consensus.json', JSON.stringify(feed));
 await writeFile('public/data/accuracy.json', JSON.stringify(accuracy));
 await writeFile('public/data/odds-history.json', JSON.stringify(oddsState.history));
+const { publishLiteFeeds } = await import('./publish-lite-feeds.mjs');
+await publishLiteFeeds();
 console.log(
   `Saved ${feed.matches.length} fixtures (${multiSourceMatches} multi-source, ${trapAlerts} traps, ${chaosMatches} chaos, ${steamConfirmed} steam) via ${anchor} in ${Date.now() - started}ms`,
 );

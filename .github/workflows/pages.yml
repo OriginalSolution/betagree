@@ -34,6 +34,9 @@ jobs:
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus.json --output public/data/consensus.json || true
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/pricing-edge.json --output public/data/pricing-edge.json || true
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/rotation-baselines.json --output public/data/rotation-baselines.json || true
+          curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/track-record.json --output public/data/track-record.json || true
+          curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/feeds-lite.json --output public/data/feeds-lite.json || true
+          curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/high-odds-intel.json --output public/data/high-odds-intel.json || true
       - name: Refresh live BetEX Pricing Edge
         run: |
           python3 scripts/betex/publish.py --out public/data/pricing-edge.json --keep-existing || {
@@ -57,6 +60,16 @@ jobs:
             https://betagree.com/data/consensus.json \
             --output public/data/consensus.json
           node -e 'const data = require("./public/data/consensus.json"); if (!Array.isArray(data.matches) || data.matches.length === 0) process.exit(1); console.log(`Using ${data.matches.length} last-known consensus fixtures`)'
+      - name: Publish lightweight syndication feeds
+        run: node scripts/publish-lite-feeds.mjs
+      - name: Grade finished fixtures into the Track Record
+        run: |
+          node scripts/grade-results.mjs || {
+            echo "Track Record grading failed; keeping the restored track-record.json snapshot"
+            if [ ! -s public/data/track-record.json ]; then
+              curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/track-record.json --output public/data/track-record.json || true
+            fi
+          }
       - name: Preserve published BetEX Picks feed
         run: |
           mkdir -p public/data

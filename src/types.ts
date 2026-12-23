@@ -522,4 +522,90 @@ export type ConsensusFeed = {
   bookedFeeds?: Record<string, BookedFeed>;
   marketCoverage?: { total: number; counts: Record<string, number> };
   matches: MatchCard[];
+  trackRecord?: {
+    updatedAt: string | null;
+    pendingCount: number;
+    settledCount: number;
+    settledConsensus: number;
+    pendingConsensus: number;
+    hitRate: number | null;
+    roi: number | null;
+  };
+};
+
+export type TrackRecordKpis = {
+  settled: number;
+  won: number;
+  lost: number;
+  void: number;
+  winRate: number | null;
+  hitRate: number | null;
+  roi: number | null;
+  profit: number;
+  stake: number;
+  streak: { type: 'WON' | 'LOST' | null; count: number; label: string };
+  asOf?: string;
+};
+
+export type TrackRecordPick = {
+  id: string;
+  matchId?: string | null;
+  date: string | null;
+  kickoff: string | null;
+  home: string;
+  away: string;
+  fixture: string;
+  league: string | null;
+  market: string;
+  marketLabel: string;
+  pick: string;
+  label: string;
+  odds: number | null;
+  source: string;
+  sourceName: string;
+  verdict?: string | null;
+  verdictLabel?: string | null;
+  investigationHeadline?: string | null;
+  score?: { home: number; away: number };
+  finalScore: string;
+  outcome: 'WON' | 'LOST' | 'VOID';
+  profit?: number;
+  scoreSource: string;
+  settledAt?: string;
+};
+
+export type TrackRecordSource = {
+  id: string;
+  name: string;
+  graded: number;
+  wins: number;
+  losses: number;
+  hitRate: number | null;
+  roi: number | null;
+  weight: number;
+  baseWeight: number;
+  autoWeighted: boolean;
+  weightBadge: string;
+};
+
+export type TrackRecordFeed = {
+  schema: string;
+  updatedAt: string | null;
+  pendingCount: number;
+  settledCount: number;
+  pending: Array<Partial<TrackRecordPick>>;
+  settled: TrackRecordPick[];
+  kpis: {
+    overall: TrackRecordKpis;
+    today: TrackRecordKpis;
+    week: TrackRecordKpis;
+    allTime: TrackRecordKpis;
+    pendingConsensus: number;
+    settledConsensus: number;
+  };
+  sources: TrackRecordSource[];
+  markets: Array<TrackRecordKpis & { market: string; label: string }>;
+  verdicts: Array<TrackRecordKpis & { verdict: string; label: string }>;
+  weights?: Record<string, number>;
+  scoreboard?: { source: string; finished: number; verifiedAt: string | null };
 };
