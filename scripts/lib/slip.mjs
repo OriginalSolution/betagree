@@ -89,6 +89,8 @@ function legFromMatch(match, profile) {
   if (match.highVig || match.excludeFromSlips || match.pricingEdge?.excludeFromSlips) return null;
   if (match.pricingEdge?.flags?.counter || match.pricingEdge?.flags?.vetoed) return null;
   if (match.pricingEdge?.flags?.cupRotation && isFragileSlipPick(match)) return null;
+  if (match.squadVerdict?.verdict === 'downgrade' && isFragileSlipPick(match)) return null;
+  if (match.squadVerdict?.excludeFromSlips) return null;
   const edgeBoost = Math.max(top.valueEdge || 0, 0);
   const dc = profile.id === 'safe' ? match.dcAlternative : null;
   const useDc = Boolean(dc && Number.isFinite(dc.odds) && dc.odds >= profile.minOdds && dc.odds <= profile.maxOdds);

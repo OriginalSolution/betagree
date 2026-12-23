@@ -9,7 +9,7 @@ import './styles.css';
 
 type DateFilter = 'today' | 'tomorrow' | 'all';
 type Tab = 'today' | 'tomorrow' | 'value' | 'betex' | 'betkings' | 'slip' | 'skip' | 'sources' | 'results';
-type FeedChip = 'all' | 'trap' | 'steam' | 'top';
+type FeedChip = 'all' | 'trap' | 'steam' | 'top' | 'squad' | 'hide-downgrade';
 
 const MARKET_FILTERS: { id: MarketFilter; label: string }[] = [
   { id: 'all', label: 'All / Top Locks' },
@@ -143,6 +143,9 @@ function App() {
       if (chip === 'trap' && !match.trap?.alert) return false;
       if (chip === 'steam' && !match.steam?.confirmed) return false;
       if (chip === 'top' && topModelsReady && !topModelAgreement(match, focus, feed?.topModelIds || [])) return false;
+      if (chip === 'squad' && match.squadVerdict?.verdict !== 'confirm') return false;
+      if (chip === 'hide-downgrade' && match.squadVerdict?.verdict === 'downgrade') return false;
+      if (minAgreement === 80 && match.squadVerdict?.verdict === 'downgrade') return false;
       return true;
     });
     return rows.sort((a, b) => {
@@ -251,6 +254,8 @@ function App() {
               <button className={chip === 'trap' ? 'chip trap on' : 'chip trap'} onClick={() => setChip(chip === 'trap' ? 'all' : 'trap')}>Trap Alert</button>
               <button className={chip === 'steam' ? 'chip steam on' : 'chip steam'} onClick={() => setChip(chip === 'steam' ? 'all' : 'steam')}>Steam Confirmed</button>
               <button className={chip === 'top' ? 'chip y on' : 'chip y'} onClick={() => setChip(chip === 'top' ? 'all' : 'top')}>Top Models Only</button>
+              <button className={chip === 'squad' ? 'chip squad on' : 'chip squad'} onClick={() => setChip(chip === 'squad' ? 'all' : 'squad')}>Confirmed XI / Full Strength</button>
+              <button className={chip === 'hide-downgrade' ? 'chip on' : 'chip'} onClick={() => setChip(chip === 'hide-downgrade' ? 'all' : 'hide-downgrade')}>Hide Downgraded</button>
               <label className="search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search teams" /></label>
               <select value={league} onChange={(event) => setLeague(event.target.value)}>
                 {leagues.map((name) => <option key={name} value={name}>{name === 'all' ? 'All leagues' : name}</option>)}
@@ -416,9 +421,10 @@ function LockCard({ match, rank, gold }: { match: MatchCard; rank: number; gold?
       <div className="lk-main">
         <div className="lk-lg">{match.league} · {new Date(match.kickoff).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
         <div className="lk-teams">{match.home}<small>vs {match.away}</small></div>
-        <div className="lk-pick">{top?.label}</div>
+        <div className="lk-pick">{match.squadVerdict?.recommended?.label || top?.label}</div>
         {match.dcAlternative && <p className="signal">Safer DC: {match.dcAlternative.label} @ {match.dcAlternative.odds.toFixed(2)}</p>}
         <Badges match={match} />
+        <FormDnaLine match={match} />
         {match.pricingEdge?.note && <p className="signal">{match.pricingEdge.note}</p>}
       </div>
       <div className="gauge">
@@ -440,7 +446,9 @@ function FeedCard({ match, market, booked, open, onToggle, onCopy }: { match: Ma
   const [showAllMarkets, setShowAllMarkets] = useState(false);
   const detail = cardMarket ? match.markets[cardMarket] : focus;
   const headline = open && cardMarket ? detail : focus;
-  const dots = headline?.breakdown || [];
+  const recommended = !cardMarket && market === 'all' ? match.squadVerdict?.recommended : null;
+  const recommendedMarket = recommended?.market ? match.markets[recommended.market as MarketId] : null;
+  const dots = (recommendedMarket || headline)?.breakdown || [];
   const visiblePills = CARD_MARKETS.filter((row) => match.markets[row.id]?.pick);
   const corePills = visiblePills.filter((row) => ['1x2', 'dc', 'dnb', 'ou15', 'ou25', 'ou35', 'btts'].includes(row.id));
   return (
@@ -449,19 +457,21 @@ function FeedCard({ match, market, booked, open, onToggle, onCopy }: { match: Ma
         <div className="mh"><span>{match.league}</span><span>{new Date(match.kickoff).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
         <div className="mt">{match.home} <em>vs</em> {match.away}</div>
         <Badges match={match} />
+        <FormDnaLine match={match} />
+        {match.squadVerdict?.detail && <p className="signal squad-detail">{match.squadVerdict.detail}</p>}
         {match.pricingEdge?.flags?.counter && match.pricingEdge.note && <p className="signal counter-note">{match.pricingEdge.note}</p>}
         {match.pricingEdge?.flags?.cupRotation && match.pricingEdge.note && !match.pricingEdge.flags.counter && <p className="signal">{match.pricingEdge.note}</p>}
         <div className="mr">
-          <span className={headline?.market === '1x2' ? 'mp' : 'mp amb'}>{headline?.label || 'No pick'}</span>
+          <span className={(recommendedMarket || headline)?.market === '1x2' ? 'mp' : 'mp amb'}>{recommended ? `${recommended.label}${recommended.odds ? ` @ ${recommended.odds.toFixed(2)}` : ''}` : headline?.label || 'No pick'}</span>
           <div className="dots">
-            {dots.slice(0, 18).map((row) => <i key={row.source} className={row.pick === headline?.pick ? (headline?.market === '1x2' ? '' : 'y') : 'n'} />)}
+            {dots.slice(0, 18).map((row) => <i key={row.source} className={row.pick === (recommended?.pick || headline?.pick) ? ((recommendedMarket || headline)?.market === '1x2' ? '' : 'y') : 'n'} />)}
           </div>
-          <span className="ag">{(headline?.sources || 0) < 2 ? '—' : `${Math.round((headline?.agreement || 0) * 100)}%`}</span>
+          <span className="ag">{((recommendedMarket || headline)?.sources || 0) < 2 ? '—' : `${Math.round(((recommendedMarket || headline)?.agreement || 0) * 100)}%`}</span>
         </div>
         <div className="mf">
-          <span>{(headline?.sources || 0) < 2 ? 'SportyBet only' : `${headline?.agreeing}/${headline?.sources} models`}</span>
-          <span>SportyBet <b>{headline?.sportyOdds ? headline.sportyOdds.toFixed(2) : '—'}</b></span>
-          <span className="e">{(headline?.sources || 0) < 2 ? '—' : formatEdge(headline?.valueEdge)}</span>
+          <span>{((recommendedMarket || headline)?.sources || 0) < 2 ? 'SportyBet only' : `${(recommendedMarket || headline)?.agreeing}/${(recommendedMarket || headline)?.sources} models`}</span>
+          <span>SportyBet <b>{(recommended?.odds || headline?.sportyOdds) ? Number(recommended?.odds || headline?.sportyOdds).toFixed(2) : '—'}</b></span>
+          <span className="e">{((recommendedMarket || headline)?.sources || 0) < 2 ? '—' : formatEdge((recommendedMarket || headline)?.valueEdge)}</span>
           <ChevronDown size={16} className={open ? 'rot' : ''} />
         </div>
       </button>
@@ -491,11 +501,29 @@ function FeedCard({ match, market, booked, open, onToggle, onCopy }: { match: Ma
           {match.pricingEdge?.note && <p className="signal">{match.pricingEdge.note}</p>}
           {match.betKings && <p className="signal">BetKings double consensus · BetAgree {Math.round((match.top?.agreement || 0) * 100)}% · {match.top?.agreeing}/{match.top?.sources} models</p>}
           {match.dcAlternative && <p className="signal">{match.dcAlternative.reason}: {match.dcAlternative.label} @ {match.dcAlternative.odds.toFixed(2)}</p>}
+          {match.squadVerdict?.recommended && <p className="signal">Squad verdict recommends {match.squadVerdict.recommended.label}{match.squadVerdict.recommended.odds ? ` @ ${match.squadVerdict.recommended.odds.toFixed(2)}` : ''}</p>}
           <ShareRow text={matchShareText(match, market, booked)} onCopy={onCopy} copyLabel="Copy Pick" />
         </>
       )}
     </article>
   );
+}
+
+function FormDnaLine({ match }: { match: MatchCard }) {
+  const home = match.formDna?.home;
+  const away = match.formDna?.away;
+  if (!home?.last5 && !away?.last5) return null;
+  return (
+    <p className="form-dna">
+      <span>{home?.last5 ? `${home.last5} · FTS ${pctRate(home.ftsRate)}` : 'Form —'}</span>
+      <em>vs</em>
+      <span>{away?.last5 ? `${away.last5} · FTS ${pctRate(away.ftsRate)}` : 'Form —'}</span>
+    </p>
+  );
+}
+
+function pctRate(value?: number | null) {
+  return value == null ? '—' : `${Math.round(value * 100)}%`;
 }
 
 function BookingBar({ feed, onCopy }: { feed?: BookedFeed | null; onCopy: (text: string, ok: string) => void }) {
@@ -525,9 +553,10 @@ function BookingBar({ feed, onCopy }: { feed?: BookedFeed | null; onCopy: (text:
 
 function Badges({ match }: { match: MatchCard }) {
   const flags = match.pricingEdge?.flags;
-  if (!match.trap?.alert && !match.steam?.confirmed && !match.chaos?.high && !match.highVig && !match.betKings && !flags?.counter && !flags?.vetoed && !flags?.confirmed && !flags?.cupRotation) return null;
+  if (!match.trap?.alert && !match.steam?.confirmed && !match.chaos?.high && !match.highVig && !match.betKings && !flags?.counter && !flags?.vetoed && !flags?.confirmed && !flags?.cupRotation && !match.squadVerdict?.badge) return null;
   return (
     <div className="badges">
+      {match.squadVerdict?.badge && <span className={`badge squad-${match.squadVerdict.verdict || 'flag'}`}>{match.squadVerdict.badge}</span>}
       {match.betKings && <span className="badge kings">BetKings</span>}
       {match.highVig && <span className="badge vig">High Vig &gt;9.5%</span>}
       {flags?.counter && <span className="badge counter">Counter-Edge</span>}
@@ -637,6 +666,8 @@ function emptyFeedMessage(tab: Tab, chip: FeedChip) {
   if (tab === 'skip') return 'No high-chaos matches in the current feed.';
   if (chip === 'trap') return 'No Trap Alert matches in the current feed.';
   if (chip === 'steam') return 'No Steam Confirmed matches yet. Odds moves are tracked, and the badge appears only after a meaningful drop in the consensus direction.';
+  if (chip === 'squad') return 'No Confirmed XI / Full Strength matches in the current feed.';
+  if (chip === 'hide-downgrade') return 'No remaining matches after hiding downgraded picks.';
   return 'No matches fit these filters.';
 }
 function independentVoiceCount(sources: [string, { sisterGroup?: string | null; ok?: boolean }][]) {

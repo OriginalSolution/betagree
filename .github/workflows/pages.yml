@@ -33,6 +33,7 @@ jobs:
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/odds-history.json --output public/data/odds-history.json || true
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus.json --output public/data/consensus.json || true
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/pricing-edge.json --output public/data/pricing-edge.json || true
+          curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/rotation-baselines.json --output public/data/rotation-baselines.json || true
       - name: Refresh live BetEX Pricing Edge
         run: |
           python3 scripts/betex/publish.py --out public/data/pricing-edge.json --keep-existing || {

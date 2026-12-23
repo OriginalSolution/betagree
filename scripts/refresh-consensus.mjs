@@ -19,6 +19,8 @@ import { pullFinishedResults } from './lib/results.mjs';
 import { applyPricingEdge, normalizePricingEdgeFeed } from './lib/pricing-edge.mjs';
 import { bookFeeds } from './lib/sportybet-book.mjs';
 import { marketCoverage } from './lib/markets.mjs';
+import { collectSquadIntel } from './lib/squad-intel.mjs';
+import { applySquadVerdicts } from './lib/squad-verdict.mjs';
 
 const adapters = await loadRegistry();
 const baseWeights = registryWeights(adapters);
@@ -124,14 +126,19 @@ const fetchedAt = new Date().toISOString();
 const oddsState = snapshotOdds(previousOdds && previousOdds.matches ? previousOdds : emptyOddsHistory(), built, fetchedAt);
 const signaled = oddsState.matches.map((match) => applyMatchSignals(match, { previousOdds: match.previousOdds }));
 const priced = applyPricingEdge(signaled, pricingEdgeFeed);
-const bookedFeeds = await bookFeeds(priced, {
+const squad = await collectSquadIntel(priced).catch((error) => {
+  console.warn(`Squad intelligence skipped: ${error.message}`);
+  return { matches: priced, stats: { error: error.message, ms: 0 } };
+});
+const judged = applySquadVerdicts(squad.matches);
+const bookedFeeds = await bookFeeds(judged, {
   region: results.sportybet?.region || 'gh',
   previous: previousConsensus?.bookedFeeds || null,
 }).catch((error) => {
   console.warn(`SportyBet feed booking skipped: ${error.message}`);
   return previousConsensus?.bookedFeeds || {};
 });
-const matches = priced;
+const matches = judged;
 
 accuracy.pending = mergePending(accuracy.pending, pendingFromMatches(matches), accuracy.gradedIds);
 const accuracyPublic = publicAccuracy(accuracy, adapters);
@@ -212,6 +219,13 @@ const feed = {
   chaosMatches,
   steamConfirmed,
   topValueEdge,
+  squadIntel: squad.stats || null,
+  squadVerdicts: {
+    confirm: matches.filter((row) => row.squadVerdict?.verdict === 'confirm').length,
+    flag: matches.filter((row) => row.squadVerdict?.verdict === 'flag').length,
+    downgrade: matches.filter((row) => row.squadVerdict?.verdict === 'downgrade').length,
+    form: matches.filter((row) => row.formDna?.available).length,
+  },
   marketCoverage: marketCoverage(matches),
   bookedFeeds,
   matches: matches.map(slimPublicMatch),
@@ -243,6 +257,9 @@ console.log(
 );
 console.log(
   `Accuracy ${accuracyPublic.status}: ${accuracyPublic.gradedMatches} graded matches, ${finishedResults.length} finished scores, odds baseline ${oddsBaseline}`,
+);
+console.log(
+  `Squad intel: 365 matched ${squad.stats?.scores365Matched || 0}, games ${squad.stats?.scores365Games || 0}, SG teams ${squad.stats?.sportsGamblerTeams || 0}, RW ${squad.stats?.rotowireMatches || 0}, form ${feed.squadVerdicts.form}, confirm ${feed.squadVerdicts.confirm}, flag ${feed.squadVerdicts.flag}, downgrade ${feed.squadVerdicts.downgrade} in ${squad.stats?.ms || 0}ms`,
 );
 
 function withTimeout(promise, ms, label) {
@@ -312,6 +329,7 @@ function slimPublicMatch(match) {
         valueEdge: topMarket.valueEdge,
         positiveEdge: topMarket.positiveEdge,
         booking: topMarket.booking || null,
+        breakdown: topMarket.breakdown || [],
       }
     : null;
   const { selections, outcomeIds, oddsSources, fairImplied, implied, previousOdds, openingOdds, contributingSources, ...rest } = match;

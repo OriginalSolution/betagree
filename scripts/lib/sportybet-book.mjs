@@ -67,6 +67,7 @@ export function selectFeedLegs(matches, def, { today } = {}) {
     if ((focus.sources || 0) < 2) continue;
     if (def.id === 'value' && !((focus.valueEdge || 0) >= 0.01)) continue;
     if (def.id === 'full' && (focus.agreement || 0) < 0.65) continue;
+    if (match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
     const leg = legFromMarket(match, focus.market, focus);
     if (leg) rows.push(leg);
   }

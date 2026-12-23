@@ -61,8 +61,6 @@ export function consensusForMarket(match, marketId, sportyImplied, weights) {
     ?? impliedFromOdds(oddsForMarket(match.odds, marketId))?.[pick]
     ?? null;
   const valueEdge = blendedPick != null && impliedPick != null ? blendedPick - impliedPick : null;
-  const compact = !spec.core;
-
   return {
     market: marketId,
     pick,
@@ -78,21 +76,20 @@ export function consensusForMarket(match, marketId, sportyImplied, weights) {
     valueEdge: round4(valueEdge),
     positiveEdge: valueEdge != null && valueEdge >= 0.01,
     booking: bookingSelection(match, marketId, pick),
-    breakdown: compact
-      ? []
-      : contributions.map((row) => ({
-          source: row.source,
-          name: row.name,
-          category: row.category || null,
-          pick: row.pick,
-          label: spec.labels[row.pick],
-          probability: round4(row.probability),
-          probs: row.probs
-            ? Object.fromEntries(Object.entries(row.probs).map(([key, value]) => [key, round4(value)]))
-            : null,
-          predictedScore: row.predictedScore,
-          sisterGroup: row.sisterGroup || null,
-        })),
+    breakdown: contributions.map((row) => ({
+      source: row.source,
+      name: row.name,
+      category: row.category || null,
+      pick: row.pick,
+      label: spec.labels[row.pick],
+      probability: round4(row.probability),
+      probs: row.probs
+        ? Object.fromEntries(Object.entries(row.probs).map(([key, value]) => [key, round4(value)]))
+        : null,
+      predictedScore: row.predictedScore,
+      sisterGroup: row.sisterGroup || null,
+      derived: Boolean(row.derived),
+    })),
   };
 }
 
