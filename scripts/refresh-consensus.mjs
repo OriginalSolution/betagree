@@ -250,7 +250,7 @@ console.log(
   `Expanded markets: ${Object.entries(feed.marketCoverage?.counts || {}).map(([id, count]) => `${id} ${count}`).join(', ')}`,
 );
 console.log(
-  `Booked feeds: ${Object.values(bookedFeeds).filter((row) => row?.code).map((row) => `${row.id}=${row.code}/${row.legCount}`).join(', ') || 'none'}`,
+  `Booked feeds: ${bookedFeedSummary(bookedFeeds) || 'none'}`,
 );
 console.log(
   `Sources ${liveSources.length}/${adapters.length} live, ${independentVoices} independent voices`,
@@ -261,6 +261,19 @@ console.log(
 console.log(
   `Squad intel: 365 matched ${squad.stats?.scores365Matched || 0}, games ${squad.stats?.scores365Games || 0}, SG teams ${squad.stats?.sportsGamblerTeams || 0}, RW ${squad.stats?.rotowireMatches || 0}, form ${feed.squadVerdicts.form}, confirm ${feed.squadVerdicts.confirm}, flag ${feed.squadVerdicts.flag}, downgrade ${feed.squadVerdicts.downgrade} in ${squad.stats?.ms || 0}ms`,
 );
+
+function bookedFeedSummary(bookedFeeds) {
+  const parts = [];
+  for (const row of Object.values(bookedFeeds || {})) {
+    if (row?.code) parts.push(`${row.id}=${row.code}/${row.legCount}`);
+    if (!row?.variants) continue;
+    for (const [variant, booked] of Object.entries(row.variants)) {
+      if (variant === 'market' || !booked?.code) continue;
+      parts.push(`${row.id}:${variant}=${booked.code}/${booked.legCount}`);
+    }
+  }
+  return parts.join(', ');
+}
 
 function withTimeout(promise, ms, label) {
   let timer;

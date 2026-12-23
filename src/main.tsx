@@ -4,7 +4,7 @@ import { ChevronDown, Search } from 'lucide-react';
 import { buildSlip, removeLeg, replaceLeg, RISK_PROFILES, type Slip } from '../scripts/lib/slip';
 import { applyPricingEdge, betKingsMatches, feedNotice, gmtDate, normalizePricingEdgeFeed, type PricingEdgeFeed, type PricingEdgeLeg } from '../scripts/lib/pricing-edge';
 import { selectTopLocks } from '../scripts/lib/locks';
-import type { BookedFeed, ConsensusFeed, MarketConsensus, MarketFilter, MarketId, MatchCard } from './types';
+import type { BookedFeed, BookVariantId, ConsensusFeed, MarketConsensus, MarketFilter, MarketId, MatchCard } from './types';
 import './styles.css';
 
 type DateFilter = 'today' | 'tomorrow' | 'all';
@@ -38,6 +38,14 @@ const FILTER_MARKETS: Record<MarketFilter, MarketId[]> = {
   team: ['homeOu05', 'homeOu15', 'awayOu05', 'awayOu15'],
   combos: ['combo1x2Btts', 'comboOu25Btts', 'combo1x2Ou25', 'comboDcBtts', 'comboDcOu15', 'comboDcOu25'],
 };
+
+const BOOK_VARIANT_PILLS: { id: BookVariantId; label: string }[] = [
+  { id: 'market', label: 'Market' },
+  { id: 'oddsAsc', label: 'Odds ↑' },
+  { id: 'oddsDesc', label: 'Odds ↓' },
+  { id: 'confidence', label: 'Confidence' },
+  { id: 'kickoff', label: 'Kickoff' },
+];
 
 const CARD_MARKETS: { id: MarketId; label: string }[] = [
   { id: '1x2', label: '1X2' },
@@ -78,6 +86,7 @@ function App() {
   const [visibleCount, setVisibleCount] = useState(24);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [chip, setChip] = useState<FeedChip>('all');
+  const [bookVariant, setBookVariant] = useState<BookVariantId>('market');
   const [targetOdds, setTargetOdds] = useState(5);
   const [customTarget, setCustomTarget] = useState('5');
   const [profile, setProfile] = useState('balanced');
@@ -167,6 +176,7 @@ function App() {
   }, [feed, matches, query, league, date, market, minAgreement, valueOnly, tab, chip, topModelsReady]);
 
   useEffect(() => { setVisibleCount(24); }, [query, league, date, market, minAgreement, valueOnly, tab, chip]);
+  useEffect(() => { setBookVariant('market'); }, [market, tab, valueOnly, chip]);
 
   const sources = useMemo(() => Object.entries(feed?.sources || {}), [feed]);
   const healthy = sources.filter(([, source]) => source.ok);
@@ -284,22 +294,30 @@ function App() {
             {chip === 'top' && !topModelsReady && <p className="baseline">Collecting baseline — Top Models Only unlocks after sources accumulate graded results.</p>}
             {chip === 'steam' && feed.history?.odds !== 'collecting' && <p className="baseline">Steam Confirmed appears only after SportyBet odds shorten meaningfully in the consensus direction.</p>}
 
-            <BookingBar feed={feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]} onCopy={copyText} />
+            <BookingBar
+              feed={feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]}
+              variant={bookVariant}
+              onVariant={showBookVariants(tab, market, valueOnly, chip) ? setBookVariant : undefined}
+              onCopy={copyText}
+            />
             <p className="count">{visible.length} {visible.length === 1 ? 'match' : 'matches'}</p>
             {!visible.length && <div className="empty">{emptyFeedMessage(tab, chip)}</div>}
             <section className="feed">
-              {visible.slice(0, visibleCount).map((match) => (
+              {visible.slice(0, visibleCount).map((match) => {
+                const booked = resolveBookedFeed(feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)], showBookVariants(tab, market, valueOnly, chip) ? bookVariant : 'market');
+                return (
                 <FeedCard
                   key={match.id}
                   match={match}
                   market={market}
                   open={expanded === match.id}
                   onToggle={() => setExpanded(expanded === match.id ? null : match.id)}
-                  booked={feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]}
+                  booked={booked}
                   streakMode={tab === 'streaks' || chip === 'streaks'}
-                  onCopy={() => copyText(matchShareText(match, market, feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]), 'Pick copied')}
+                  onCopy={() => copyText(matchShareText(match, market, booked), 'Pick copied')}
                 />
-              ))}
+                );
+              })}
             </section>
             {visible.length > visibleCount && <button className="more" onClick={() => setVisibleCount((count) => count + 24)}>Show more matches</button>}
           </>
@@ -544,27 +562,55 @@ function pctRate(value?: number | null) {
   return value == null ? '—' : `${Math.round(value * 100)}%`;
 }
 
-function BookingBar({ feed, onCopy }: { feed?: BookedFeed | null; onCopy: (text: string, ok: string) => void }) {
+function BookingBar({ feed, onCopy, variant = 'market', onVariant }: { feed?: BookedFeed | null; onCopy: (text: string, ok: string) => void; variant?: BookVariantId; onVariant?: (variant: BookVariantId) => void }) {
   const [copied, setCopied] = useState(false);
-  if (!feed?.code) return null;
+  const active = resolveBookedFeed(feed, onVariant ? variant : 'market');
+  if (!active?.code && !feed?.variants) return null;
+  const oddsRange = bookedOddsRange(active);
   return (
     <div className="book-bar">
-      <div>
-        <span>SportyBet booking code</span>
-        <b>{feed.code}</b>
-        <em>{feed.legCount} legs{feed.combinedOdds != null && feed.combinedOdds < 1000 ? ` · combined ${feed.combinedOdds.toFixed(2)}` : ''}</em>
+      {onVariant && feed?.variants && (
+        <div className="book-variants" role="tablist" aria-label="SportyBet slip grouping">
+          {BOOK_VARIANT_PILLS.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              role="tab"
+              aria-selected={variant === row.id}
+              className={variant === row.id ? 'chip on' : 'chip'}
+              onClick={() => onVariant(row.id)}
+            >
+              {row.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="book-main">
+        <div>
+          <span>SportyBet booking code{active?.sortLabel ? ` · ${active.sortLabel}` : ''}</span>
+          <b>{active?.code || '—'}</b>
+          <em>
+            {active?.legCount || 0} legs
+            {oddsRange ? ` · odds ${oddsRange}` : ''}
+            {active?.combinedOdds != null && active.combinedOdds < 1000 ? ` · combined ${active.combinedOdds.toFixed(2)}` : ''}
+          </em>
+        </div>
+        <div className="book-actions">
+          <button
+            className="chip on"
+            disabled={!active?.code}
+            onClick={() => {
+              if (!active?.code) return;
+              onCopy(active.code, 'Booking code copied');
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1600);
+            }}
+          >
+            {copied ? 'Copied!' : 'Copy Code'}
+          </button>
+          {active?.loadUrl && <a className="chip on" href={active.loadUrl} target="_blank" rel="noreferrer">Load on SportyBet</a>}
+        </div>
       </div>
-      <button
-        className="chip on"
-        onClick={() => {
-          onCopy(feed.code || '', 'Booking code copied');
-          setCopied(true);
-          window.setTimeout(() => setCopied(false), 1600);
-        }}
-      >
-        {copied ? 'Copied!' : 'Copy Code'}
-      </button>
-      {feed.loadUrl && <a className="chip on" href={feed.loadUrl} target="_blank" rel="noreferrer">Load on SportyBet</a>}
     </div>
   );
 }
@@ -684,6 +730,23 @@ function currentFeedId(tab: Tab, market: MarketFilter, valueOnly: boolean, chip:
   if (market === 'all') return tab === 'today' ? 'full' : 'full';
   if (market === 'ht' || market === 'team' || market === 'combos') return `market-${market}`;
   return `market-${market}`;
+}
+
+function showBookVariants(tab: Tab, market: MarketFilter, valueOnly: boolean, chip: FeedChip) {
+  const feedId = currentFeedId(tab, market, valueOnly, chip);
+  return feedId === 'full' || feedId.startsWith('market-');
+}
+
+function resolveBookedFeed(feed: BookedFeed | null | undefined, variant: BookVariantId = 'market') {
+  if (!feed) return null;
+  return feed.variants?.[variant] || feed;
+}
+
+function bookedOddsRange(feed?: BookedFeed | null) {
+  if (feed?.oddsMin != null && feed?.oddsMax != null) return `${feed.oddsMin.toFixed(2)}–${feed.oddsMax.toFixed(2)}`;
+  const odds = (feed?.legs || []).map((leg) => Number(leg.odds)).filter((value) => Number.isFinite(value) && value > 1);
+  if (!odds.length) return null;
+  return `${Math.min(...odds).toFixed(2)}–${Math.max(...odds).toFixed(2)}`;
 }
 
 function bookedSlipFeed(booked: Record<string, BookedFeed> | undefined, slip: Slip) {

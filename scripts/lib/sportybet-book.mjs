@@ -5,49 +5,94 @@ import { isLockCandidate } from './locks.mjs';
 
 export const BOOK_REGION = 'gh';
 export const MAX_LEGS = 40;
-export const BOOK_CONCURRENCY = 2;
-export const BOOK_SPACING_MS = 700;
+export const MARKET_MAX_LEGS = 50;
+export const SPORTY_SLIP_LIMIT = 50;
+export const BOOK_CONCURRENCY = 4;
+export const BOOK_SPACING_MS = 80;
 export const BOOK_TIMEOUT_MS = 15000;
+
+export const BOOK_VARIANTS = [
+  { id: 'market', label: 'Market', sortLabel: 'Market' },
+  { id: 'oddsAsc', label: 'Odds ↑', sortLabel: 'Odds Low → High' },
+  { id: 'oddsDesc', label: 'Odds ↓', sortLabel: 'Odds High → Low' },
+  { id: 'confidence', label: 'Confidence', sortLabel: 'Confidence' },
+  { id: 'kickoff', label: 'Kickoff', sortLabel: 'Kickoff Time' },
+];
 
 const FEED_DEFS = [
   { id: 'locks', label: 'Top Consensus Locks' },
-  { id: 'full', label: "Today's Full Consensus Feed" },
+  { id: 'full', label: "Today's Full Consensus Feed", variants: true },
   { id: 'value', label: 'Value Edge' },
   { id: 'steam', label: 'Steam Confirmed' },
-  { id: 'market-1x2', label: '1X2', market: '1x2' },
-  { id: 'market-dc', label: 'Double Chance', market: 'dc' },
-  { id: 'market-dnb', label: 'Draw No Bet', market: 'dnb' },
-  { id: 'market-ou15', label: 'O/U 1.5', market: 'ou15' },
-  { id: 'market-ou25', label: 'O/U 2.5', market: 'ou25' },
-  { id: 'market-ou35', label: 'O/U 3.5', market: 'ou35' },
-  { id: 'market-btts', label: 'BTTS', market: 'btts' },
-  { id: 'market-ht', label: '1st Half', markets: MARKET_GROUPS.ht },
-  { id: 'market-team', label: 'Team Goals', markets: MARKET_GROUPS.team },
-  { id: 'market-combos', label: 'Combos', markets: MARKET_GROUPS.combos },
+  { id: 'market-1x2', label: '1X2', market: '1x2', variants: true },
+  { id: 'market-dc', label: 'Double Chance', market: 'dc', variants: true },
+  { id: 'market-dnb', label: 'Draw No Bet', market: 'dnb', variants: true },
+  { id: 'market-ou15', label: 'O/U 1.5', market: 'ou15', variants: true },
+  { id: 'market-ou25', label: 'O/U 2.5', market: 'ou25', variants: true },
+  { id: 'market-ou35', label: 'O/U 3.5', market: 'ou35', variants: true },
+  { id: 'market-btts', label: 'BTTS', market: 'btts', variants: true },
+  { id: 'market-ht', label: '1st Half', markets: MARKET_GROUPS.ht, variants: true },
+  { id: 'market-team', label: 'Team Goals', markets: MARKET_GROUPS.team, variants: true },
+  { id: 'market-combos', label: 'Combos', markets: MARKET_GROUPS.combos, variants: true },
   { id: 'streaks', label: 'BetExplorer Streaks' },
   { id: 'acca-safe', label: RISK_PROFILES.safe.label, profile: 'safe' },
   { id: 'acca-balanced', label: RISK_PROFILES.balanced.label, profile: 'balanced' },
   { id: 'acca-upside', label: RISK_PROFILES.upside.label, profile: 'upside' },
 ];
 
+export function isMarketFeed(def) {
+  return Boolean(def?.variants || def?.id === 'full' || def?.market || def?.markets);
+}
+
 export function buildFeedCatalog(matches, { now = new Date() } = {}) {
   const today = localDay(now);
   const upcoming = (matches || []).filter((match) => Date.parse(match.kickoff) > now.getTime() - 36e5);
+  const bookable = (matches || []).filter((match) => Date.parse(match.kickoff) > now.getTime());
   const catalog = {};
   for (const def of FEED_DEFS) {
+    if (isMarketFeed(def)) {
+      const variants = {};
+      for (const variant of BOOK_VARIANTS) {
+        variants[variant.id] = {
+          id: def.id,
+          variant: variant.id,
+          label: def.label,
+          sortLabel: variant.sortLabel,
+          maxLegs: MARKET_MAX_LEGS,
+          legs: selectMarketVariantLegs(bookable, def, variant.id, { today, now }),
+        };
+      }
+      catalog[def.id] = {
+        id: def.id,
+        label: def.label,
+        maxLegs: MARKET_MAX_LEGS,
+        legs: variants.market.legs,
+        variants,
+      };
+      continue;
+    }
     catalog[def.id] = {
       id: def.id,
       label: def.label,
+      maxLegs: MAX_LEGS,
       legs: selectFeedLegs(upcoming, def, { today, now }),
     };
   }
   return catalog;
 }
 
-export function selectFeedLegs(matches, def, { today } = {}) {
+export function selectFeedLegs(matches, def, { today, now } = {}) {
+  if (isMarketFeed(def)) {
+    const pool = now
+      ? (matches || []).filter((match) => Date.parse(match.kickoff) > now.getTime())
+      : matches;
+    return selectMarketVariantLegs(pool, def, 'market', { today, now });
+  }
   if (def.profile) {
     const slip = buildSlip(matches, { targetOdds: 5, profile: def.profile });
-    return slip.legs.map((leg) => legFromSlip(matches, leg)).filter((leg) => leg && Number(leg.odds) > 1).slice(0, MAX_LEGS);
+    return uniqueEventLegs(
+      slip.legs.map((leg) => legFromSlip(matches, leg)).filter((leg) => leg && Number(leg.odds) > 1),
+    ).slice(0, MAX_LEGS);
   }
 
   const rows = [];
@@ -68,26 +113,24 @@ export function selectFeedLegs(matches, def, { today } = {}) {
       continue;
     }
     if (def.id === 'steam' && !match.steam?.confirmed) continue;
-    if (def.id === 'full' && today && !inUpcomingWindow(match, today)) continue;
 
     const marketIds = def.market ? [def.market] : def.markets || null;
     const focus = marketIds ? bestMarket(match, marketIds) : match.top;
     if (!focus?.pick) continue;
     if ((focus.sources || 0) < 2) continue;
     if (def.id === 'value' && !((focus.valueEdge || 0) >= 0.01)) continue;
-    if (def.id === 'full' && (focus.agreement || 0) < 0.65) continue;
     if (match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
     const leg = legFromMarket(match, focus.market, focus);
     if (leg) rows.push(leg);
   }
 
   if (def.id === 'streaks') {
-    return rows
+    return uniqueEventLegs(rows)
       .sort((a, b) => (b.streakScore || 0) - (a.streakScore || 0) || (b.agreement || 0) - (a.agreement || 0) || a.kickoff.localeCompare(b.kickoff))
       .slice(0, MAX_LEGS);
   }
 
-  return rows
+  return uniqueEventLegs(rows)
     .sort((a, b) => (b.agreement || 0) - (a.agreement || 0) || (b.sources || 0) - (a.sources || 0) || a.kickoff.localeCompare(b.kickoff))
     .slice(0, MAX_LEGS);
 }
@@ -109,22 +152,99 @@ function streakFocus(match) {
   return match.top;
 }
 
+export function selectMarketVariantLegs(matches, def, variant = 'market', { today, now = new Date() } = {}) {
+  const pool = collectMarketPool(matches, def, variant);
+  const cap = MARKET_MAX_LEGS;
+  if (variant === 'oddsAsc') {
+    return uniqueEventLegs(pool.filter((leg) => Number(leg.odds) >= 1.05))
+      .sort((a, b) => (a.odds || 99) - (b.odds || 99) || a.kickoff.localeCompare(b.kickoff))
+      .slice(0, cap);
+  }
+  if (variant === 'oddsDesc') {
+    const ranked = uniqueEventLegs(pool).sort((a, b) => (b.odds || 0) - (a.odds || 0) || a.kickoff.localeCompare(b.kickoff));
+    const capped = ranked.filter((leg) => Number(leg.odds) <= 15);
+    const filled = capped.length >= cap ? capped : [...capped, ...ranked.filter((leg) => Number(leg.odds) > 15)];
+    return filled.slice(0, cap);
+  }
+  if (variant === 'confidence') {
+    const unique = uniqueEventLegs(pool);
+    const multi = unique.filter((leg) => (leg.sources || 0) >= 2).sort(compareConfidence);
+    if (multi.length >= cap) return multi.slice(0, cap);
+    const singles = unique.filter((leg) => (leg.sources || 0) < 2).sort(compareConfidence);
+    return [...multi, ...singles].slice(0, cap);
+  }
+  if (variant === 'kickoff') {
+    return uniqueEventLegs(pool)
+      .sort((a, b) => a.kickoff.localeCompare(b.kickoff) || compareConfidence(a, b))
+      .slice(0, cap);
+  }
+
+  const unique = uniqueEventLegs(pool);
+  const multi = unique.filter((leg) => (leg.sources || 0) >= 2);
+  const ranked = (multi.length >= cap ? multi : [...multi, ...unique.filter((leg) => (leg.sources || 0) < 2)])
+    .sort((a, b) => compareMarketQuality(a, b, { today, now }));
+  return ranked.slice(0, cap);
+}
+
 export async function bookFeeds(matches, { region = BOOK_REGION, previous = null } = {}) {
   const started = Date.now();
   const catalog = buildFeedCatalog(matches);
-  const booked = {};
-  const jobs = Object.values(catalog);
-  await mapPool(jobs, BOOK_CONCURRENCY, async (feed, index) => {
+  const jobs = flattenCatalogJobs(catalog);
+  const uniqueJobs = [];
+  const reuseByKey = new Map();
+  for (const job of jobs) {
+    const key = selectionKey(job.legs);
+    if (!key) continue;
+    if (!reuseByKey.has(key)) {
+      reuseByKey.set(key, uniqueJobs.length);
+      uniqueJobs.push(job);
+    }
+  }
+
+  const bookedUnique = new Array(uniqueJobs.length);
+  await mapPool(uniqueJobs, BOOK_CONCURRENCY, async (job, index) => {
     if (index) await sleep(BOOK_SPACING_MS);
-    booked[feed.id] = await bookFeed(feed, { region, previous: previous?.[feed.id] || null });
+    bookedUnique[index] = await bookFeed(job, {
+      region,
+      previous: previousBooked(previous, job),
+    });
   });
-  const ok = Object.values(booked).filter((row) => row?.code).length;
-  console.log(`SportyBet booked ${ok}/${jobs.length} feeds in ${Date.now() - started}ms`);
+
+  const bookedByKey = new Map();
+  uniqueJobs.forEach((job, index) => {
+    bookedByKey.set(selectionKey(job.legs), bookedUnique[index]);
+  });
+
+  const booked = {};
+  for (const feed of Object.values(catalog)) {
+    if (feed.variants) {
+      const variants = {};
+      for (const variant of BOOK_VARIANTS) {
+        const job = feed.variants[variant.id];
+        variants[variant.id] = decorateBooked(resolveBookedJob(job, bookedByKey, region), job);
+      }
+      booked[feed.id] = {
+        ...variants.market,
+        id: feed.id,
+        label: feed.label,
+        variants,
+      };
+      continue;
+    }
+    booked[feed.id] = decorateBooked(resolveBookedJob(feed, bookedByKey, region), feed);
+  }
+
+  const slips = flattenBooked(booked);
+  const ok = slips.filter((row) => row?.code).length;
+  console.log(`SportyBet booked ${ok}/${slips.length} slips in ${Date.now() - started}ms`);
   return booked;
 }
 
 export async function bookFeed(feed, { region = BOOK_REGION, previous = null } = {}) {
-  const legs = (feed.legs || []).filter((leg) => leg.eventId && leg.marketId && leg.outcomeId).slice(0, MAX_LEGS);
+  const cap = Math.min(SPORTY_SLIP_LIMIT, feed.maxLegs || MAX_LEGS);
+  const legs = uniqueEventLegs(
+    (feed.legs || []).filter((leg) => leg.eventId && leg.marketId && leg.outcomeId),
+  ).slice(0, cap);
   if (!legs.length) {
     return emptyBooked(feed, region, 'No bookable SportyBet selections');
   }
@@ -135,31 +255,33 @@ export async function bookFeed(feed, { region = BOOK_REGION, previous = null } =
     outcomeId: String(leg.outcomeId),
   }));
   if (previous?.code && sameSelections(previous.legs, legs)) {
-    return { ...previous, reused: true, label: feed.label, id: feed.id };
+    return decorateBooked({ ...previous, reused: true, label: feed.label, id: feed.id, variant: feed.variant, sortLabel: feed.sortLabel }, { ...feed, legs });
   }
   try {
     const payload = await postShare(region, selections);
     const code = payload?.data?.shareCode;
     if (!code) throw new Error(payload?.message || 'SportyBet booking returned no share code');
-    const combinedOdds = legs.reduce((product, leg) => product * (Number(leg.odds) || 1), 1);
-    return {
+    return decorateBooked({
       id: feed.id,
+      variant: feed.variant,
       label: feed.label,
+      sortLabel: feed.sortLabel,
       code,
       loadUrl: `https://www.sportybet.com/${region}/?shareCode=${code}`,
       region,
-      legCount: legs.length,
-      combinedOdds: Math.round(combinedOdds * 100) / 100,
       legs,
       bookedAt: new Date().toISOString(),
-    };
+    }, { ...feed, legs });
   } catch (error) {
     if (/invalid event|no market/i.test(error.message) && legs.length > 1) {
-      const trimmed = await bookFeed({ ...feed, legs: legs.slice(0, Math.max(1, Math.floor(legs.length / 2))) }, { region, previous });
-      if (trimmed?.code) return trimmed;
+      const recovered = await recoverBookableLegs(legs, region);
+      if (recovered.length && recovered.length < legs.length) {
+        const trimmed = await bookFeed({ ...feed, legs: recovered }, { region, previous });
+        if (trimmed?.code) return trimmed;
+      }
     }
-    console.warn(`SportyBet booking skipped for ${feed.id}: ${error.message}`);
-    if (previous?.code) return { ...previous, stale: true, error: error.message };
+    console.warn(`SportyBet booking skipped for ${feed.id}${feed.variant ? `:${feed.variant}` : ''}: ${error.message}`);
+    if (previous?.code) return decorateBooked({ ...previous, stale: true, error: error.message }, { ...feed, legs: previous.legs || legs });
     return emptyBooked(feed, region, error.message);
   }
 }
@@ -176,9 +298,34 @@ export async function readShareCode(code, region = BOOK_REGION) {
   return payload;
 }
 
+async function recoverBookableLegs(legs, region) {
+  const kept = await collectBookableLegs(legs, region);
+  return kept.slice(0, SPORTY_SLIP_LIMIT);
+}
+
+async function collectBookableLegs(legs, region) {
+  if (!legs.length) return [];
+  const selections = legs.map((leg) => ({
+    eventId: leg.eventId,
+    marketId: String(leg.marketId),
+    specifier: leg.specifier ?? null,
+    outcomeId: String(leg.outcomeId),
+  }));
+  try {
+    await postShare(region, selections);
+    return legs;
+  } catch (error) {
+    if (!/invalid event|no market/i.test(error.message) || legs.length === 1) return [];
+    const mid = Math.floor(legs.length / 2);
+    const left = await collectBookableLegs(legs.slice(0, mid), region);
+    const right = await collectBookableLegs(legs.slice(mid), region);
+    return [...left, ...right];
+  }
+}
+
 async function postShare(region, selections) {
   let lastError;
-  for (let attempt = 1; attempt <= 3; attempt++) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
     try {
       const response = await fetch(`https://www.sportybet.com/api/${region}/orders/share`, {
         method: 'POST',
@@ -203,10 +350,140 @@ async function postShare(region, selections) {
       return payload;
     } catch (error) {
       lastError = error;
-      await sleep(error.rateLimited ? 1600 * attempt : 500 * attempt);
+      if (attempt < 2) await sleep(error.rateLimited ? 1600 * attempt : 500 * attempt);
     }
   }
   throw lastError || new Error('SportyBet booking failed');
+}
+
+function flattenCatalogJobs(catalog) {
+  const jobs = [];
+  for (const feed of Object.values(catalog)) {
+    if (feed.variants) {
+      for (const variant of BOOK_VARIANTS) jobs.push(feed.variants[variant.id]);
+      continue;
+    }
+    jobs.push(feed);
+  }
+  return jobs;
+}
+
+function flattenBooked(booked) {
+  const rows = [];
+  for (const feed of Object.values(booked || {})) {
+    if (feed?.variants) {
+      for (const variant of BOOK_VARIANTS) rows.push(feed.variants[variant.id]);
+      continue;
+    }
+    rows.push(feed);
+  }
+  return rows;
+}
+
+function resolveBookedJob(job, bookedByKey, region) {
+  const key = selectionKey(job.legs);
+  if (key && bookedByKey.has(key)) return bookedByKey.get(key);
+  return emptyBooked(job, region, 'No bookable SportyBet selections');
+}
+
+function previousBooked(previous, job) {
+  const row = previous?.[job.id];
+  if (!row) return null;
+  if (job.variant && row.variants?.[job.variant]) return row.variants[job.variant];
+  if (!job.variant || job.variant === 'market') return row;
+  return null;
+}
+
+function decorateBooked(booked, job) {
+  const legs = job.legs || booked.legs || [];
+  const odds = legs.map((leg) => Number(leg.odds)).filter((value) => Number.isFinite(value) && value > 1);
+  const combinedOdds = legs.reduce((product, leg) => product * (Number(leg.odds) || 1), 1);
+  const { variants, ...rest } = booked || {};
+  return {
+    ...rest,
+    id: job.id || booked.id,
+    variant: job.variant || booked.variant,
+    label: job.label || booked.label,
+    sortLabel: job.sortLabel || booked.sortLabel || null,
+    legCount: legs.length,
+    combinedOdds: legs.length ? Math.round(combinedOdds * 100) / 100 : null,
+    totalOdds: legs.length ? Math.round(combinedOdds * 100) / 100 : null,
+    oddsMin: odds.length ? Math.min(...odds) : null,
+    oddsMax: odds.length ? Math.max(...odds) : null,
+    legs,
+  };
+}
+
+function collectMarketPool(matches, def, variant) {
+  const rows = [];
+  for (const match of matches || []) {
+    if (match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
+    const candidates = marketCandidates(match, def);
+    const chosen = pickCandidate(candidates, variant);
+    if (chosen) rows.push(chosen);
+  }
+  return rows;
+}
+
+function marketCandidates(match, def) {
+  if (def.id === 'full') {
+    const focus = match.top?.market && match.markets?.[match.top.market] ? match.markets[match.top.market] : match.top;
+    const leg = legFromMarket(match, focus?.market || match.top?.market, focus);
+    return leg ? [leg] : [];
+  }
+  const marketIds = def.market ? [def.market] : def.markets || [];
+  return marketIds
+    .map((marketId) => legFromMarket(match, marketId, match.markets?.[marketId]))
+    .filter(Boolean);
+}
+
+function pickCandidate(candidates, variant) {
+  if (!candidates.length) return null;
+  if (candidates.length === 1) return candidates[0];
+  if (variant === 'oddsAsc') {
+    return [...candidates].sort((a, b) => (a.odds || 99) - (b.odds || 99) || compareConfidence(a, b))[0];
+  }
+  if (variant === 'oddsDesc') {
+    return [...candidates].sort((a, b) => (b.odds || 0) - (a.odds || 0) || compareConfidence(a, b))[0];
+  }
+  if (variant === 'confidence') return [...candidates].sort(compareConfidence)[0];
+  return [...candidates].sort((a, b) => (b.sources || 0) - (a.sources || 0) || (b.agreement || 0) - (a.agreement || 0) || (b.blendedPick || 0) - (a.blendedPick || 0))[0];
+}
+
+function compareConfidence(a, b) {
+  return (b.agreement || 0) - (a.agreement || 0)
+    || (b.sources || 0) - (a.sources || 0)
+    || (b.blendedPick || 0) - (a.blendedPick || 0)
+    || a.kickoff.localeCompare(b.kickoff);
+}
+
+function compareMarketQuality(a, b, { today } = {}) {
+  const aToday = today && localDay(new Date(a.kickoff)) === today ? 0 : 1;
+  const bToday = today && localDay(new Date(b.kickoff)) === today ? 0 : 1;
+  return aToday - bToday
+    || a.kickoff.localeCompare(b.kickoff)
+    || (b.agreement || 0) - (a.agreement || 0)
+    || (b.sources || 0) - (a.sources || 0)
+    || (b.blendedPick || 0) - (a.blendedPick || 0);
+}
+
+function uniqueEventLegs(legs) {
+  const seen = new Set();
+  const rows = [];
+  for (const leg of legs || []) {
+    const eventId = leg?.eventId;
+    if (!eventId || seen.has(eventId)) continue;
+    seen.add(eventId);
+    rows.push(leg);
+  }
+  return rows;
+}
+
+function selectionKey(legs) {
+  const rows = uniqueEventLegs((legs || []).filter((leg) => leg.eventId && leg.marketId && leg.outcomeId))
+    .slice(0, SPORTY_SLIP_LIMIT);
+  if (!rows.length) return '';
+  return rows.map((leg) => `${leg.eventId}|${leg.marketId}|${leg.specifier || ''}|${leg.outcomeId}`).join(';');
 }
 
 function bestMarket(match, marketIds) {
@@ -221,7 +498,10 @@ function legFromMarket(match, marketId, market) {
   const booking = market.booking || bookingSelection(match, marketId, market.pick);
   if (!booking) return null;
   const odds = Number(market.sportyOdds);
-  const live = Boolean(match.selections?.[marketId]?.outcomes?.[market.pick]?.odds > 1 || odds > 1);
+  const stored = match.selections?.[marketId]?.outcomes?.[market.pick];
+  const live = match.selections
+    ? Boolean(stored?.odds > 1)
+    : Boolean(odds > 1);
   if (!live) return null;
   return {
     matchId: match.id,
@@ -235,6 +515,7 @@ function legFromMarket(match, marketId, market) {
     odds: Number.isFinite(odds) && odds > 1 ? Math.round(odds * 100) / 100 : null,
     agreement: market.agreement,
     sources: market.sources,
+    blendedPick: market.blendedPick,
     ...booking,
   };
 }
@@ -265,12 +546,17 @@ function sameSelections(previousLegs, legs) {
 function emptyBooked(feed, region, error) {
   return {
     id: feed.id,
+    variant: feed.variant,
     label: feed.label,
+    sortLabel: feed.sortLabel || null,
     code: null,
     loadUrl: null,
     region,
     legCount: 0,
     combinedOdds: null,
+    totalOdds: null,
+    oddsMin: null,
+    oddsMax: null,
     legs: [],
     bookedAt: new Date().toISOString(),
     error,
