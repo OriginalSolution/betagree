@@ -102,6 +102,11 @@ header { flex: none; padding: 8px 14px 10px; color: #fff; }
 .badge.squad-flag, .badge.chaos, .badge.kings { background: var(--yellow); color: var(--ink); }
 .badge.squad-downgrade, .badge.trap, .badge.veto, .badge.vig, .badge.counter { background: #F7D3D7; color: var(--bright); }
 .badge.streak, .badge.steam, .badge.pivot { background: #FFF4B0; color: var(--ink); }
+.badge.streak-elig.eligible { background: #E8F8D8; color: #1F6B12; }
+.badge.streak-elig.flagged { background: var(--yellow); color: var(--ink); }
+.badge.streak-elig.excluded { background: #F7D3D7; color: var(--bright); }
+.streak-card.excluded { opacity: .78; }
+.streak-filters { margin-top: 4px; }
 .form-dna { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0 0; color: var(--muted); font-size: 13px; font-weight: 650; }
 .form-dna em { font-style: italic; }
 .signal { color: var(--muted); font-size: 13px; margin: 8px 0 0; }

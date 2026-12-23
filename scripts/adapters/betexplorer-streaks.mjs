@@ -1,6 +1,7 @@
 import { decodeHtml, fetchText, sleep, stripTags } from '../lib/http.mjs';
 import { impliedFromOdds } from '../lib/odds.mjs';
 import { dedupeFixtures, fixture } from '../lib/picks.mjs';
+import { streakDateMeta } from '../lib/streak-dna.mjs';
 
 export const meta = {
   id: 'betexplorer_streaks',
@@ -102,11 +103,16 @@ export function mergeStreakFixtures(rows) {
     [...byKey.values()].map((row) => {
       const streaks = uniqueStreaks(row.streaks).sort((a, b) => streakWeight(b) - streakWeight(a));
       const streakPick = pickFromStreaks(streaks, row.markets) || row.streakPick;
+      const dates = streakDateMeta(row.kickoff);
       return fixture(row.home, row.away, row.kickoff, row.markets, {
         league: row.league || null,
         streaks,
         streakScore: streakScore(streaks),
         streakPick,
+        dateKey: dates.dateKey,
+        kickoffIso: dates.kickoffIso,
+        dateLabel: dates.dateLabel,
+        dateBucket: dates.dateBucket,
       });
     }).filter(Boolean),
   );

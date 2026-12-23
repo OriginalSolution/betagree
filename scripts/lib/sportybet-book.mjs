@@ -2,10 +2,12 @@ import { DEFAULT_HEADERS, mapPool, sleep } from './http.mjs';
 import { MARKETS, MARKET_GROUPS, bookingSelection } from './markets.mjs';
 import { buildSlip, RISK_PROFILES } from './slip.mjs';
 import { isLockCandidate } from './locks.mjs';
+import { inStreakDateWindow, isEligibleStreak, streakFocus as streakDnaFocus } from './streak-dna.mjs';
 
 export const BOOK_REGION = 'gh';
 export const MAX_LEGS = 40;
 export const MARKET_MAX_LEGS = 50;
+export const STREAK_MAX_LEGS = 50;
 export const SPORTY_SLIP_LIMIT = 50;
 export const BOOK_CONCURRENCY = 4;
 export const BOOK_SPACING_MS = 80;
@@ -34,7 +36,9 @@ const FEED_DEFS = [
   { id: 'market-ht', label: '1st Half', markets: MARKET_GROUPS.ht, variants: true },
   { id: 'market-team', label: 'Team Goals', markets: MARKET_GROUPS.team, variants: true },
   { id: 'market-combos', label: 'Combos', markets: MARKET_GROUPS.combos, variants: true },
-  { id: 'streaks', label: 'BetExplorer Streaks' },
+  { id: 'streaks-today', label: "Today's Eligible Streaks", streakWindow: 'today', maxLegs: STREAK_MAX_LEGS },
+  { id: 'streaks-long-week', label: 'Long Week Eligible Streaks', streakWindow: 'longWeek', maxLegs: STREAK_MAX_LEGS },
+  { id: 'streaks', label: 'All Eligible Streaks', streakWindow: 'all', maxLegs: STREAK_MAX_LEGS },
   { id: 'acca-safe', label: RISK_PROFILES.safe.label, profile: 'safe' },
   { id: 'acca-balanced', label: RISK_PROFILES.balanced.label, profile: 'balanced' },
   { id: 'acca-upside', label: RISK_PROFILES.upside.label, profile: 'upside' },
@@ -74,8 +78,8 @@ export function buildFeedCatalog(matches, { now = new Date() } = {}) {
     catalog[def.id] = {
       id: def.id,
       label: def.label,
-      maxLegs: MAX_LEGS,
-      legs: selectFeedLegs(upcoming, def, { today, now }),
+      maxLegs: def.maxLegs || MAX_LEGS,
+      legs: selectFeedLegs(def.streakWindow ? bookable : upcoming, def, { today, now }),
     };
   }
   return catalog;
@@ -96,7 +100,8 @@ export function selectFeedLegs(matches, def, { today, now } = {}) {
   }
 
   const rows = [];
-  const slate = def.id === 'streaks' ? (matches || []) : upcomingSlate(matches, today);
+  const streakFeed = Boolean(def.streakWindow || String(def.id || '').startsWith('streaks'));
+  const slate = streakFeed ? (matches || []) : upcomingSlate(matches, today);
   for (const match of slate) {
     if (def.id === 'locks') {
       if (!isLockCandidate(match, { today: slateDay(match, today), localDay })) continue;
@@ -104,9 +109,10 @@ export function selectFeedLegs(matches, def, { today, now } = {}) {
       if (leg) rows.push(leg);
       continue;
     }
-    if (def.id === 'streaks') {
+    if (streakFeed) {
       if (!match.streaks?.length) continue;
-      if (match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
+      if (!isEligibleStreak(match)) continue;
+      if (!inStreakDateWindow(match, def.streakWindow || 'all', now || new Date())) continue;
       const focus = streakFocus(match);
       const leg = legFromMarket(match, focus?.market, focus);
       if (leg) rows.push({ ...leg, streakScore: match.streakScore || 0 });
@@ -124,10 +130,10 @@ export function selectFeedLegs(matches, def, { today, now } = {}) {
     if (leg) rows.push(leg);
   }
 
-  if (def.id === 'streaks') {
+  if (streakFeed) {
     return uniqueEventLegs(rows)
       .sort((a, b) => (b.streakScore || 0) - (a.streakScore || 0) || (b.agreement || 0) - (a.agreement || 0) || a.kickoff.localeCompare(b.kickoff))
-      .slice(0, MAX_LEGS);
+      .slice(0, def.maxLegs || STREAK_MAX_LEGS);
   }
 
   return uniqueEventLegs(rows)
@@ -136,20 +142,7 @@ export function selectFeedLegs(matches, def, { today, now } = {}) {
 }
 
 function streakFocus(match) {
-  const pick = match.streakPick;
-  if (pick?.market && pick?.pick) {
-    const market = match.markets?.[pick.market] || {};
-    const liveOdds = match.selections?.[pick.market]?.outcomes?.[pick.pick]?.odds;
-    return {
-      ...market,
-      market: pick.market,
-      pick: pick.pick,
-      label: pick.label || market.label,
-      sportyOdds: Number(liveOdds) > 1 ? Number(liveOdds) : (market.pick === pick.pick ? market.sportyOdds : null),
-      booking: bookingSelection(match, pick.market, pick.pick),
-    };
-  }
-  return match.top;
+  return streakDnaFocus(match);
 }
 
 export function selectMarketVariantLegs(matches, def, variant = 'market', { today, now = new Date() } = {}) {
