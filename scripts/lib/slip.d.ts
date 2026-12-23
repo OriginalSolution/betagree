@@ -16,6 +16,7 @@ export type SlipLeg = {
   blendedPick: number | null;
   valueEdge: number | null;
   score: number;
+  booking?: { eventId: string; marketId: string; specifier: string | null; outcomeId: string } | null;
 };
 
 export type Slip = {

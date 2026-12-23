@@ -1,24 +1,14 @@
 import { matchFixture, clusterFixtures } from './match.mjs';
 import { applyVigGate, impliedFromOdds } from './odds.mjs';
+import { MARKETS, ODDS_KEYS as CATALOG_ODDS_KEYS } from './markets.mjs';
 
-export const ODDS_KEYS = [
-  'homeWin',
-  'draw',
-  'awayWin',
-  'over25',
-  'under25',
-  'bttsYes',
-  'bttsNo',
-  'dc1x',
-  'dcX2',
-  'dc12',
-];
+export const ODDS_KEYS = CATALOG_ODDS_KEYS;
 
 const MARKET_KEYS = {
-  '1x2': ['homeWin', 'draw', 'awayWin'],
-  ou25: ['over25', 'under25'],
-  btts: ['bttsYes', 'bttsNo'],
-  dc: ['dc1x', 'dcX2', 'dc12'],
+  '1x2': Object.values(MARKETS['1x2'].odds),
+  ou25: Object.values(MARKETS.ou25.odds),
+  btts: Object.values(MARKETS.btts.odds),
+  dc: Object.values(MARKETS.dc.odds),
 };
 
 const BOOKMAKER_ORDER = ['sportybet', 'espn', 'pinnacle'];
@@ -177,6 +167,8 @@ export function fillMatchOdds(match, { previousMatches = [], previousHistory = {
     odds,
     implied: impliedFromMatchOdds(odds, match.implied),
     oddsSources: sources,
+    selections: match.selections || match.sources?.sportybet?.selections || null,
+    outcomeIds: match.outcomeIds || match.sources?.sportybet?.outcomeIds || null,
     oddsMeta: {
       carriedForward,
       live: liveKeys.length > 0,

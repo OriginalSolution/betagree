@@ -1,4 +1,5 @@
 import { fetchJson, mapPool } from './http.mjs';
+import { outcomeForMarket, pickWins } from './markets.mjs';
 
 const LEAGUES = [
   'all', 'eng.1', 'eng.2', 'eng.3', 'eng.4', 'eng.league_cup', 'eng.fa',
@@ -61,7 +62,9 @@ export function gradeMarketPick(marketId, pick, score) {
     if (won == null) return null;
     return { outcome: home > away ? 'dc1x' : home < away ? 'dcX2' : 'draw', won };
   }
-  return null;
+  const won = pickWins(marketId, pick, score);
+  if (won == null) return null;
+  return { outcome: outcomeForMarket(marketId, score) || (won ? pick : 'miss'), won };
 }
 
 export function parseFinished(event) {

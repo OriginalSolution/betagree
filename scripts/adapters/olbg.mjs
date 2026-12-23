@@ -67,8 +67,18 @@ function applyOlbgMarket(row, marketName, selection, confidence) {
     };
   }
   if (/total goals/i.test(marketName)) {
+    if (/over 1\.5/i.test(selection)) row.markets.ou15 = { pick: 'over', probability: p, probs: { over: p, under: 1 - p } };
+    if (/under 1\.5/i.test(selection)) row.markets.ou15 = { pick: 'under', probability: p, probs: { over: 1 - p, under: p } };
     if (/over 2\.5/i.test(selection)) row.markets.ou25 = { pick: 'over', probability: p, probs: { over: p, under: 1 - p } };
     if (/under 2\.5/i.test(selection)) row.markets.ou25 = { pick: 'under', probability: p, probs: { over: 1 - p, under: p } };
+    if (/over 3\.5/i.test(selection)) row.markets.ou35 = { pick: 'over', probability: p, probs: { over: p, under: 1 - p } };
+    if (/under 3\.5/i.test(selection)) row.markets.ou35 = { pick: 'under', probability: p, probs: { over: 1 - p, under: p } };
+  }
+  if (/draw no bet/i.test(marketName)) {
+    const pick = mapTeamPick(row, selection);
+    if (pick === 'home' || pick === 'away') {
+      row.markets.dnb = { pick, probability: p, probs: pick === 'home' ? { home: p, away: 1 - p } : { home: 1 - p, away: p } };
+    }
   }
   if (/both teams/i.test(marketName)) {
     if (/yes/i.test(selection)) row.markets.btts = { pick: 'yes', probability: p, probs: { yes: p, no: 1 - p } };

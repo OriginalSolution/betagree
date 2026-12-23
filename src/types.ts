@@ -1,4 +1,26 @@
-export type MarketId = '1x2' | 'ou25' | 'btts';
+export type MarketId =
+  | '1x2'
+  | 'dc'
+  | 'dnb'
+  | 'ou15'
+  | 'ou25'
+  | 'ou35'
+  | 'btts'
+  | 'ht1x2'
+  | 'htdc'
+  | 'htou05'
+  | 'htou15'
+  | 'homeOu05'
+  | 'homeOu15'
+  | 'awayOu05'
+  | 'awayOu15'
+  | 'combo1x2Btts'
+  | 'comboOu25Btts'
+  | 'combo1x2Ou25'
+  | 'comboDcBtts'
+  | 'comboDcOu15'
+  | 'comboDcOu25';
+export type MarketFilter = 'all' | '1x2' | 'dc' | 'dnb' | 'ou15' | 'ou25' | 'ou35' | 'btts' | 'ht' | 'team' | 'combos';
 export type SourceCategory = 'bookmaker' | 'statistical model' | 'community' | 'editorial' | string;
 
 export type SourceHealth = {
@@ -37,13 +59,36 @@ export type MarketConsensus = {
   agreement: number | null;
   agreeing: number;
   sources: number;
-  blended: Record<string, number> | null;
+  blended?: Record<string, number> | null;
   blendedPick: number | null;
   sportyImplied: number | null;
   sportyOdds: number | null;
   valueEdge: number | null;
   positiveEdge: boolean;
+  booking?: SportySelection | null;
   breakdown: BreakdownRow[];
+};
+
+export type SportySelection = {
+  eventId: string;
+  marketId: string;
+  specifier: string | null;
+  outcomeId: string;
+};
+
+export type BookedFeed = {
+  id: string;
+  label: string;
+  code: string | null;
+  loadUrl: string | null;
+  region: string;
+  legCount: number;
+  combinedOdds: number | null;
+  legs: Array<Record<string, unknown>>;
+  bookedAt: string;
+  error?: string;
+  reused?: boolean;
+  stale?: boolean;
 };
 
 export type TrapSignal = {
@@ -109,6 +154,8 @@ export type MatchCard = {
   awayLogo?: string | null;
   form?: { home?: string | null; away?: string | null } | null;
   odds: Record<string, number | null | undefined>;
+  selections?: Record<string, { marketId: string; specifier: string | null; outcomes: Record<string, { outcomeId: string; odds: number | null }> }> | null;
+  outcomeIds?: Record<string, string> | null;
   oddsSources?: Record<string, string> | null;
   oddsMeta?: {
     carriedForward?: boolean;
@@ -202,5 +249,7 @@ export type ConsensusFeed = {
   chaosMatches?: number;
   steamConfirmed?: number;
   topValueEdge?: number | null;
+  bookedFeeds?: Record<string, BookedFeed>;
+  marketCoverage?: { total: number; counts: Record<string, number> };
   matches: MatchCard[];
 };

@@ -145,6 +145,18 @@ main { padding: 8px 0 20px; }
 .slip-leg, .leader-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; flex-wrap: wrap; }
 .leaderboard { display: grid; gap: 8px; margin: 8px 0 16px; }
 .leader-row em { color: #FACC15; font-style: normal; font-weight: 700; }
+.book-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 12px 0; padding: 12px 14px; border-radius: 14px; background: linear-gradient(160deg, #10261A, #0B1812 70%); border: 1px solid #22C55E55; }
+.book-bar span, .book-bar em { display: block; color: #8FA69A; font-size: 12px; }
+.book-bar b { font: 800 28px "Barlow Condensed", sans-serif; letter-spacing: 1px; }
+.book-bar a { text-decoration: none; }
+.market-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.market-pills .chip { padding: 6px 10px; font-size: 12px; }
+@media (max-width: 640px) {
+  .market-pills { display: grid; grid-template-columns: 1fr 1fr; }
+}
+.acca-books { display: grid; gap: 10px; margin: 8px 0 14px; }
+.acca-card { background: #0C1813; border: 1px solid #172A20; border-radius: 14px; padding: 12px; }
+.acca-card > b { display: block; margin-bottom: 4px; }
 
 @media (min-width: 980px) {
   .app { padding: 0 36px 92px; }
@@ -156,4 +168,5 @@ main { padding: 8px 0 20px; }
   .pe-banner { grid-template-columns: repeat(4, 1fr); }
   .pe-list { grid-template-columns: repeat(2, 1fr); }
   .kings-split { grid-template-columns: 1fr 1fr; }
+  .acca-books { grid-template-columns: repeat(3, 1fr); }
 }

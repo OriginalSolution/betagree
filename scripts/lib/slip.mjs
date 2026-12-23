@@ -108,6 +108,9 @@ function legFromMatch(match, profile) {
     blendedPick: useDc && dc.fair != null ? dc.fair : top.blendedPick,
     valueEdge: top.valueEdge,
     score: (top.agreement || 0) * 100 + (top.sources || 0) + edgeBoost * 40,
+    booking: useDc
+      ? (match.dcAlternative?.booking || match.markets?.dc?.booking || null)
+      : (match.markets?.[top.market]?.booking || match.top?.booking || null),
   };
 }
 

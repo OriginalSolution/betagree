@@ -56,11 +56,15 @@ export function marketsFromScore(homeGoals, awayGoals, probability = 0.58) {
   const away = Number(awayGoals);
   if (!Number.isFinite(home) || !Number.isFinite(away)) return {};
   const pick = home > away ? 'home' : home < away ? 'away' : 'draw';
-  return {
+  const markets = {
     '1x2': { pick, probability, predictedScore: `${home}-${away}` },
     ou25: { pick: home + away > 2.5 ? 'over' : 'under', probability },
+    ou15: { pick: home + away > 1.5 ? 'over' : 'under', probability },
+    ou35: { pick: home + away > 3.5 ? 'over' : 'under', probability },
     btts: { pick: home > 0 && away > 0 ? 'yes' : 'no', probability },
   };
+  if (home !== away) markets.dnb = { pick: home > away ? 'home' : 'away', probability };
+  return markets;
 }
 
 export function ou25FromPct(overPct) {

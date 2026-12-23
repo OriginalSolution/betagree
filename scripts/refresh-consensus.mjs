@@ -17,6 +17,8 @@ import {
 } from './lib/history.mjs';
 import { pullFinishedResults } from './lib/results.mjs';
 import { applyPricingEdge, normalizePricingEdgeFeed } from './lib/pricing-edge.mjs';
+import { bookFeeds } from './lib/sportybet-book.mjs';
+import { marketCoverage } from './lib/markets.mjs';
 
 const adapters = await loadRegistry();
 const baseWeights = registryWeights(adapters);
@@ -121,7 +123,15 @@ const built = matched
 const fetchedAt = new Date().toISOString();
 const oddsState = snapshotOdds(previousOdds && previousOdds.matches ? previousOdds : emptyOddsHistory(), built, fetchedAt);
 const signaled = oddsState.matches.map((match) => applyMatchSignals(match, { previousOdds: match.previousOdds }));
-const matches = applyPricingEdge(signaled, pricingEdgeFeed);
+const priced = applyPricingEdge(signaled, pricingEdgeFeed);
+const bookedFeeds = await bookFeeds(priced, {
+  region: results.sportybet?.region || 'gh',
+  previous: previousConsensus?.bookedFeeds || null,
+}).catch((error) => {
+  console.warn(`SportyBet feed booking skipped: ${error.message}`);
+  return previousConsensus?.bookedFeeds || {};
+});
+const matches = priced;
 
 accuracy.pending = mergePending(accuracy.pending, pendingFromMatches(matches), accuracy.gradedIds);
 const accuracyPublic = publicAccuracy(accuracy, adapters);
@@ -202,7 +212,9 @@ const feed = {
   chaosMatches,
   steamConfirmed,
   topValueEdge,
-  matches,
+  marketCoverage: marketCoverage(matches),
+  bookedFeeds,
+  matches: matches.map(slimPublicMatch),
 };
 
 if (!feed.matches.length) throw new Error('Consensus refresh produced no upcoming fixtures');
@@ -219,6 +231,12 @@ console.log(
 );
 console.log(
   `Odds coverage: 1X2 ${coverage.oneXtwo}/${coverage.total} (${coverage.oneXtwoPct}%), O/U 2.5 ${coverage.ou25}/${coverage.total} (${coverage.ou25Pct}%), BTTS ${coverage.btts}/${coverage.total} (${coverage.bttsPct}%), DC ${coverage.doubleChance}/${coverage.total} (${coverage.doubleChancePct}%)`,
+);
+console.log(
+  `Expanded markets: ${Object.entries(feed.marketCoverage?.counts || {}).map(([id, count]) => `${id} ${count}`).join(', ')}`,
+);
+console.log(
+  `Booked feeds: ${Object.values(bookedFeeds).filter((row) => row?.code).map((row) => `${row.id}=${row.code}/${row.legCount}`).join(', ') || 'none'}`,
 );
 console.log(
   `Sources ${liveSources.length}/${adapters.length} live, ${independentVoices} independent voices`,
@@ -253,10 +271,11 @@ function toPublicMatch(row, sourceWeights) {
     homeLogo: row.homeLogo || espn?.homeLogo || null,
     awayLogo: row.awayLogo || espn?.awayLogo || null,
     form: espn?.form || null,
-    odds: row.odds || {},
+    odds: roundOdds(row.odds || {}),
     oddsSources: row.oddsSources || null,
     oddsMeta: row.oddsMeta || null,
     outcomeIds: row.outcomeIds || row.sources?.sportybet?.outcomeIds || null,
+    selections: compactSelections(row.selections || row.sources?.sportybet?.selections || null),
     implied: row.implied || consensus.sportyImplied,
     vig1x2Pct: row.vig1x2Pct ?? row.sources?.sportybet?.vig1x2Pct ?? null,
     highVig: Boolean(row.highVig ?? row.sources?.sportybet?.highVig),
@@ -267,4 +286,60 @@ function toPublicMatch(row, sourceWeights) {
     markets: consensus.markets,
     top: consensus.top,
   });
+}
+
+function slimPublicMatch(match) {
+  const markets = {};
+  for (const [marketId, market] of Object.entries(match.markets || {})) {
+    if (!market?.pick) {
+      markets[marketId] = { market: marketId, pick: null, sources: 0, breakdown: [] };
+      continue;
+    }
+    markets[marketId] = market;
+  }
+  const topMarket = match.top?.market && markets[match.top.market] ? markets[match.top.market] : match.top;
+  const top = topMarket
+    ? {
+        market: topMarket.market,
+        pick: topMarket.pick,
+        label: topMarket.label,
+        agreement: topMarket.agreement,
+        agreeing: topMarket.agreeing,
+        sources: topMarket.sources,
+        blendedPick: topMarket.blendedPick,
+        sportyImplied: topMarket.sportyImplied,
+        sportyOdds: topMarket.sportyOdds,
+        valueEdge: topMarket.valueEdge,
+        positiveEdge: topMarket.positiveEdge,
+        booking: topMarket.booking || null,
+      }
+    : null;
+  const { selections, outcomeIds, oddsSources, fairImplied, implied, previousOdds, openingOdds, contributingSources, ...rest } = match;
+  return {
+    ...rest,
+    markets,
+    top,
+  };
+}
+
+function roundOdds(odds) {
+  return Object.fromEntries(Object.entries(odds || {}).map(([key, value]) => {
+    const n = Number(value);
+    return [key, Number.isFinite(n) ? Math.round(n * 100) / 100 : value];
+  }));
+}
+
+function compactSelections(selections) {
+  if (!selections) return null;
+  return Object.fromEntries(Object.entries(selections).map(([marketId, row]) => [
+    marketId,
+    {
+      marketId: row.marketId,
+      specifier: row.specifier ?? null,
+      outcomes: Object.fromEntries(Object.entries(row.outcomes || {}).map(([pick, outcome]) => [
+        pick,
+        { outcomeId: outcome.outcomeId, odds: outcome.odds },
+      ])),
+    },
+  ]));
 }

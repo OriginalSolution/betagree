@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "refresh": "node scripts/refresh-consensus.mjs",
     "refresh:pricing-edge": "python3 scripts/betex/publish.py --out public/data/pricing-edge.json --keep-existing",
-    "test": "node --test scripts/lib/pipeline.test.mjs scripts/lib/signals.test.mjs scripts/lib/board.test.mjs scripts/lib/pricing-edge.test.mjs && python3 scripts/betex/test_pipeline.py"
+    "test": "node --test scripts/lib/pipeline.test.mjs scripts/lib/signals.test.mjs scripts/lib/board.test.mjs scripts/lib/pricing-edge.test.mjs scripts/lib/markets.test.mjs && python3 scripts/betex/test_pipeline.py"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.4",
