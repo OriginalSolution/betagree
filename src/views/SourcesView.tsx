@@ -27,7 +27,7 @@ export default function SourcesView({ feed }: { feed: ConsensusFeed }) {
           <article key={id} className="leader-row">
             <b>{source.graded ? `#${index + 1} ` : ''}{source.name}</b>
             <span>{source.graded ? `${source.graded} graded · ${Math.round((source.hitRate || 0) * 100)}% hit` : 'Tracking — awaiting finished results'}</span>
-            <em>Weight {(source.weight ?? 1).toFixed(2)}</em>
+            <em className="weight-badge">{source.graded && source.graded >= 15 ? 'Auto' : 'Base'} {(source.weight ?? 1).toFixed(2)}</em>
           </article>
         ))}
       </div>
@@ -39,7 +39,7 @@ export default function SourcesView({ feed }: { feed: ConsensusFeed }) {
             <dl>
               <div><dt>Status</dt><dd className={source.ok ? 'ok' : 'bad'}>{source.ok ? 'Live' : 'Unavailable'}</dd></div>
               <div><dt>Fixtures</dt><dd>{source.ok ? source.count : '—'}</dd></div>
-              <div><dt>Weight</dt><dd>{(source.weight ?? 1).toFixed(2)}</dd></div>
+              <div><dt>Weight</dt><dd>{source.graded && source.graded >= 15 ? 'Auto ' : 'Base '}{(source.weight ?? 1).toFixed(2)}</dd></div>
               <div><dt>Record</dt><dd>{source.graded ? `${Math.round((source.hitRate || 0) * 100)}% · ${source.graded}` : 'Tracking'}</dd></div>
             </dl>
           </article>

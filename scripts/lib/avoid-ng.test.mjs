@@ -46,13 +46,30 @@ test('detects BTTS No / NG combo picks', () => {
   assert.equal(isNgPick({ market: '1x2', pick: 'home', label: 'Home win' }), false);
 });
 
+test('BTTS market view and booking select BTTS Yes only', () => {
+  const match = ngMatch();
+  const catalog = buildFeedCatalog([match], { now: new Date('2026-12-23T00:00:00.000Z') });
+  for (const [id, feed] of Object.entries(catalog)) {
+    const groups = feed?.variants ? Object.values(feed.variants) : [feed];
+    for (const group of groups) {
+      for (const leg of group?.legs || []) {
+        assert.equal(isNgPick(leg), false, `${id} booked an NG leg`);
+        if (id === 'market-btts' || String(id).startsWith('market-btts')) {
+          assert.equal(leg.pick, 'yes');
+        }
+      }
+    }
+  }
+});
+
 test('best-pick and multi-market selection avoid BTTS No when another market exists', () => {
   const match = ngMatch();
   const preferred = preferredBestMarket(match);
   assert.ok(preferred);
-  assert.notEqual(preferred.market, 'btts');
+  assert.equal(isNgPick(preferred), false);
   assert.notEqual(preferred.pick, 'no');
-  assert.equal(applyPreferredTop(match).top.market, preferred.market);
+  if (preferred.market === 'btts') assert.equal(preferred.pick, 'yes');
+  assert.equal(applyPreferredTop(match).top.pick, preferred.pick);
 
   const catalog = buildFeedCatalog([match], { now: new Date('2026-12-23T00:00:00.000Z') });
   for (const variant of Object.values(catalog.full.variants || { market: catalog.full })) {
@@ -68,7 +85,14 @@ test('best-pick and multi-market selection avoid BTTS No when another market exi
   }
 
   const bttsFeed = catalog['market-btts'];
-  assert.ok((bttsFeed?.legs || []).some((leg) => leg.market === 'btts' && leg.pick === 'no'));
+  assert.ok((bttsFeed?.legs || []).length >= 1);
+  for (const variant of Object.values(bttsFeed?.variants || { market: bttsFeed })) {
+    for (const leg of variant.legs || []) {
+      assert.equal(leg.market, 'btts');
+      assert.equal(leg.pick, 'yes');
+      assert.equal(isNgPick(leg), false);
+    }
+  }
 
   const comboMatch = {
     ...match,

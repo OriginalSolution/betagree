@@ -61,12 +61,20 @@ export function slipTotals(legs: SlipLeg[]) {
 export function slipShareText(legs: SlipLeg[], extra?: string | null) {
   const { total } = slipTotals(legs);
   return [
-    'BetAgree slip',
-    ...legs.map((row) => `${row.pick} · ${row.marketLabel} · ${row.home} vs ${row.away} ${row.odds.toFixed(2)}`),
+    'BetAgree custom slip',
+    ...legs.map((row) => `${row.home} vs ${row.away} · ${row.marketLabel} · ${row.pick} @ ${row.odds.toFixed(2)}`),
     `Total odds ${legs.length ? total.toFixed(2) : '0.00'}`,
     extra || null,
     'https://betagree.com',
   ].filter(Boolean).join('\n');
+}
+
+export function telegramShareUrl(text: string) {
+  return `https://t.me/share/url?url=${encodeURIComponent('https://betagree.com')}&text=${encodeURIComponent(text)}`;
+}
+
+export function whatsappShareUrl(text: string) {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
 
 export function sportyLegList(legs: SlipLeg[]) {

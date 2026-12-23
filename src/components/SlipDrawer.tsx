@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { BookedFeed, BookVariantId } from '../types';
 import { clock } from '../lib/format';
-import { bookSportyBet, matchBookedCode, resolveBookedFeed } from '../lib/booking';
-import { slipShareText, slipTotals, sportyLegList, type SlipLeg } from '../slip';
+import { bookSportyBet, closestBookedCode, resolveBookedFeed, sportyShareUrl } from '../lib/booking';
+import { slipShareText, slipTotals, sportyLegList, telegramShareUrl, whatsappShareUrl, type SlipLeg } from '../slip';
+import { feedback } from '../lib/feedback';
 import BookingBar from './BookingBar';
 
 export default function SlipDrawer({
@@ -30,10 +31,10 @@ export default function SlipDrawer({
   const totals = slipTotals(legs);
   const money = legs.length ? totals.total.toFixed(2) : '0.00';
   const pays = (parseFloat(stake) || 0) * (legs.length ? totals.total : 0);
-  const matched = useMemo(() => matchBookedCode(bookedFeeds, legs), [bookedFeeds, legs]);
+  const matched = useMemo(() => closestBookedCode(bookedFeeds, legs), [bookedFeeds, legs]);
   const fallbackFeed = bookedFeeds?.[marketFeedId] || bookedFeeds?.full;
   const fallback = resolveBookedFeed(fallbackFeed, 'market');
-  const share = 'https://wa.me/?text=' + encodeURIComponent(slipShareText(legs, liveCode?.code || matched?.code ? `SportyBet code ${liveCode?.code || matched?.code}` : null));
+  const summary = slipShareText(legs, liveCode?.code || matched?.feed.code ? `SportyBet code ${liveCode?.code || matched?.feed.code}` : null);
 
   async function book() {
     setBooking(true);
@@ -41,6 +42,7 @@ export default function SlipDrawer({
     try {
       const result = await bookSportyBet(legs);
       setLiveCode(result);
+      feedback('whistle', [18, 40, 18]);
     } catch (error) {
       setLiveCode(null);
       setBookError(error instanceof Error ? error.message : 'SportyBet booking is unavailable from this browser.');
@@ -70,33 +72,42 @@ export default function SlipDrawer({
         <div className="row"><label htmlFor="stake">Stake (GHS)</label><input id="stake" inputMode="decimal" value={stake} onChange={(event) => setStake(event.target.value.replace(/[^0-9.]/g, ''))} /></div>
         <div className="row"><span>Pays</span><strong>GHS {pays.toFixed(2)}</strong></div>
         <div className="row"><span>Chance they all win</span><strong>{legs.length ? Math.round(totals.chance * 100) + '%' : '0%'}</strong></div>
-        {!!legs.length && <a className="share" href={share} target="_blank" rel="noopener">Share on WhatsApp</a>}
         {!!legs.length && (
-          <button className="share book" type="button" onClick={book} disabled={booking}>
-            {booking ? 'Booking…' : 'Book on SportyBet GH'}
+          <button className="share book custom-book" type="button" onClick={book} disabled={booking}>
+            {booking ? 'Booking custom slip…' : 'Book Custom Slip on SportyBet GH'}
           </button>
         )}
         {liveCode && (
           <div className="book-fallback">
             <p>Live SportyBet code <b>{liveCode.code}</b></p>
             <div className="book-actions">
-              <button className="chip on" type="button" onClick={() => onCopy(liveCode.code, 'Booking code copied')}>Copy Code</button>
+              <button className="chip on" type="button" onClick={() => { feedback('click', 12); onCopy(liveCode.code, 'Booking code copied'); }}>Copy Code</button>
               <a className="chip on" href={liveCode.loadUrl} target="_blank" rel="noreferrer">Open in SportyBet GH</a>
             </div>
           </div>
         )}
         {!!legs.length && !liveCode && (
           <div className="book-fallback">
-            {bookError && <p className="baseline">{bookError} Use a matching pre-booked code or copy the leg list.</p>}
-            {matched?.code && (
+            {bookError && <p className="baseline">{bookError} Closest real pre-booked code and a copyable slip stay available.</p>}
+            {matched?.feed.code && (
               <>
-                <p>Matching pre-booked code <b>{matched.code}</b> covers these picks.</p>
+                <p>
+                  Closest pre-booked code <b>{matched.feed.code}</b>
+                  <span className="badge overlap-badge">{matched.hits}/{matched.total} legs overlap</span>
+                </p>
                 <div className="book-actions">
-                  <button className="chip on" type="button" onClick={() => onCopy(matched.code || '', 'Booking code copied')}>Copy Code</button>
-                  {matched.loadUrl && <a className="chip on" href={matched.loadUrl} target="_blank" rel="noreferrer">Open in SportyBet GH</a>}
+                  <button className="chip on" type="button" onClick={() => { feedback('click', 12); onCopy(matched.feed.code || '', 'Booking code copied'); }}>Copy Code</button>
+                  <a className="chip on" href={matched.feed.loadUrl || sportyShareUrl(matched.feed.code)} target="_blank" rel="noreferrer">Open in SportyBet GH</a>
                 </div>
               </>
             )}
+            <p>Custom slip summary</p>
+            <pre className="leg-list">{summary}</pre>
+            <div className="book-actions">
+              <button className="chip" type="button" onClick={() => { feedback('click', 12); onCopy(summary, 'Custom slip summary copied'); }}>Copy Custom Slip Summary</button>
+              <a className="chip" href={whatsappShareUrl(summary)} target="_blank" rel="noopener">Share to WhatsApp</a>
+              <a className="chip" href={telegramShareUrl(summary)} target="_blank" rel="noopener">Share to Telegram</a>
+            </div>
             <p>Copyable SportyBet leg list</p>
             <pre className="leg-list">{sportyLegList(legs)}</pre>
             <button className="chip" type="button" onClick={() => onCopy(sportyLegList(legs), 'Leg list copied')}>Copy leg list</button>

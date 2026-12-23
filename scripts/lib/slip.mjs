@@ -115,7 +115,7 @@ function legFromMatch(match, profile) {
     score: (top.agreement || 0) * 100 + (top.sources || 0) + edgeBoost * 40,
     booking: useDc
       ? (match.dcAlternative?.booking || match.markets?.dc?.booking || null)
-      : (match.markets?.[top.market]?.booking || match.top?.booking || null),
+      : (top.booking || (match.markets?.[top.market]?.pick === top.pick ? match.markets?.[top.market]?.booking : null) || match.top?.booking || null),
   };
 }
 

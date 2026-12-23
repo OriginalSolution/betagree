@@ -6,7 +6,7 @@ import { isLockCandidate } from './locks.mjs';
 import { inStreakDateWindow, isEligibleStreak, streakFocus as streakDnaFocus } from './streak-dna.mjs';
 import { isSrlMatch, rejectSrlLegs, rejectSrlMatches } from './srl.mjs';
 import { isHighOddsTrap, isVerifiedHighOddsValue } from './high-odds-investigator.mjs';
-import { filterNgCandidates, preferredBestMarket } from './avoid-ng.mjs';
+import { bttsYesMarket, filterNgCandidates, isNgPick, preferredBestMarket } from './avoid-ng.mjs';
 
 export const BOOK_REGION = 'gh';
 export const MAX_LEGS = 40;
@@ -181,8 +181,9 @@ export function selectFeedLegs(matches, def, { today, now } = {}) {
       if (!isEligibleStreak(match)) continue;
       if (!inStreakDateWindow(match, def.streakWindow || 'all', now || new Date())) continue;
       const focus = streakFocus(match);
+      if (isNgPick(focus)) continue;
       const leg = legFromMarket(match, focus?.market, focus);
-      if (leg) rows.push({ ...leg, streakScore: match.streakScore || 0 });
+      if (leg && !isNgPick(leg)) rows.push({ ...leg, streakScore: match.streakScore || 0 });
       continue;
     }
     if (def.id === 'steam' && !match.steam?.confirmed) continue;
@@ -542,8 +543,7 @@ function collectMarketPool(matches, def, variant) {
   for (const match of matches || []) {
     if (isSrlMatch(match)) continue;
     if (isHighOddsTrap(match) || match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
-    const allowNg = def.market === 'btts';
-    const candidates = filterNgCandidates(marketCandidates(match, def), { allowNg });
+    const candidates = filterNgCandidates(marketCandidates(match, def));
     const chosen = pickCandidate(candidates, variant);
     if (chosen) rows.push(chosen);
   }
@@ -558,7 +558,7 @@ function marketCandidates(match, def) {
   }
   const marketIds = def.market ? [def.market] : def.markets || [];
   return marketIds
-    .map((marketId) => legFromMarket(match, marketId, match.markets?.[marketId]))
+    .map((marketId) => legFromMarket(match, marketId, marketId === 'btts' ? bttsYesMarket(match) : match.markets?.[marketId]))
     .filter(Boolean);
 }
 
@@ -683,8 +683,8 @@ function bestMarket(match, marketIds) {
     .map((marketId) => match.markets?.[marketId])
     .filter((market) => market?.pick)
     .sort((a, b) => (b.sources || 0) - (a.sources || 0) || (b.agreement || 0) - (a.agreement || 0) || (b.valueEdge || 0) - (a.valueEdge || 0));
-  const allowNg = marketIds.length === 1 && marketIds[0] === 'btts';
-  return filterNgCandidates(ranked, { allowNg })[0] || null;
+  if (marketIds.length === 1 && marketIds[0] === 'btts') return bttsYesMarket(match);
+  return filterNgCandidates(ranked)[0] || null;
 }
 
 function legFromMarket(match, marketId, market) {

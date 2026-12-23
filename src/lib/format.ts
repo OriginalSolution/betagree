@@ -38,10 +38,26 @@ export function localDay(date: Date) {
 }
 
 export function shortName(name: string, max = 12) {
-  const text = String(name || '').trim();
+  const text = String(name || '').trim().replace(/\s+/g, ' ');
+  if (!text) return '';
   if (text.length <= max) return text;
-  const first = text.split(/\s+/)[0];
-  return first.length <= max ? first : text.slice(0, max - 1) + '…';
+  const parts = text.split(' ');
+  let candidate = parts[0] || text;
+  if (candidate.replace(/-/g, '').length <= 3 && parts[1]) candidate = `${parts[0]} ${parts[1]}`;
+  for (let i = candidate.split(' ').length; i < parts.length; i++) {
+    const next = `${candidate} ${parts[i]}`;
+    if (next.length <= max) candidate = next;
+    else break;
+  }
+  if (candidate.length <= max && candidate.replace(/-/g, '').length > 3) return candidate;
+  if (parts[0].includes('-')) {
+    const bits = parts[0].split('-').filter(Boolean);
+    if (bits[0]?.length <= 3 && bits[1]) {
+      const pair = `${bits[0]}-${bits[1]}`;
+      if (pair.length <= max) return pair;
+    }
+  }
+  return `${text.slice(0, Math.max(1, max - 1))}…`;
 }
 
 export function hashColour(seed: string) {
