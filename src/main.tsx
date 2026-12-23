@@ -8,8 +8,8 @@ import type { BookedFeed, ConsensusFeed, MarketConsensus, MarketFilter, MarketId
 import './styles.css';
 
 type DateFilter = 'today' | 'tomorrow' | 'all';
-type Tab = 'today' | 'tomorrow' | 'value' | 'betex' | 'betkings' | 'slip' | 'skip' | 'sources' | 'results';
-type FeedChip = 'all' | 'trap' | 'steam' | 'top';
+type Tab = 'today' | 'tomorrow' | 'value' | 'streaks' | 'betex' | 'betkings' | 'slip' | 'skip' | 'sources' | 'results';
+type FeedChip = 'all' | 'trap' | 'steam' | 'top' | 'streaks';
 
 const MARKET_FILTERS: { id: MarketFilter; label: string }[] = [
   { id: 'all', label: 'All / Top Locks' },
@@ -127,19 +127,21 @@ function App() {
     const today = localDay(now);
     const tomorrow = localDay(new Date(now.getTime() + 86400000));
     const skipMode = tab === 'skip';
+    const streakMode = tab === 'streaks' || chip === 'streaks';
     const rows = matches.filter((match) => {
       const haystack = `${match.home} ${match.away} ${match.league}`.toLowerCase();
       if (query && !haystack.includes(query.toLowerCase())) return false;
       if (league !== 'all' && match.league !== league) return false;
       const kickoffDay = localDay(new Date(match.kickoff));
-      const ignoreDate = skipMode || chip === 'trap' || chip === 'steam';
+      const ignoreDate = skipMode || streakMode || chip === 'trap' || chip === 'steam';
       if (!ignoreDate && date === 'today' && kickoffDay !== today) return false;
       if (!ignoreDate && date === 'tomorrow' && kickoffDay !== tomorrow) return false;
-      const focus = marketView(match, market);
+      const focus = streakMode ? streakMarketView(match) : marketView(match, market);
       if (!focus?.pick) return false;
       if (minAgreement > 0 && ((focus.sources || 0) < 2 || (focus.agreement || 0) * 100 < minAgreement)) return false;
       if (valueOnly && !hasPositiveEdge(focus)) return false;
       if (skipMode && !match.chaos?.high) return false;
+      if (streakMode && !(match.streaks || []).length) return false;
       if (chip === 'trap' && !match.trap?.alert) return false;
       if (chip === 'steam' && !match.steam?.confirmed) return false;
       if (chip === 'top' && topModelsReady && !topModelAgreement(match, focus, feed?.topModelIds || [])) return false;
@@ -147,6 +149,11 @@ function App() {
     });
     return rows.sort((a, b) => {
       if (skipMode) return (b.chaos?.score || 0) - (a.chaos?.score || 0) || a.kickoff.localeCompare(b.kickoff);
+      if (streakMode) {
+        const left = streakMarketView(a);
+        const right = streakMarketView(b);
+        return (b.streakScore || 0) - (a.streakScore || 0) || (right?.agreement || 0) - (left?.agreement || 0) || a.kickoff.localeCompare(b.kickoff);
+      }
       const left = marketView(a, market);
       const right = marketView(b, market);
       if (valueOnly) return (right?.valueEdge || -99) - (left?.valueEdge || -99);
@@ -171,6 +178,7 @@ function App() {
     if (next === 'today') { setDate('today'); setValueOnly(false); }
     if (next === 'tomorrow') { setDate('tomorrow'); setValueOnly(false); }
     if (next === 'value') { setDate('all'); setValueOnly(true); }
+    if (next === 'streaks') { setDate('all'); setValueOnly(false); setChip('all'); setMarket('all'); }
     if (next === 'skip') { setDate('all'); setValueOnly(false); setChip('all'); }
   }
 
@@ -197,6 +205,7 @@ function App() {
           <button className={tab === 'today' ? 'on' : ''} onClick={() => openTab('today')}>Today</button>
           <button className={tab === 'tomorrow' ? 'on' : ''} onClick={() => openTab('tomorrow')}>Tomorrow</button>
           <button className={tab === 'value' ? 'on' : ''} onClick={() => openTab('value')}>Value Edge</button>
+          <button className={tab === 'streaks' ? 'on' : ''} onClick={() => openTab('streaks')}>Streaks</button>
           <button className={tab === 'betex' ? 'on' : ''} onClick={() => openTab('betex')}>BetEX Picks</button>
           <button className={tab === 'betkings' ? 'on' : ''} onClick={() => openTab('betkings')}>BetKings</button>
           <button className={tab === 'slip' ? 'on' : ''} onClick={() => openTab('slip')}>Slip</button>
@@ -235,6 +244,16 @@ function App() {
               </div>
             )}
 
+            {tab === 'streaks' && (
+              <>
+                <div className="sec-h">
+                  <h2>BetExplorer <em>Streaks</em></h2>
+                  <span>Winning, unbeaten, and goals streaks matched onto the live board</span>
+                </div>
+                <BookingBar feed={feed.bookedFeeds?.streaks} onCopy={copyText} />
+              </>
+            )}
+
             <div className="chips">
               <span className="lbl">{tab === 'skip' ? 'Chaos Feed' : 'Match Feed'}</span>
               {MARKET_FILTERS.map((row) => (
@@ -251,6 +270,7 @@ function App() {
               <button className={chip === 'trap' ? 'chip trap on' : 'chip trap'} onClick={() => setChip(chip === 'trap' ? 'all' : 'trap')}>Trap Alert</button>
               <button className={chip === 'steam' ? 'chip steam on' : 'chip steam'} onClick={() => setChip(chip === 'steam' ? 'all' : 'steam')}>Steam Confirmed</button>
               <button className={chip === 'top' ? 'chip y on' : 'chip y'} onClick={() => setChip(chip === 'top' ? 'all' : 'top')}>Top Models Only</button>
+              <button className={chip === 'streaks' || tab === 'streaks' ? 'chip y on' : 'chip y'} onClick={() => setChip(chip === 'streaks' ? 'all' : 'streaks')}>Streaks</button>
               <label className="search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search teams" /></label>
               <select value={league} onChange={(event) => setLeague(event.target.value)}>
                 {leagues.map((name) => <option key={name} value={name}>{name === 'all' ? 'All leagues' : name}</option>)}
@@ -262,7 +282,7 @@ function App() {
             {chip === 'top' && !topModelsReady && <p className="baseline">Collecting baseline — Top Models Only unlocks after sources accumulate graded results.</p>}
             {chip === 'steam' && feed.history?.odds !== 'collecting' && <p className="baseline">Steam Confirmed appears only after SportyBet odds shorten meaningfully in the consensus direction.</p>}
 
-            <BookingBar feed={feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]} onCopy={copyText} />
+            {tab !== 'streaks' && <BookingBar feed={feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]} onCopy={copyText} />}
             <p className="count">{visible.length} {visible.length === 1 ? 'match' : 'matches'}</p>
             {!visible.length && <div className="empty">{emptyFeedMessage(tab, chip)}</div>}
             <section className="feed">
@@ -274,6 +294,7 @@ function App() {
                   open={expanded === match.id}
                   onToggle={() => setExpanded(expanded === match.id ? null : match.id)}
                   booked={feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]}
+                  streakMode={tab === 'streaks' || chip === 'streaks'}
                   onCopy={() => copyText(matchShareText(match, market, feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]), 'Pick copied')}
                 />
               ))}
@@ -434,8 +455,8 @@ function LockCard({ match, rank, gold }: { match: MatchCard; rank: number; gold?
   );
 }
 
-function FeedCard({ match, market, booked, open, onToggle, onCopy }: { match: MatchCard; market: MarketFilter; booked?: BookedFeed | null; open: boolean; onToggle: () => void; onCopy: () => void }) {
-  const focus = match.trap?.alert && market === 'all' ? match.markets['1x2'] : marketView(match, market);
+function FeedCard({ match, market, booked, open, onToggle, onCopy, streakMode }: { match: MatchCard; market: MarketFilter; booked?: BookedFeed | null; open: boolean; onToggle: () => void; onCopy: () => void; streakMode?: boolean }) {
+  const focus = streakMode ? streakMarketView(match) : match.trap?.alert && market === 'all' ? match.markets['1x2'] : marketView(match, market);
   const [cardMarket, setCardMarket] = useState<MarketId | null>(null);
   const [showAllMarkets, setShowAllMarkets] = useState(false);
   const detail = cardMarket ? match.markets[cardMarket] : focus;
@@ -525,9 +546,11 @@ function BookingBar({ feed, onCopy }: { feed?: BookedFeed | null; onCopy: (text:
 
 function Badges({ match }: { match: MatchCard }) {
   const flags = match.pricingEdge?.flags;
-  if (!match.trap?.alert && !match.steam?.confirmed && !match.chaos?.high && !match.highVig && !match.betKings && !flags?.counter && !flags?.vetoed && !flags?.confirmed && !flags?.cupRotation) return null;
+  const streaks = (match.streaks || []).slice(0, 2);
+  if (!streaks.length && !match.trap?.alert && !match.steam?.confirmed && !match.chaos?.high && !match.highVig && !match.betKings && !flags?.counter && !flags?.vetoed && !flags?.confirmed && !flags?.cupRotation) return null;
   return (
     <div className="badges">
+      {streaks.map((row) => <span className="badge streak" key={`${row.team}-${row.type}-${row.count}`}>{row.label}</span>)}
       {match.betKings && <span className="badge kings">BetKings</span>}
       {match.highVig && <span className="badge vig">High Vig &gt;9.5%</span>}
       {flags?.counter && <span className="badge counter">Counter-Edge</span>}
@@ -618,7 +641,18 @@ function marketView(match: MatchCard, market: MarketFilter) {
     .sort((a, b) => (b.sources || 0) - (a.sources || 0) || (b.agreement || 0) - (a.agreement || 0))[0] || match.markets[ids[0]];
 }
 
+function streakMarketView(match: MatchCard) {
+  const pick = match.streakPick;
+  if (pick?.market && match.markets[pick.market as MarketId]?.pick) {
+    const market = match.markets[pick.market as MarketId];
+    if (market.pick === pick.pick) return market;
+    return { ...market, pick: pick.pick, label: pick.label || market.label };
+  }
+  return (match.top?.market && match.markets[match.top.market]) || match.top;
+}
+
 function currentFeedId(tab: Tab, market: MarketFilter, valueOnly: boolean, chip: FeedChip) {
+  if (tab === 'streaks' || chip === 'streaks') return 'streaks';
   if (chip === 'steam') return 'steam';
   if (tab === 'value' || valueOnly) return 'value';
   if (market === 'all') return tab === 'today' ? 'full' : 'full';
@@ -635,6 +669,7 @@ function localDay(date: Date) { return `${date.getFullYear()}-${date.getMonth()}
 function hasPositiveEdge(market?: MarketConsensus | null) { return Boolean(market && market.sources >= 2 && (market.valueEdge || 0) >= 0.01); }
 function emptyFeedMessage(tab: Tab, chip: FeedChip) {
   if (tab === 'skip') return 'No high-chaos matches in the current feed.';
+  if (tab === 'streaks' || chip === 'streaks') return 'No BetExplorer streak matches are on the current board.';
   if (chip === 'trap') return 'No Trap Alert matches in the current feed.';
   if (chip === 'steam') return 'No Steam Confirmed matches yet. Odds moves are tracked, and the badge appears only after a meaningful drop in the consensus direction.';
   return 'No matches fit these filters.';

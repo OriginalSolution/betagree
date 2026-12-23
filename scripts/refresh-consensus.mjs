@@ -285,6 +285,9 @@ function toPublicMatch(row, sourceWeights) {
     contributingSources: Object.keys(row.sources),
     markets: consensus.markets,
     top: consensus.top,
+    streaks: row.sources?.betexplorer_streaks?.streaks || [],
+    streakScore: row.sources?.betexplorer_streaks?.streakScore || 0,
+    streakPick: row.sources?.betexplorer_streaks?.streakPick || null,
   });
 }
 
