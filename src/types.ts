@@ -79,7 +79,7 @@ export type SportySelection = {
   outcomeId: string;
 };
 
-export type BookVariantId = 'market' | 'oddsAsc' | 'oddsDesc' | 'confidence' | 'kickoff';
+export type BookVariantId = 'market' | 'oddsAsc' | 'oddsDesc' | 'confidence' | 'kickoff' | 'safe' | 'balanced' | 'value';
 
 export type BookedFeed = {
   id: string;

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import type { BookedFeed, BookVariantId, ConsensusFeed, MarketConsensus, MarketFilter, MarketId, MatchCard } from '../types';
-import { CARD_MARKETS, MARKET_FILTERS } from '../lib/markets';
+import { CARD_MARKETS, MARKET_FILTERS, marketFeedId, marketFeedLabel } from '../lib/markets';
 import { formatEdge, kickoffLabel, localDay, pct, pctRate } from '../lib/format';
 import { marketView, matchToLeg } from '../lib/targets';
 import type { SlipLeg } from '../slip';
@@ -73,7 +73,8 @@ export default function BoardView({
   useEffect(() => { setVisibleCount(24); }, [query, league, date, market, chip]);
   useEffect(() => { setBookVariant('market'); }, [market, chip]);
 
-  const feedId = chip === 'steam' ? 'steam' : chip === 'value' ? 'value' : market === 'all' ? 'full' : `market-${market}`;
+  const selectedFeedId = marketFeedId(market);
+  const feedId = chip === 'steam' ? 'steam' : chip === 'value' ? 'value' : selectedFeedId;
   const showVariants = feedId === 'full' || feedId.startsWith('market-');
 
   return (
@@ -90,10 +91,24 @@ export default function BoardView({
           </section>
         </>
       )}
-      <div className="chips">
+      <div className="chips market-chips">
         {MARKET_FILTERS.map((row) => (
           <button key={row.id} type="button" className={market === row.id ? 'chip on' : 'chip'} onClick={() => setMarket(row.id)}>{row.label}</button>
         ))}
+      </div>
+      <div className="book-market-card">
+        <div className="sec-h">
+          <h2>Book <em>{marketFeedLabel(market)}</em></h2>
+          <span>Confidence, odds, kickoff, Safe, Balanced, Value, and Market slips</span>
+        </div>
+        <BookingBar
+          feed={feed.bookedFeeds?.[selectedFeedId]}
+          variant={bookVariant}
+          onVariant={setBookVariant}
+          onCopy={onCopy}
+        />
+      </div>
+      <div className="chips">
         <button type="button" className={chip === 'safe' ? 'chip y on' : 'chip y'} onClick={() => setChip(chip === 'safe' ? 'all' : 'safe')}>Safe</button>
         <button type="button" className={chip === 'value' ? 'chip y on' : 'chip y'} onClick={() => setChip(chip === 'value' ? 'all' : 'value')}>Value</button>
         <button type="button" className={chip === 'trap' ? 'chip trap on' : 'chip trap'} onClick={() => setChip(chip === 'trap' ? 'all' : 'trap')}>Trap</button>
@@ -111,7 +126,9 @@ export default function BoardView({
         <span className="legend"><i className="agree" />agrees <i className="dissent" />dissents</span>
       </div>
       {chip === 'top' && !topModelsReady && <p className="baseline">Collecting baseline — Top Models Only unlocks after sources accumulate graded results.</p>}
-      <BookingBar feed={feed.bookedFeeds?.[feedId]} variant={bookVariant} onVariant={showVariants ? setBookVariant : undefined} onCopy={onCopy} />
+      {feedId !== selectedFeedId && (
+        <BookingBar feed={feed.bookedFeeds?.[feedId]} variant={bookVariant} onVariant={showVariants ? setBookVariant : undefined} onCopy={onCopy} />
+      )}
       {!visible.length && <div className="empty">No matches fit these filters.</div>}
       <section className="feed">
         {visible.slice(0, visibleCount).map((match) => (

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { MarketFilter } from '../types';
-import { MARKET_FILTERS } from '../lib/markets';
+import type { BookedFeed, BookVariantId, MarketFilter } from '../types';
+import { MARKET_FILTERS, marketFeedId, marketFeedLabel } from '../lib/markets';
+import { resolveBookedFeed } from '../lib/booking';
 import type { ShootPool, ShootTarget } from '../lib/targets';
+import MarketBookSheet from '../components/MarketBookSheet';
 import { mountShootout, type ShootoutEngine, type ShootoutInfo } from './engine';
 
 const POOLS: { id: ShootPool; label: string }[] = [
@@ -16,20 +18,24 @@ export default function ShootoutView({
   targets,
   slipIds,
   lastId,
+  bookedFeeds,
   onPool,
   onMarket,
   onScore,
   onUndo,
+  onCopy,
 }: {
   pool: ShootPool;
   market: MarketFilter;
   targets: ShootTarget[];
   slipIds: string[];
   lastId: string | null;
+  bookedFeeds?: Record<string, BookedFeed>;
   onPool: (pool: ShootPool) => void;
   onMarket: (market: MarketFilter) => void;
   onScore: (target: ShootTarget) => void;
   onUndo: () => void;
+  onCopy: (text: string, ok: string) => void;
 }) {
   const sceneRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -41,6 +47,12 @@ export default function ShootoutView({
   lastRef.current = lastId;
   scoreRef.current = onScore;
   const [info, setInfo] = useState<ShootoutInfo>({ title: 'Swipe the ball at a pick', text: 'Short swipe for the bottom row, long swipe for the top. Score and it goes on your slip.', canUndo: false });
+  const [bookOpen, setBookOpen] = useState(false);
+  const [bookVariant, setBookVariant] = useState<BookVariantId>(pool);
+  const feedId = marketFeedId(market);
+  const booked = bookedFeeds?.[feedId];
+  const active = resolveBookedFeed(booked, pool);
+  const marketLabel = marketFeedLabel(market);
 
   useEffect(() => {
     if (!sceneRef.current || !canvasRef.current) return;
@@ -61,6 +73,13 @@ export default function ShootoutView({
 
   useEffect(() => { engineRef.current?.setPool(targets); }, [targets, pool, market]);
   useEffect(() => { engineRef.current?.setSlipIds(slipIds); }, [slipIds, lastId]);
+  useEffect(() => { setBookVariant(pool); }, [pool, market]);
+  useEffect(() => {
+    if (!bookOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setBookOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [bookOpen]);
 
   return (
     <div className="shootout">
@@ -69,12 +88,21 @@ export default function ShootoutView({
           <button key={row.id} type="button" role="tab" aria-pressed={pool === row.id} onClick={() => onPool(row.id)}>{row.label}</button>
         ))}
       </div>
-      <label className="market-pill">
-        <span>Market</span>
-        <select value={market} onChange={(event) => onMarket(event.target.value as MarketFilter)} aria-label="Filter shootout market">
-          {MARKET_FILTERS.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
-        </select>
-      </label>
+      <div className="market-row">
+        <label className="market-pill">
+          <span>Market</span>
+          <select value={market} onChange={(event) => onMarket(event.target.value as MarketFilter)} aria-label="Filter shootout market">
+            {MARKET_FILTERS.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
+          </select>
+        </label>
+        <button
+          className="book-market-pill"
+          type="button"
+          onClick={() => { setBookVariant(pool); setBookOpen(true); }}
+        >
+          Book {marketLabel}{active?.code ? ` · ${active.code}` : ''}
+        </button>
+      </div>
       <div className="scene" id="scene" ref={sceneRef}>
         <canvas id="canvas" ref={canvasRef} aria-hidden="true" />
       </div>
@@ -85,6 +113,15 @@ export default function ShootoutView({
         </div>
         <button className="undo" type="button" hidden={!info.canUndo} onClick={onUndo}>Undo</button>
       </section>
+      <MarketBookSheet
+        open={bookOpen}
+        title={marketLabel}
+        feed={booked}
+        variant={bookVariant}
+        onVariant={setBookVariant}
+        onClose={() => setBookOpen(false)}
+        onCopy={onCopy}
+      />
     </div>
   );
 }

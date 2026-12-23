@@ -103,11 +103,13 @@ test('builds bookable feed legs from consensus matches', () => {
   assert.equal(legs[0].eventId, 'sr:match:10');
   const catalog = buildFeedCatalog(matches, { now: new Date('2026-12-22T12:00:00.000Z') });
   assert.ok(catalog['market-1x2'].legs.length >= 1);
-  assert.deepEqual(Object.keys(catalog['market-1x2'].variants), ['market', 'oddsAsc', 'oddsDesc', 'confidence', 'kickoff']);
+  assert.deepEqual(Object.keys(catalog['market-1x2'].variants), ['confidence', 'oddsAsc', 'oddsDesc', 'kickoff', 'safe', 'balanced', 'value', 'market']);
+  assert.ok(catalog['market-ht1x2']?.variants?.safe);
+  assert.ok(catalog.full?.variants?.value);
   assert.equal(bookingSelection(matches[0], '1x2', 'home').outcomeId, '1');
 });
 
-test('caps market slips at 50 unique events and sorts the five groupings', () => {
+test('caps market slips at 50 unique events and sorts the eight groupings', () => {
   const matches = Array.from({ length: 60 }, (_, index) => bookedMatch(
     `sr:match:${index + 1}`,
     `Team ${index + 1}`,
@@ -133,6 +135,11 @@ test('caps market slips at 50 unique events and sorts the five groupings', () =>
   assert.deepEqual(kickoff, [...kickoff].sort((a, b) => a.localeCompare(b)));
   assert.ok(variants.confidence.legs.every((leg) => (leg.sources || 0) >= 2));
   assert.ok(oddsDesc.every((odds) => odds <= 15));
+  const safeOdds = variants.safe.legs.map((leg) => Number(leg.odds));
+  const valueEdges = variants.value.legs.map((leg) => Number(leg.valueEdge || 0));
+  assert.ok(safeOdds[0] <= safeOdds[safeOdds.length - 1] || variants.safe.legs[0].agreement >= variants.safe.legs[variants.safe.legs.length - 1].agreement);
+  assert.ok(valueEdges[0] >= valueEdges[valueEdges.length - 1]);
+  assert.ok(variants.balanced.legs.length === 50);
 });
 
 function bookedMatch(id, home, agreement, sources, edge, extra = {}) {

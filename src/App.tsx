@@ -124,10 +124,12 @@ export default function App() {
             targets={targets}
             slipIds={slipIds}
             lastId={lastId}
+            bookedFeeds={feed?.bookedFeeds}
             onPool={setPool}
             onMarket={setMarket}
             onScore={score}
             onUndo={() => { if (lastId) drop(lastId); }}
+            onCopy={copyText}
           />
         )}
         {view === 'board' && feed && <BoardView feed={feed} matches={matches} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
