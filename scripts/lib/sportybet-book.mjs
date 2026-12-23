@@ -72,10 +72,17 @@ const FEED_DEFS = [
   { id: 'acca-safe', label: RISK_PROFILES.safe.label, profile: 'safe' },
   { id: 'acca-balanced', label: RISK_PROFILES.balanced.label, profile: 'balanced' },
   { id: 'acca-upside', label: RISK_PROFILES.upside.label, profile: 'upside' },
+  { id: 'betex', label: 'BetEX Picks', variants: true, pickKey: 'betexPick', maxLegs: MARKET_MAX_LEGS },
+  { id: 'betex-slip', label: 'BetEX 8-leg slip', pickKey: 'betexPick', slipOnly: true, maxLegs: 8 },
+  { id: 'betking', label: 'BetKing Picks', variants: true, pickKey: 'betkingPick', maxLegs: MARKET_MAX_LEGS },
 ];
 
 export function isMarketFeed(def) {
   return Boolean(def?.variants || def?.id === 'full' || def?.market || def?.markets);
+}
+
+export function isPickFeed(def) {
+  return Boolean(def?.pickKey);
 }
 
 export function buildFeedCatalog(matches, { now = new Date() } = {}) {
@@ -85,6 +92,27 @@ export function buildFeedCatalog(matches, { now = new Date() } = {}) {
   const bookable = eligible.filter((match) => Date.parse(match.kickoff) > now.getTime());
   const catalog = {};
   for (const def of FEED_DEFS) {
+    if (isPickFeed(def) && def.variants) {
+      const variants = {};
+      for (const variant of BOOK_VARIANTS) {
+        variants[variant.id] = {
+          id: def.id,
+          variant: variant.id,
+          label: def.label,
+          sortLabel: variant.sortLabel,
+          maxLegs: def.maxLegs || MARKET_MAX_LEGS,
+          legs: selectPickVariantLegs(bookable, def, variant.id),
+        };
+      }
+      catalog[def.id] = {
+        id: def.id,
+        label: def.label,
+        maxLegs: def.maxLegs || MARKET_MAX_LEGS,
+        legs: variants.market.legs,
+        variants,
+      };
+      continue;
+    }
     if (isMarketFeed(def)) {
       const variants = {};
       for (const variant of BOOK_VARIANTS) {
@@ -118,6 +146,9 @@ export function buildFeedCatalog(matches, { now = new Date() } = {}) {
 
 export function selectFeedLegs(matches, def, { today, now } = {}) {
   const eligible = rejectSrlMatches(matches);
+  if (isPickFeed(def)) {
+    return selectPickVariantLegs(eligible, def, 'market').slice(0, def.maxLegs || MARKET_MAX_LEGS);
+  }
   if (isMarketFeed(def)) {
     const pool = now
       ? eligible.filter((match) => Date.parse(match.kickoff) > now.getTime())
@@ -175,6 +206,55 @@ export function selectFeedLegs(matches, def, { today, now } = {}) {
 
 function streakFocus(match) {
   return streakDnaFocus(match);
+}
+
+export function selectPickVariantLegs(matches, def, variant = 'market') {
+  const pool = [];
+  for (const match of matches || []) {
+    if (isSrlMatch(match)) continue;
+    if (def.slipOnly && !match.betexSlip) continue;
+    if (match.squadVerdict?.excludeFromSlips) continue;
+    const focus = match?.[def.pickKey];
+    if (!focus?.pick && !focus?.booking) continue;
+    const market = focus.market && match.markets?.[focus.market] ? match.markets[focus.market] : null;
+    const leg = market
+      ? legFromMarket(match, focus.market, { ...market, pick: focus.pick || market.pick, label: focus.label || market.label, sportyOdds: focus.odds || market.sportyOdds, booking: focus.booking || market.booking })
+      : (focus.booking ? {
+          matchId: match.id,
+          home: match.home,
+          away: match.away,
+          league: match.league,
+          kickoff: match.kickoff,
+          market: focus.market,
+          pick: focus.pick,
+          label: focus.label,
+          odds: focus.odds,
+          agreement: focus.agreement,
+          sources: focus.sources,
+          ...focus.booking,
+        } : null);
+    if (leg) pool.push(leg);
+  }
+  return selectMarketVariantLegsFromPool(pool, variant, def.maxLegs || MARKET_MAX_LEGS);
+}
+
+function selectMarketVariantLegsFromPool(pool, variant, cap) {
+  const unique = uniqueEventLegs(pool);
+  if (variant === 'oddsAsc') {
+    return unique.filter((leg) => Number(leg.odds) >= 1.05)
+      .sort((a, b) => (a.odds || 99) - (b.odds || 99) || a.kickoff.localeCompare(b.kickoff))
+      .slice(0, cap);
+  }
+  if (variant === 'oddsDesc') {
+    return unique.sort((a, b) => (b.odds || 0) - (a.odds || 0) || a.kickoff.localeCompare(b.kickoff)).slice(0, cap);
+  }
+  if (variant === 'kickoff') {
+    return unique.sort((a, b) => a.kickoff.localeCompare(b.kickoff)).slice(0, cap);
+  }
+  if (variant === 'confidence' || variant === 'safe' || variant === 'balanced' || variant === 'value' || variant === 'market') {
+    return unique.sort(compareConfidence).slice(0, cap);
+  }
+  return unique.slice(0, cap);
 }
 
 export function selectMarketVariantLegs(matches, def, variant = 'market', { today, now = new Date() } = {}) {

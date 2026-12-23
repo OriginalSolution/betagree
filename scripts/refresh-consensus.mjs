@@ -17,6 +17,9 @@ import {
 } from './lib/history.mjs';
 import { pullFinishedResults } from './lib/results.mjs';
 import { applyPricingEdge, normalizePricingEdgeFeed } from './lib/pricing-edge.mjs';
+import { attachBetexPicks, buildBetexBoard } from './lib/betex-board.mjs';
+import { attachBetkingPicks, buildBetkingBoard } from './lib/betking.mjs';
+import { isSrlMatch, rejectSrlMatches } from './lib/srl.mjs';
 import { bookFeeds } from './lib/sportybet-book.mjs';
 import { marketCoverage } from './lib/markets.mjs';
 import { collectSquadIntel } from './lib/squad-intel.mjs';
@@ -49,7 +52,7 @@ const SOURCE_CONCURRENCY = 16;
 const SOURCE_TIMEOUT_MS = 35000;
 const SOURCE_BUDGET_MS = 55000;
 const RETRY_DELAYS_MS = [1500, 3500];
-const SLOW_SOURCES = new Set(['sportybet', 'espn', 'pinnacle', 'statarea', 'footystats', 'betexplorer_streaks']);
+const SLOW_SOURCES = new Set(['sportybet', 'espn', 'pinnacle', 'statarea', 'footystats', 'betexplorer_streaks', 'betking']);
 const PRIORITY_SOURCES = ['sportybet'];
 
 function isTransientFailure(error) {
@@ -208,13 +211,14 @@ const matched = attachSources(anchors, sourceFixtures).map((row) =>
 );
 const built = matched
   .map((row) => toPublicMatch(row, weights))
-  .filter((row) => Date.parse(row.kickoff) > Date.now() - 36e5)
+  .filter((row) => Date.parse(row.kickoff) > Date.now() - 36e5 && !isSrlMatch(row))
   .sort((a, b) => a.kickoff.localeCompare(b.kickoff));
 
 const fetchedAt = new Date().toISOString();
 const oddsState = snapshotOdds(previousOdds && previousOdds.matches ? previousOdds : emptyOddsHistory(), built, fetchedAt);
 const signaled = oddsState.matches.map((match) => applyMatchSignals(match, { previousOdds: match.previousOdds }));
 const priced = applyPricingEdge(signaled, pricingEdgeFeed);
+const betkingFixtures = rejectSrlMatches(results.betking?.fixtures || previousBetkingFixtures(previousConsensus));
 const streakFixtures = results.betexplorer_streaks?.fixtures || previousStreakFixtures(previousConsensus);
 const unmatchedStreaks = unmatchedStreakFixtures(streakFixtures, priced).map((row, index) => streakMatchFromFixture(row, index));
 const intelPool = unmatchedStreaks.length ? [...priced, ...unmatchedStreaks] : priced;
@@ -223,10 +227,13 @@ const squad = await collectSquadIntel(intelPool).catch((error) => {
   return { matches: intelPool, stats: { error: error.message, ms: 0 }, cache: null };
 });
 const judgedAll = applySquadVerdicts(squad.matches);
-const judged = applyStreakDna(
+const judgedBase = applyStreakDna(
   judgedAll.filter((row) => !row.streakOnly),
   { cache: squad.cache || null },
 );
+const betexBoard = buildBetexBoard(pricingEdgeFeed, judgedBase);
+const betKingBoard = buildBetkingBoard(betkingFixtures, judgedBase);
+const judged = attachBetkingPicks(attachBetexPicks(judgedBase, betexBoard), betKingBoard);
 const extraStreaks = applyStreakDna(
   judgedAll.filter((row) => row.streakOnly),
   { cache: squad.cache || null },
@@ -332,6 +339,8 @@ const feed = {
   },
   streakStats,
   streakBoard: streakBoard.map(slimStreakCard),
+  betexBoard,
+  betKingBoard,
   marketCoverage: marketCoverage(matches),
   bookedFeeds,
   matches: matches.map(slimPublicMatch),
@@ -370,6 +379,9 @@ console.log(
 console.log(
   `Streaks: ${streakStats.total} total, ${streakStats.eligible} eligible, ${streakStats.flagged} flagged, ${streakStats.excluded} excluded, today ${streakStats.today}, long week ${streakStats.longWeek}`,
 );
+console.log(
+  `BetEX board ${betexBoard.length} legs · BetKing board ${betKingBoard.length} picks · SRL excluded`,
+);
 
 function bookedFeedSummary(bookedFeeds) {
   const parts = [];
@@ -395,6 +407,19 @@ function withTimeout(promise, ms, label) {
 async function loadPricingEdgeFeed() {
   const raw = await loadJsonState('public/data/pricing-edge.json', 'pricing-edge.json');
   return raw ? normalizePricingEdgeFeed(raw) : null;
+}
+
+function previousBetkingFixtures(previous) {
+  return rejectSrlMatches(previous?.betKingBoard || []).map((row) => ({
+    id: row.betkingId || row.id,
+    home: row.home,
+    away: row.away,
+    kickoff: row.kickoff,
+    league: row.league,
+    odds: row.betkingOdds || {},
+    markets: {},
+    popular: row.popular,
+  }));
 }
 
 function previousStreakFixtures(previous) {
