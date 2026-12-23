@@ -1,6 +1,7 @@
 import { sharpenMatch } from './consensus.mjs';
 import { fixtureSimilarity } from './normalize.mjs';
 import { applyVigGate } from './odds.mjs';
+import { isSrlMatch } from './srl.mjs';
 
 const FRAGILE_SIDE = new Set(['1', 'X', '2', '1X', 'X2', '12']);
 const CUP_PIVOT_RULE = 'RULE_CUP_ROTATION_GOALS';
@@ -93,8 +94,8 @@ export function normalizePivot(raw) {
 
 export function normalizePricingEdgeFeed(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const legs = asArray(raw.legs).map(normalizeLeg).filter(Boolean);
-  const extraVetoed = asArray(raw.vetoed).map(normalizeLeg).filter(Boolean);
+  const legs = asArray(raw.legs).map(normalizeLeg).filter((leg) => leg && !isSrlMatch(leg));
+  const extraVetoed = asArray(raw.vetoed).map(normalizeLeg).filter((leg) => leg && !isSrlMatch(leg));
   const seen = new Set(legs.map((leg) => `${leg.eventId}|${leg.selection}|${leg.status}`));
   for (const leg of extraVetoed) {
     const key = `${leg.eventId}|${leg.selection}|${leg.status}`;
@@ -103,8 +104,8 @@ export function normalizePricingEdgeFeed(raw) {
       seen.add(key);
     }
   }
-  const pivots = asArray(raw.pivots || raw.cup_rotation_pivots).map(normalizePivot).filter(Boolean);
-  const slipLegs = asArray(raw.slip?.legs || raw.approved_slip?.legs).map(normalizeLeg).filter(Boolean);
+  const pivots = asArray(raw.pivots || raw.cup_rotation_pivots).map(normalizePivot).filter((pivot) => pivot && !isSrlMatch(pivot));
+  const slipLegs = asArray(raw.slip?.legs || raw.approved_slip?.legs).map(normalizeLeg).filter((leg) => leg && !isSrlMatch(leg));
   const approved = legs.filter((leg) => leg.status === 'APPROVED');
   const pending = legs.filter((leg) => leg.status === 'PENDING_TEAM_NEWS');
   const vetoed = legs.filter((leg) => leg.status === 'VETOED');

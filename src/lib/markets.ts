@@ -122,6 +122,9 @@ export const CODE_FEEDS: { id: string; label: string; variants: boolean }[] = [
   { id: 'acca-safe', label: 'Safe acca', variants: false },
   { id: 'acca-balanced', label: 'Balanced acca', variants: false },
   { id: 'acca-upside', label: 'Upside acca', variants: false },
+  { id: 'betex', label: 'BetEX', variants: true },
+  { id: 'betex-slip', label: 'BetEX 8-leg', variants: false },
+  { id: 'betking', label: 'BetKing', variants: true },
 ];
 
 export function marketFeedId(market: MarketFilter) {

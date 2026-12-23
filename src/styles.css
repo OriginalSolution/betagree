@@ -17,8 +17,8 @@ header { flex: none; padding: 8px 14px 10px; color: #fff; }
 .logo { font-size: 27px; line-height: 44px; font-weight: 800; font-style: italic; letter-spacing: -.02em; }
 .slip-button { min-height: 44px; border: 0; padding: 0; background: transparent; color: #fff; display: flex; align-items: baseline; gap: 10px; }
 .slip-button strong { font-size: 32px; line-height: 1; font-weight: 800; font-style: italic; color: var(--yellow); }
-.nav-pills { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; padding: 4px 0 2px; }
-.nav-pills button { min-height: 40px; border: 2px solid #fff; border-radius: 999px; padding: 0 4px; background: transparent; color: #fff; font-weight: 700; font-size: 13px; }
+.nav-pills { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 0 2px; }
+.nav-pills button { flex: 1 1 72px; min-height: 40px; border: 2px solid #fff; border-radius: 999px; padding: 0 8px; background: transparent; color: #fff; font-weight: 700; font-size: 13px; }
 .nav-pills button.on { background: #fff; color: var(--red); }
 
 .shootout { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -163,6 +163,15 @@ header { flex: none; padding: 8px 14px 10px; color: #fff; }
 .market-pills { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .market-pills .chip { color: var(--ink); border-color: var(--ink); padding: 6px 10px; font-size: 13px; }
 .market-pills .chip.on { background: var(--red); color: #fff; border-color: var(--red); }
+.pe-banner { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 8px 0 16px; }
+.pe-banner > div { background: #fff; color: var(--ink); border-radius: 14px; padding: 12px; }
+.pe-banner span { display: block; color: var(--muted); font-size: 12px; }
+.pe-banner b { font-size: 22px; font-weight: 800; font-style: italic; }
+.pe-group { margin-top: 8px; }
+.pe-meta { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.pe-meta b { color: var(--ink); }
+.pe-leg.pivot { box-shadow: inset 0 0 0 2px var(--yellow); }
+.count-line { color: #F7D3D7; font-size: 13px; margin: 8px 0; }
 
 [hidden] { display: none !important; }
 .bump { animation: bump .7s both; }
@@ -175,6 +184,9 @@ header { flex: none; padding: 8px 14px 10px; color: #fff; }
   .feed, .source-grid, .code-legs { grid-template-columns: repeat(2, 1fr); }
   .spot { grid-template-columns: repeat(3, 1fr); }
   .shootout-app { border-left: 1px solid rgba(255,255,255,.12); border-right: 1px solid rgba(255,255,255,.12); }
+  .nav-pills { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: visible; }
+  .nav-pills button { min-width: 0; padding: 0 4px; }
+  .pe-banner { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (min-width: 1080px) {
   .feed, .source-grid { grid-template-columns: repeat(3, 1fr); }

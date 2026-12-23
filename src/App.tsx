@@ -10,14 +10,18 @@ import BoardView from './views/BoardView';
 import CodesView from './views/CodesView';
 import StreaksView from './views/StreaksView';
 import SourcesView from './views/SourcesView';
+import BetExView from './views/BetExView';
+import BetKingView from './views/BetKingView';
 
-type View = 'shootout' | 'board' | 'codes' | 'streaks' | 'sources';
+type View = 'shootout' | 'board' | 'codes' | 'streaks' | 'betex' | 'betking' | 'sources';
 
 const NAV: { id: View; label: string }[] = [
   { id: 'shootout', label: 'Shootout' },
   { id: 'board', label: 'Board' },
   { id: 'codes', label: 'Codes' },
   { id: 'streaks', label: 'Streaks' },
+  { id: 'betex', label: 'BetEX' },
+  { id: 'betking', label: 'BetKing' },
   { id: 'sources', label: 'Sources' },
 ];
 
@@ -136,6 +140,8 @@ export default function App() {
         {view === 'board' && feed && <BoardView feed={feed} matches={matches} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
         {view === 'codes' && feed && <CodesView feed={feed} onCopy={copyText} />}
         {view === 'streaks' && feed && <StreaksView feed={feed} matches={matches} onAdd={add} onCopy={copyText} />}
+        {view === 'betex' && feed && <BetExView feed={feed} matches={matches} edgeFeed={edgeFeed} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
+        {view === 'betking' && feed && <BetKingView feed={feed} matches={matches} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
         {view === 'sources' && feed && <SourcesView feed={feed} />}
 
         {view !== 'shootout' && <p className="disclaimer">Predictions are model-consensus analytics for informational purposes. They are not betting advice.</p>}

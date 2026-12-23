@@ -212,6 +212,79 @@ export type MatchCard = {
   dateLabel?: string | null;
   dateBucket?: StreakDateBucket | null;
   streakOnly?: boolean;
+  betexPick?: { market: string | null; pick: string | null; label: string | null; odds: number | null; agreement: number | null; sources: number; booking?: SportySelection | null } | null;
+  betkingPick?: { market: string | null; pick: string | null; label: string | null; odds: number | null; agreement: number | null; sources: number; booking?: SportySelection | null } | null;
+  betexSlip?: boolean;
+  betking?: BetkingBoardRow | null;
+}
+
+export type BetexBoardRow = {
+  eventId: string | null;
+  matchId: string | null;
+  home: string;
+  away: string;
+  league: string;
+  kickoff: string | null;
+  kickoffGmt: string | null;
+  selection: string;
+  selectionLabel: string;
+  odds: number | null;
+  sportyOdds: number | null;
+  fairImpliedProb: number | null;
+  marketImpliedProb: number | null;
+  pricingEdgePct: number | null;
+  vig1x2Pct: number | null;
+  rules: string[];
+  tags: string[];
+  details: string[];
+  tier: string | null;
+  status: string;
+  vetoReasons: string[];
+  boosters: string[];
+  teamNewsNotes: string | null;
+  cup: boolean;
+  cupRotation: boolean;
+  onSlip: boolean;
+  market: string | null;
+  pick: string | null;
+  agreement: number | null;
+  sources: number;
+  booking: SportySelection | null;
+  formSummary: string | null;
+  ftsSummary: string | null;
+  newsSummary: string | null;
+  dnaBadge: string | null;
+  pricingEdgeNote: string | null;
+  matched: boolean;
+};
+
+export type BetkingBoardRow = {
+  id: string;
+  betkingId: string;
+  home: string;
+  away: string;
+  league: string;
+  kickoff: string;
+  matched: boolean;
+  popular: boolean;
+  betkingOdds: Record<string, number>;
+  betkingFavorite: { pick: string; probability: number; probs: Record<string, number> } | null;
+  betkingFavoriteOdds: number | null;
+  consensusPick: string | null;
+  consensusLabel: string | null;
+  consensusMarket: string | null;
+  agreement: number | null;
+  sources: number;
+  agreeing: number;
+  sportyOdds: number | null;
+  valueEdge: number | null;
+  oddsDelta: number | null;
+  formSummary: string | null;
+  ftsSummary: string | null;
+  newsSummary: string | null;
+  dnaBadge: string | null;
+  booking: SportySelection | null;
+  excludeFromSlips: boolean;
 }
 
 export type StreakEligibility = 'eligible' | 'flagged' | 'excluded';
@@ -425,6 +498,8 @@ export type ConsensusFeed = {
   squadVerdicts?: { confirm: number; flag: number; downgrade: number; form: number };
   streakStats?: StreakStats;
   streakBoard?: StreakCard[];
+  betexBoard?: BetexBoardRow[];
+  betKingBoard?: BetkingBoardRow[];
   bookedFeeds?: Record<string, BookedFeed>;
   marketCoverage?: { total: number; counts: Record<string, number> };
   matches: MatchCard[];

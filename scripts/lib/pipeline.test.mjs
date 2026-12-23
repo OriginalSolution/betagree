@@ -78,6 +78,7 @@ test('discovers drop-in adapters from the plugin registry', async () => {
   assert.ok(ids.includes('footballpredict_com'));
   assert.ok(ids.includes('futbolniprognozi_ai'));
   assert.ok(ids.includes('betexplorer_streaks'));
+  assert.ok(ids.includes('betking'));
   assert.ok(adapters.some((adapter) => adapter.sisterGroup === 'football_predictions_ai_network'));
   assert.ok(adapters.some((adapter) => adapter.sisterGroup === 'tipsrow_soccerpredictions'));
   assert.ok(adapters.some((adapter) => adapter.id === 'clubelo'));
