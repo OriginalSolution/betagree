@@ -1,38 +1,68 @@
+import { createHash } from 'node:crypto';
 import { DEFAULT_HEADERS, mapPool, sleep } from './http.mjs';
-import { MARKETS, MARKET_GROUPS, bookingSelection } from './markets.mjs';
+import { MARKETS, MARKET_GROUPS, MARKET_IDS, bookingSelection } from './markets.mjs';
 import { buildSlip, RISK_PROFILES } from './slip.mjs';
 import { isLockCandidate } from './locks.mjs';
 import { inStreakDateWindow, isEligibleStreak, streakFocus as streakDnaFocus } from './streak-dna.mjs';
+import { isSrlMatch, rejectSrlLegs, rejectSrlMatches } from './srl.mjs';
 
 export const BOOK_REGION = 'gh';
 export const MAX_LEGS = 40;
 export const MARKET_MAX_LEGS = 50;
 export const STREAK_MAX_LEGS = 50;
 export const SPORTY_SLIP_LIMIT = 50;
-export const BOOK_CONCURRENCY = 4;
-export const BOOK_SPACING_MS = 80;
+export const BOOK_CONCURRENCY = 2;
+export const BOOK_SPACING_MS = 140;
 export const BOOK_TIMEOUT_MS = 15000;
 
 export const BOOK_VARIANTS = [
-  { id: 'market', label: 'Market', sortLabel: 'Market' },
+  { id: 'confidence', label: 'Confidence', sortLabel: 'Confidence' },
   { id: 'oddsAsc', label: 'Odds ↑', sortLabel: 'Odds Low → High' },
   { id: 'oddsDesc', label: 'Odds ↓', sortLabel: 'Odds High → Low' },
-  { id: 'confidence', label: 'Confidence', sortLabel: 'Confidence' },
   { id: 'kickoff', label: 'Kickoff', sortLabel: 'Kickoff Time' },
+  { id: 'safe', label: 'Safe', sortLabel: 'Safe' },
+  { id: 'balanced', label: 'Balanced', sortLabel: 'Balanced' },
+  { id: 'value', label: 'Value', sortLabel: 'Value' },
+  { id: 'market', label: 'Market', sortLabel: 'Market' },
 ];
+
+export const MARKET_FEED_LABELS = {
+  '1x2': '1X2',
+  dc: 'Double Chance',
+  dnb: 'Draw No Bet',
+  ou15: 'O/U 1.5',
+  ou25: 'O/U 2.5',
+  ou35: 'O/U 3.5',
+  btts: 'BTTS',
+  ht1x2: 'HT 1X2',
+  htdc: 'HT Double Chance',
+  htou05: 'HT O/U 0.5',
+  htou15: 'HT O/U 1.5',
+  homeOu05: 'Home O/U 0.5',
+  homeOu15: 'Home O/U 1.5',
+  awayOu05: 'Away O/U 0.5',
+  awayOu15: 'Away O/U 1.5',
+  combo1x2Btts: '1X2 + BTTS',
+  comboOu25Btts: 'O/U 2.5 + BTTS',
+  combo1x2Ou25: '1X2 + O/U 2.5',
+  comboDcBtts: 'DC + BTTS',
+  comboDcOu15: 'DC + O/U 1.5',
+  comboDcOu25: 'DC + O/U 2.5',
+};
+
+const INDIVIDUAL_MARKET_FEEDS = MARKET_IDS.map((market) => ({
+  id: `market-${market}`,
+  label: MARKET_FEED_LABELS[market] || market,
+  market,
+  variants: true,
+}));
 
 const FEED_DEFS = [
   { id: 'locks', label: 'Top Consensus Locks' },
   { id: 'full', label: "Today's Full Consensus Feed", variants: true },
   { id: 'value', label: 'Value Edge' },
   { id: 'steam', label: 'Steam Confirmed' },
-  { id: 'market-1x2', label: '1X2', market: '1x2', variants: true },
-  { id: 'market-dc', label: 'Double Chance', market: 'dc', variants: true },
-  { id: 'market-dnb', label: 'Draw No Bet', market: 'dnb', variants: true },
-  { id: 'market-ou15', label: 'O/U 1.5', market: 'ou15', variants: true },
-  { id: 'market-ou25', label: 'O/U 2.5', market: 'ou25', variants: true },
-  { id: 'market-ou35', label: 'O/U 3.5', market: 'ou35', variants: true },
-  { id: 'market-btts', label: 'BTTS', market: 'btts', variants: true },
+  ...INDIVIDUAL_MARKET_FEEDS,
   { id: 'market-ht', label: '1st Half', markets: MARKET_GROUPS.ht, variants: true },
   { id: 'market-team', label: 'Team Goals', markets: MARKET_GROUPS.team, variants: true },
   { id: 'market-combos', label: 'Combos', markets: MARKET_GROUPS.combos, variants: true },
@@ -50,8 +80,9 @@ export function isMarketFeed(def) {
 
 export function buildFeedCatalog(matches, { now = new Date() } = {}) {
   const today = localDay(now);
-  const upcoming = (matches || []).filter((match) => Date.parse(match.kickoff) > now.getTime() - 36e5);
-  const bookable = (matches || []).filter((match) => Date.parse(match.kickoff) > now.getTime());
+  const eligible = rejectSrlMatches(matches);
+  const upcoming = eligible.filter((match) => Date.parse(match.kickoff) > now.getTime() - 36e5);
+  const bookable = eligible.filter((match) => Date.parse(match.kickoff) > now.getTime());
   const catalog = {};
   for (const def of FEED_DEFS) {
     if (isMarketFeed(def)) {
@@ -86,22 +117,23 @@ export function buildFeedCatalog(matches, { now = new Date() } = {}) {
 }
 
 export function selectFeedLegs(matches, def, { today, now } = {}) {
+  const eligible = rejectSrlMatches(matches);
   if (isMarketFeed(def)) {
     const pool = now
-      ? (matches || []).filter((match) => Date.parse(match.kickoff) > now.getTime())
-      : matches;
+      ? eligible.filter((match) => Date.parse(match.kickoff) > now.getTime())
+      : eligible;
     return selectMarketVariantLegs(pool, def, 'market', { today, now });
   }
   if (def.profile) {
-    const slip = buildSlip(matches, { targetOdds: 5, profile: def.profile });
+    const slip = buildSlip(eligible, { targetOdds: 5, profile: def.profile });
     return uniqueEventLegs(
-      slip.legs.map((leg) => legFromSlip(matches, leg)).filter((leg) => leg && Number(leg.odds) > 1),
+      slip.legs.map((leg) => legFromSlip(eligible, leg)).filter((leg) => leg && Number(leg.odds) > 1 && !isSrlMatch(leg)),
     ).slice(0, MAX_LEGS);
   }
 
   const rows = [];
   const streakFeed = Boolean(def.streakWindow || String(def.id || '').startsWith('streaks'));
-  const slate = streakFeed ? (matches || []) : upcomingSlate(matches, today);
+  const slate = streakFeed ? eligible : upcomingSlate(eligible, today);
   for (const match of slate) {
     if (def.id === 'locks') {
       if (!isLockCandidate(match, { today: slateDay(match, today), localDay })) continue;
@@ -148,31 +180,45 @@ function streakFocus(match) {
 export function selectMarketVariantLegs(matches, def, variant = 'market', { today, now = new Date() } = {}) {
   const pool = collectMarketPool(matches, def, variant);
   const cap = MARKET_MAX_LEGS;
+  const unique = uniqueEventLegs(pool);
   if (variant === 'oddsAsc') {
-    return uniqueEventLegs(pool.filter((leg) => Number(leg.odds) >= 1.05))
-      .sort((a, b) => (a.odds || 99) - (b.odds || 99) || a.kickoff.localeCompare(b.kickoff))
-      .slice(0, cap);
+    const ranked = unique.filter((leg) => Number(leg.odds) >= 1.05)
+      .sort((a, b) => (a.odds || 99) - (b.odds || 99) || a.kickoff.localeCompare(b.kickoff));
+    return fillRanked(ranked, unique, (a, b) => (a.odds || 99) - (b.odds || 99) || a.kickoff.localeCompare(b.kickoff), cap);
   }
   if (variant === 'oddsDesc') {
-    const ranked = uniqueEventLegs(pool).sort((a, b) => (b.odds || 0) - (a.odds || 0) || a.kickoff.localeCompare(b.kickoff));
+    const ranked = unique.sort((a, b) => (b.odds || 0) - (a.odds || 0) || a.kickoff.localeCompare(b.kickoff));
     const capped = ranked.filter((leg) => Number(leg.odds) <= 15);
     const filled = capped.length >= cap ? capped : [...capped, ...ranked.filter((leg) => Number(leg.odds) > 15)];
     return filled.slice(0, cap);
   }
   if (variant === 'confidence') {
-    const unique = uniqueEventLegs(pool);
-    const multi = unique.filter((leg) => (leg.sources || 0) >= 2).sort(compareConfidence);
-    if (multi.length >= cap) return multi.slice(0, cap);
-    const singles = unique.filter((leg) => (leg.sources || 0) < 2).sort(compareConfidence);
-    return [...multi, ...singles].slice(0, cap);
+    const confirmed = unique.filter((leg) => !leg.downgraded);
+    const multi = confirmed.filter((leg) => (leg.sources || 0) >= 2).sort(compareConfidence);
+    const flagged = confirmed.filter((leg) => (leg.sources || 0) < 2).sort(compareConfidence);
+    const preferred = [...multi, ...flagged];
+    if (preferred.length >= cap) return preferred.slice(0, cap);
+    const downgraded = unique.filter((leg) => leg.downgraded).sort(compareConfidence);
+    return [...preferred, ...downgraded].slice(0, cap);
   }
   if (variant === 'kickoff') {
-    return uniqueEventLegs(pool)
+    return unique
       .sort((a, b) => a.kickoff.localeCompare(b.kickoff) || compareConfidence(a, b))
       .slice(0, cap);
   }
+  if (variant === 'safe') {
+    const strict = unique.filter(isSafeLeg).sort(compareSafe);
+    return fillRanked(strict, unique, compareSafe, cap);
+  }
+  if (variant === 'balanced') {
+    const strict = unique.filter(isBalancedLeg).sort(compareBalanced);
+    return fillRanked(strict, unique, compareBalanced, cap);
+  }
+  if (variant === 'value') {
+    const strict = unique.filter(isValueLeg).sort(compareValue);
+    return fillRanked(strict, unique, compareValue, cap);
+  }
 
-  const unique = uniqueEventLegs(pool);
   const multi = unique.filter((leg) => (leg.sources || 0) >= 2);
   const ranked = (multi.length >= cap ? multi : [...multi, ...unique.filter((leg) => (leg.sources || 0) < 2)])
     .sort((a, b) => compareMarketQuality(a, b, { today, now }));
@@ -181,7 +227,7 @@ export function selectMarketVariantLegs(matches, def, variant = 'market', { toda
 
 export async function bookFeeds(matches, { region = BOOK_REGION, previous = null } = {}) {
   const started = Date.now();
-  const catalog = buildFeedCatalog(matches);
+  const catalog = buildFeedCatalog(rejectSrlMatches(matches));
   const jobs = flattenCatalogJobs(catalog);
   const uniqueJobs = [];
   const reuseByKey = new Map();
@@ -236,7 +282,7 @@ export async function bookFeeds(matches, { region = BOOK_REGION, previous = null
 export async function bookFeed(feed, { region = BOOK_REGION, previous = null } = {}) {
   const cap = Math.min(SPORTY_SLIP_LIMIT, feed.maxLegs || MAX_LEGS);
   const legs = uniqueEventLegs(
-    (feed.legs || []).filter((leg) => leg.eventId && leg.marketId && leg.outcomeId),
+    rejectSrlLegs(feed.legs || []).filter((leg) => leg.eventId && leg.marketId && leg.outcomeId && !isSrlMatch(leg)),
   ).slice(0, cap);
   if (!legs.length) {
     return emptyBooked(feed, region, 'No bookable SportyBet selections');
@@ -318,7 +364,7 @@ async function collectBookableLegs(legs, region) {
 
 async function postShare(region, selections) {
   let lastError;
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  for (let attempt = 1; attempt <= 4; attempt++) {
     try {
       const response = await fetch(`https://www.sportybet.com/api/${region}/orders/share`, {
         method: 'POST',
@@ -328,7 +374,7 @@ async function postShare(region, selections) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ selections }),
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(BOOK_TIMEOUT_MS),
       });
       const payload = await response.json();
       const biz = Number(payload?.bizCode);
@@ -343,7 +389,7 @@ async function postShare(region, selections) {
       return payload;
     } catch (error) {
       lastError = error;
-      if (attempt < 2) await sleep(error.rateLimited ? 1600 * attempt : 500 * attempt);
+      if (attempt < 4) await sleep(error.rateLimited ? 1800 * attempt : 700 * attempt);
     }
   }
   throw lastError || new Error('SportyBet booking failed');
@@ -410,6 +456,7 @@ function decorateBooked(booked, job) {
 function collectMarketPool(matches, def, variant) {
   const rows = [];
   for (const match of matches || []) {
+    if (isSrlMatch(match)) continue;
     if (match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
     const candidates = marketCandidates(match, def);
     const chosen = pickCandidate(candidates, variant);
@@ -440,7 +487,73 @@ function pickCandidate(candidates, variant) {
     return [...candidates].sort((a, b) => (b.odds || 0) - (a.odds || 0) || compareConfidence(a, b))[0];
   }
   if (variant === 'confidence') return [...candidates].sort(compareConfidence)[0];
+  if (variant === 'safe') {
+    const strict = candidates.filter(isSafeLeg);
+    return [...(strict.length ? strict : candidates)].sort(compareSafe)[0];
+  }
+  if (variant === 'balanced') {
+    const strict = candidates.filter(isBalancedLeg);
+    return [...(strict.length ? strict : candidates)].sort(compareBalanced)[0];
+  }
+  if (variant === 'value') {
+    const strict = candidates.filter(isValueLeg);
+    return [...(strict.length ? strict : candidates)].sort(compareValue)[0];
+  }
   return [...candidates].sort((a, b) => (b.sources || 0) - (a.sources || 0) || (b.agreement || 0) - (a.agreement || 0) || (b.blendedPick || 0) - (a.blendedPick || 0))[0];
+}
+
+function isSafeLeg(leg) {
+  const odds = Number(leg.odds);
+  return !leg.downgraded
+    && !leg.trap
+    && !leg.chaos
+    && !leg.excludeFromLocks
+    && (leg.sources || 0) >= 2
+    && (leg.agreement || 0) >= 0.8
+    && odds > 1
+    && odds <= 1.9;
+}
+
+function isBalancedLeg(leg) {
+  const odds = Number(leg.odds);
+  return (leg.sources || 0) >= 2
+    && (leg.agreement || 0) >= 0.65
+    && odds >= 1.2
+    && odds <= 2.6;
+}
+
+function isValueLeg(leg) {
+  return (leg.sources || 0) >= 2 && Number(leg.valueEdge) >= 0.01;
+}
+
+function compareSafe(a, b) {
+  return (b.agreement || 0) - (a.agreement || 0)
+    || (a.odds || 99) - (b.odds || 99)
+    || (b.blendedPick || 0) - (a.blendedPick || 0)
+    || compareConfidence(a, b);
+}
+
+function compareBalanced(a, b) {
+  const aScore = (a.agreement || 0) * 100 + (a.sources || 0) + Math.max(a.valueEdge || 0, 0) * 40;
+  const bScore = (b.agreement || 0) * 100 + (b.sources || 0) + Math.max(b.valueEdge || 0, 0) * 40;
+  return bScore - aScore
+    || Math.abs((a.odds || 1.8) - 1.8) - Math.abs((b.odds || 1.8) - 1.8)
+    || a.kickoff.localeCompare(b.kickoff);
+}
+
+function compareValue(a, b) {
+  return (b.valueEdge || -99) - (a.valueEdge || -99)
+    || (b.agreement || 0) - (a.agreement || 0)
+    || (b.sources || 0) - (a.sources || 0)
+    || a.kickoff.localeCompare(b.kickoff);
+}
+
+function fillRanked(preferred, pool, compare, cap) {
+  const rows = uniqueEventLegs(preferred);
+  if (rows.length >= cap) return rows.slice(0, cap);
+  const seen = new Set(rows.map((leg) => leg.eventId));
+  const rest = uniqueEventLegs(pool).filter((leg) => !seen.has(leg.eventId)).sort(compare);
+  return [...rows, ...rest].slice(0, cap);
 }
 
 function compareConfidence(a, b) {
@@ -476,7 +589,8 @@ function selectionKey(legs) {
   const rows = uniqueEventLegs((legs || []).filter((leg) => leg.eventId && leg.marketId && leg.outcomeId))
     .slice(0, SPORTY_SLIP_LIMIT);
   if (!rows.length) return '';
-  return rows.map((leg) => `${leg.eventId}|${leg.marketId}|${leg.specifier || ''}|${leg.outcomeId}`).join(';');
+  const raw = rows.map((leg) => `${leg.eventId}:${leg.marketId}:${leg.specifier || ''}:${leg.outcomeId}`).join(';');
+  return createHash('sha1').update(raw).digest('hex');
 }
 
 function bestMarket(match, marketIds) {
@@ -509,6 +623,11 @@ function legFromMarket(match, marketId, market) {
     agreement: market.agreement,
     sources: market.sources,
     blendedPick: market.blendedPick,
+    valueEdge: market.valueEdge,
+    downgraded: match.squadVerdict?.verdict === 'downgrade',
+    trap: Boolean(match.trap?.alert),
+    chaos: Boolean(match.chaos?.high),
+    excludeFromLocks: Boolean(match.excludeFromLocks || match.squadVerdict?.excludeFromLocks),
     ...booking,
   };
 }

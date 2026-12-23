@@ -1,6 +1,7 @@
 import { fetchJson, mapPool, sleep } from '../lib/http.mjs';
 import { applyVigGate, impliedFromOdds, pct } from '../lib/odds.mjs';
 import { MARKETS, MARKET_IDS, SPORTY_BATCHES, marketCoverage } from '../lib/markets.mjs';
+import { isSrlMatch } from '../lib/srl.mjs';
 
 const REGIONS = ['gh', 'ng', 'ke', 'zm'];
 const PAGE_SIZE = 100;
@@ -174,12 +175,21 @@ export function fixturesFromPages(pages) {
     for (const tournament of book?.data?.tournaments || []) {
       for (const event of tournament.events || []) {
         if (!event.eventId) continue;
+        const league = tournament.name || event.sport?.category?.tournament?.name || 'Football';
+        if (isSrlMatch({
+          league,
+          tournament: tournament.name,
+          category: tournament.categoryName || event.sport?.category?.name,
+          home: event.homeTeamName,
+          away: event.awayTeamName,
+          sport: event.sport,
+        })) continue;
         const row = byId.get(event.eventId) || {
           id: event.eventId,
           home: event.homeTeamName,
           away: event.awayTeamName,
           kickoff: new Date(Number(event.estimateStartTime)).toISOString(),
-          league: tournament.name || event.sport?.category?.tournament?.name || 'Football',
+          league,
           homeLogo: event.homeTeamIcon || null,
           awayLogo: event.awayTeamIcon || null,
           odds: {},

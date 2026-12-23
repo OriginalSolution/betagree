@@ -1,5 +1,6 @@
 import type { BookedFeed, BookVariantId } from '../types';
 import type { SlipLeg } from '../slip';
+import { isSrlMatch } from '../../scripts/lib/srl';
 
 export function resolveBookedFeed(feed: BookedFeed | null | undefined, variant: BookVariantId = 'market') {
   if (!feed) return null;
@@ -39,6 +40,7 @@ export function matchBookedCode(booked: Record<string, BookedFeed> | undefined, 
 
 export async function bookSportyBet(legs: SlipLeg[]) {
   const selections = legs
+    .filter((leg) => !isSrlMatch(leg))
     .map((leg) => leg.booking)
     .filter((row): row is NonNullable<SlipLeg['booking']> => Boolean(row?.eventId && row.marketId && row.outcomeId))
     .map((row) => ({

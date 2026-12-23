@@ -77,11 +77,14 @@ export const MARKET_LABELS: Record<MarketId, string> = {
 };
 
 export const BOOK_VARIANT_PILLS = [
-  { id: 'market' as const, label: 'Market' },
+  { id: 'confidence' as const, label: 'Confidence' },
   { id: 'oddsAsc' as const, label: 'Odds ↑' },
   { id: 'oddsDesc' as const, label: 'Odds ↓' },
-  { id: 'confidence' as const, label: 'Confidence' },
   { id: 'kickoff' as const, label: 'Kickoff' },
+  { id: 'safe' as const, label: 'Safe' },
+  { id: 'balanced' as const, label: 'Balanced' },
+  { id: 'value' as const, label: 'Value' },
+  { id: 'market' as const, label: 'Market' },
 ];
 
 export const CODE_FEEDS: { id: string; label: string; variants: boolean }[] = [
@@ -93,6 +96,20 @@ export const CODE_FEEDS: { id: string; label: string; variants: boolean }[] = [
   { id: 'market-ou25', label: 'O/U 2.5', variants: true },
   { id: 'market-ou35', label: 'O/U 3.5', variants: true },
   { id: 'market-btts', label: 'BTTS', variants: true },
+  { id: 'market-ht1x2', label: 'HT 1X2', variants: true },
+  { id: 'market-htdc', label: 'HT DC', variants: true },
+  { id: 'market-htou05', label: 'HT O/U 0.5', variants: true },
+  { id: 'market-htou15', label: 'HT O/U 1.5', variants: true },
+  { id: 'market-homeOu05', label: 'Home O/U 0.5', variants: true },
+  { id: 'market-homeOu15', label: 'Home O/U 1.5', variants: true },
+  { id: 'market-awayOu05', label: 'Away O/U 0.5', variants: true },
+  { id: 'market-awayOu15', label: 'Away O/U 1.5', variants: true },
+  { id: 'market-combo1x2Btts', label: '1X2+BTTS', variants: true },
+  { id: 'market-comboOu25Btts', label: 'O2.5+BTTS', variants: true },
+  { id: 'market-combo1x2Ou25', label: '1X2+O2.5', variants: true },
+  { id: 'market-comboDcBtts', label: 'DC+BTTS', variants: true },
+  { id: 'market-comboDcOu15', label: 'DC+O1.5', variants: true },
+  { id: 'market-comboDcOu25', label: 'DC+O2.5', variants: true },
   { id: 'market-ht', label: '1st Half', variants: true },
   { id: 'market-team', label: 'Team Goals', variants: true },
   { id: 'market-combos', label: 'Combos', variants: true },
@@ -106,3 +123,11 @@ export const CODE_FEEDS: { id: string; label: string; variants: boolean }[] = [
   { id: 'acca-balanced', label: 'Balanced acca', variants: false },
   { id: 'acca-upside', label: 'Upside acca', variants: false },
 ];
+
+export function marketFeedId(market: MarketFilter) {
+  return market === 'all' ? 'full' : `market-${market}`;
+}
+
+export function marketFeedLabel(market: MarketFilter) {
+  return MARKET_FILTERS.find((row) => row.id === market)?.label || 'Market';
+}

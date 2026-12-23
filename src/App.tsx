@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { applyPricingEdge, normalizePricingEdgeFeed, type PricingEdgeFeed } from '../scripts/lib/pricing-edge';
+import { isSrlMatch } from '../scripts/lib/srl';
 import type { ConsensusFeed, MarketFilter, MatchCard } from './types';
 import { poolTargets, sampleTargets, targetToLeg, type ShootPool, type ShootTarget } from './lib/targets';
 import { addLeg, loadSlip, removeLeg, saveSlip, slipTotals, type SlipLeg } from './slip';
@@ -64,7 +65,7 @@ export default function App() {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
-  const matches = useMemo(() => applyPricingEdge(feed?.matches || [], edgeFeed) as MatchCard[], [feed, edgeFeed]);
+  const matches = useMemo(() => (applyPricingEdge(feed?.matches || [], edgeFeed) as MatchCard[]).filter((match) => !isSrlMatch(match)), [feed, edgeFeed]);
   const targets = useMemo(() => {
     if (usingSample || !matches.length) return sampleTargets();
     const live = poolTargets(matches, pool, market);
@@ -124,10 +125,12 @@ export default function App() {
             targets={targets}
             slipIds={slipIds}
             lastId={lastId}
+            bookedFeeds={feed?.bookedFeeds}
             onPool={setPool}
             onMarket={setMarket}
             onScore={score}
             onUndo={() => { if (lastId) drop(lastId); }}
+            onCopy={copyText}
           />
         )}
         {view === 'board' && feed && <BoardView feed={feed} matches={matches} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}

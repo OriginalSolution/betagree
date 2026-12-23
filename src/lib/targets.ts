@@ -2,6 +2,7 @@ import type { MarketConsensus, MarketFilter, MarketId, MatchCard } from '../type
 import { FILTER_MARKETS, MARKET_LABELS } from './markets';
 import { clock, hashColour, shortName } from './format';
 import type { SlipLeg } from '../slip';
+import { isSrlMatch } from '../../scripts/lib/srl';
 
 export type ShootPool = 'safe' | 'balanced' | 'value';
 
@@ -153,7 +154,7 @@ function usable(match: MatchCard, market: MarketConsensus | null) {
 export function poolTargets(matches: MatchCard[], pool: ShootPool, market: MarketFilter, now = Date.now()): ShootTarget[] {
   const rows: ShootTarget[] = [];
   for (const match of matches) {
-    if (!upcoming(match, now)) continue;
+    if (isSrlMatch(match) || !upcoming(match, now)) continue;
     const focus = marketView(match, market);
     if (!usable(match, focus) || !focus) continue;
     const downgraded = match.squadVerdict?.verdict === 'downgrade';

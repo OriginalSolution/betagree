@@ -1,4 +1,5 @@
 import type { SportySelection } from './types';
+import { isSrlMatch } from '../scripts/lib/srl';
 
 export type SlipLeg = {
   id: string;
@@ -27,7 +28,7 @@ export function loadSlip(): SlipLeg[] {
   try {
     const raw = localStorage.getItem(KEY);
     const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((row) => row?.id && Number(row.odds) > 1) : [];
+    return Array.isArray(parsed) ? parsed.filter((row) => row?.id && Number(row.odds) > 1 && !isSrlMatch(row)) : [];
   } catch {
     return [];
   }
@@ -38,6 +39,7 @@ export function saveSlip(legs: SlipLeg[]) {
 }
 
 export function addLeg(legs: SlipLeg[], next: SlipLeg) {
+  if (isSrlMatch(next)) return legs;
   const without = legs.filter((row) => row.matchId !== next.matchId);
   return [...without, next];
 }
