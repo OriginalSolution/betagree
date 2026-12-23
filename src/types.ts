@@ -50,6 +50,7 @@ export type BreakdownRow = {
   probability: number | null;
   probs: Record<string, number> | null;
   predictedScore: string | null;
+  derived?: boolean;
 };
 
 export type MarketConsensus = {
@@ -189,9 +190,99 @@ export type MatchCard = {
     fair: number | null;
     reason: string;
   } | null;
+  formDna?: FormDnaMatch | null;
+  teamNews?: TeamNewsMatch | null;
+  squadVerdict?: SquadVerdict | null;
   streaks?: Array<{ team: string; side: string; type: string; count: number; label: string }>;
   streakScore?: number;
   streakPick?: { market: string; pick: string; label: string } | null;
+};
+
+export type FormSplit = {
+  played: number;
+  last5: string;
+  ppg: number | null;
+  gfPg: number | null;
+  gaPg: number | null;
+  ftsCount: number;
+  ftsRate: number | null;
+  csCount: number;
+  csRate: number | null;
+};
+
+export type FormDna = {
+  source: string | null;
+  played: number;
+  last5: string;
+  last10: string;
+  wins5: number;
+  draws5: number;
+  losses5: number;
+  wins10: number;
+  ppg: number | null;
+  gfPg: number | null;
+  gaPg: number | null;
+  ftsCount: number;
+  ftsRate: number | null;
+  csCount: number;
+  csRate: number | null;
+  home: FormSplit;
+  away: FormSplit;
+};
+
+export type FormDnaMatch = {
+  available: boolean;
+  cup?: boolean;
+  home: FormDna;
+  away: FormDna;
+};
+
+export type SquadPlayer = {
+  name: string;
+  position?: string | null;
+  status?: string;
+  reason?: string | null;
+};
+
+export type TeamNewsSide = {
+  team?: string;
+  out: SquadPlayer[];
+  doubtful: SquadPlayer[];
+  suspended: SquadPlayer[];
+  missingDefenders: number;
+  missingAttackers: number;
+  topScorerOut?: boolean;
+  xiStatus?: string | null;
+  formation?: string | null;
+  xi?: SquadPlayer[];
+  rotation?: { core: number; kept: number; rested: number; ratio: number | null } | null;
+};
+
+export type TeamNewsMatch = {
+  available: boolean;
+  cup?: boolean;
+  competition?: string;
+  sources?: string[];
+  home: TeamNewsSide;
+  away: TeamNewsSide;
+};
+
+export type SquadVerdict = {
+  available: boolean;
+  verdict: 'confirm' | 'flag' | 'downgrade' | null;
+  badge: string | null;
+  detail: string | null;
+  flags: string[];
+  reasons: string[];
+  confidenceDelta: number;
+  adjustedConfidence: number | null;
+  oddsBand: string | null;
+  recommended?: { market: string; pick: string; label: string; shortLabel: string; odds: number } | null;
+  trapAlert: boolean;
+  trapReason: string | null;
+  excludeFromLocks: boolean;
+  excludeFromSlips: boolean;
+  formLine: string | null;
 };
 
 export type AccuracySource = {
@@ -252,6 +343,8 @@ export type ConsensusFeed = {
   chaosMatches?: number;
   steamConfirmed?: number;
   topValueEdge?: number | null;
+  squadIntel?: Record<string, unknown> | null;
+  squadVerdicts?: { confirm: number; flag: number; downgrade: number; form: number };
   bookedFeeds?: Record<string, BookedFeed>;
   marketCoverage?: { total: number; counts: Record<string, number> };
   matches: MatchCard[];

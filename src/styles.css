@@ -114,7 +114,15 @@ main { padding: 8px 0 20px; }
 .badge.confirm { background: #22C55E22; color: #4ADE80; }
 .badge.pivot { background: #38BDF822; color: #7DD3FC; }
 .badge.kings { background: #FACC15; color: #1C1402; }
+.badge.squad-confirm { background: #22C55E22; color: #4ADE80; }
+.badge.squad-flag { background: #FACC1522; color: #FDE047; }
+.badge.squad-downgrade { background: #F43F5E22; color: #FDA4AF; }
 .badge.streak { background: #A78BFA22; color: #DDD6FE; }
+.chip.squad { border-color: #22C55E66; color: #86EFAC; }
+.chip.squad.on { background: #22C55E; color: #052E16; }
+.form-dna { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0 0; color: #C7D6CD; font-size: 12px; font-weight: 650; }
+.form-dna em { font-style: normal; color: #5F756A; }
+.squad-detail { color: #8FA69A; }
 .counter-note, .veto-note { color: #FDA4AF; }
 .pe-banner { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 8px 0 16px; }
 .pe-banner > div, .pe-leg { background: #0C1813; border: 1px solid #172A20; border-radius: 14px; padding: 12px; }

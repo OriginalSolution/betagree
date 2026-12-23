@@ -67,9 +67,20 @@ test('builds consensus for derived draw-no-bet markets', () => {
   const market = consensusForMarket(match, 'dnb', {}, { statarea: 1, zulubet: 1 });
   assert.equal(market.pick, 'home');
   assert.equal(market.sources, 2);
+  assert.equal(market.breakdown.length, 2);
+  assert.equal(market.breakdown[0].pick, 'home');
+  assert.ok(market.breakdown[0].probability > 0.5);
+  assert.ok(market.breakdown.every((row) => row.derived));
   assert.ok(market.booking.eventId === 'sr:match:1');
   assert.equal(market.booking.marketId, '11');
   assert.equal(market.booking.outcomeId, '4');
+
+  for (const marketId of ['ou15', 'ou35', 'ht1x2', 'homeOu05', 'combo1x2Btts']) {
+    const derived = consensusForMarket(match, marketId, {}, { statarea: 1, zulubet: 1 });
+    assert.ok(derived.sources >= 2, marketId);
+    assert.equal(derived.breakdown.length, derived.sourceVotes, marketId);
+    assert.ok(derived.breakdown.every((row) => row.pick && row.probability != null), marketId);
+  }
 });
 
 test('maps native expanded picks and grades team totals', () => {

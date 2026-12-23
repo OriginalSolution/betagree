@@ -374,8 +374,8 @@ export function applyPricingEdge(matches, feed, { today = gmtDate(), requireCurr
     return {
       ...gated,
       pricingEdge,
-      excludeFromLocks: Boolean(gated.highVig) || Boolean(pricingEdge.excludeFromLocks),
-      excludeFromSlips: Boolean(gated.highVig) || Boolean(pricingEdge.excludeFromSlips),
+      excludeFromLocks: Boolean(gated.highVig) || Boolean(pricingEdge.excludeFromLocks) || Boolean(gated.excludeFromLocks) || Boolean(gated.squadVerdict?.excludeFromLocks),
+      excludeFromSlips: Boolean(gated.highVig) || Boolean(pricingEdge.excludeFromSlips) || Boolean(gated.excludeFromSlips) || Boolean(gated.squadVerdict?.excludeFromSlips),
       betKings: Boolean(pricingEdge.flags?.betKings),
     };
   });

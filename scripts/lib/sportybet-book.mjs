@@ -61,6 +61,7 @@ export function selectFeedLegs(matches, def, { today } = {}) {
     }
     if (def.id === 'streaks') {
       if (!match.streaks?.length) continue;
+      if (match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
       const focus = streakFocus(match);
       const leg = legFromMarket(match, focus?.market, focus);
       if (leg) rows.push({ ...leg, streakScore: match.streakScore || 0 });
@@ -75,6 +76,7 @@ export function selectFeedLegs(matches, def, { today } = {}) {
     if ((focus.sources || 0) < 2) continue;
     if (def.id === 'value' && !((focus.valueEdge || 0) >= 0.01)) continue;
     if (def.id === 'full' && (focus.agreement || 0) < 0.65) continue;
+    if (match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
     const leg = legFromMarket(match, focus.market, focus);
     if (leg) rows.push(leg);
   }

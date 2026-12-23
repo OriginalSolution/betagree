@@ -9,6 +9,7 @@ export function isLockCandidate(match, { today, localDay } = {}) {
   if ((match.top.agreement || 0) < LOCK_MIN_AGREEMENT) return false;
   if (match.trap?.alert || match.chaos?.high) return false;
   if (match.highVig || match.excludeFromLocks || match.pricingEdge?.excludeFromLocks) return false;
+  if (match.squadVerdict?.verdict === 'downgrade' || match.squadVerdict?.excludeFromLocks) return false;
   if ((match.top.valueEdge ?? -1) < 0) return false;
   return true;
 }
