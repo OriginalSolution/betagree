@@ -33,6 +33,8 @@ export type SourceHealth = {
   count: number;
   ms: number;
   error: string | null;
+  cached?: boolean;
+  fallback?: boolean;
   region?: string | null;
   graded?: number;
   hitRate?: number | null;

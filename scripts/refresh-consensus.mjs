@@ -3,7 +3,7 @@ import { attachSources } from './lib/match.mjs';
 import { buildMatchConsensus, sharpenMatch } from './lib/consensus.mjs';
 import { buildBoardAnchors, fillMatchOdds, oddsCoverage } from './lib/board.mjs';
 import { loadRegistry, registryWeights } from './adapters/registry.mjs';
-import { mapPool } from './lib/http.mjs';
+import { mapPool, sleep } from './lib/http.mjs';
 import { applyMatchSignals, autoWeight, isTopModel } from './lib/signals.mjs';
 import {
   emptyAccuracy,
@@ -38,36 +38,118 @@ const [previousAccuracy, previousOdds, previousConsensus, finishedResults, prici
   loadPricingEdgeFeed(),
 ]);
 
-const SOURCE_CONCURRENCY = 12;
-const SOURCE_TIMEOUT_MS = 25000;
+const SOURCE_CONCURRENCY = 16;
+const SOURCE_TIMEOUT_MS = 35000;
+const SOURCE_BUDGET_MS = 55000;
+const RETRY_DELAYS_MS = [1500, 3500];
 const SLOW_SOURCES = new Set(['sportybet', 'espn', 'pinnacle', 'statarea', 'footystats', 'betexplorer_streaks']);
 const PRIORITY_SOURCES = ['sportybet'];
 
+function isTransientFailure(error) {
+  const message = String(error?.message || error || '');
+  if (/cloudflare|captcha|HTTP 403|HTTP 401|HTTP 404/i.test(message)) return false;
+  return /fetch failed|timeout|timed out|aborted|ECONNRESET|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|HTTP 5\d\d|HTTP 429|network|socket/i.test(message);
+}
+
+function decorateFixtures(adapter, fixtures, extra = {}) {
+  return fixtures.map((fixture) => ({
+    ...fixture,
+    name: adapter.name,
+    category: adapter.category,
+    sisterGroup: adapter.sisterGroup || null,
+    ...extra,
+  }));
+}
+
+function fallbackFixtures(adapter) {
+  const now = Date.now();
+  const fixtures = [];
+  for (const match of previousConsensus?.matches || []) {
+    const kickoff = Date.parse(match.kickoff);
+    if (Number.isFinite(kickoff) && kickoff <= now) continue;
+    const markets = {};
+    for (const [marketId, market] of Object.entries(match.markets || {})) {
+      const row = (market?.breakdown || []).find((item) => item.source === adapter.id);
+      if (!row?.pick) continue;
+      markets[marketId] = {
+        pick: row.pick,
+        probability: row.probability,
+        probs: row.probs || undefined,
+        predictedScore: row.predictedScore || undefined,
+      };
+    }
+    if (!Object.keys(markets).length) continue;
+    fixtures.push({
+      home: match.home,
+      away: match.away,
+      kickoff: match.kickoff,
+      league: match.league || null,
+      markets,
+      cached: true,
+    });
+  }
+  return fixtures;
+}
+
 async function pullAdapter(adapter) {
   const t0 = Date.now();
-  try {
-    const timeoutMs = adapter.timeoutMs || (SLOW_SOURCES.has(adapter.id) ? 120000 : SOURCE_TIMEOUT_MS);
-    const payload = await withTimeout(adapter.pull(), timeoutMs, adapter.name);
-    const fixtures = Array.isArray(payload?.fixtures) ? payload.fixtures : [];
-    results[adapter.id] = {
-      ok: fixtures.length > 0,
-      count: fixtures.length,
-      ms: Date.now() - t0,
-      error: fixtures.length ? null : `${adapter.name} returned no fixtures`,
-      region: payload.region || null,
-      fixtures: fixtures.map((fixture) => ({
-        ...fixture,
-        name: adapter.name,
-        category: adapter.category,
-        sisterGroup: adapter.sisterGroup || null,
-      })),
-    };
-    if (fixtures.length) console.log(`✓ ${adapter.name}: ${fixtures.length} fixtures in ${Date.now() - t0}ms`);
-    else console.warn(`✗ ${adapter.name}: returned no fixtures`);
-  } catch (error) {
-    results[adapter.id] = { ok: false, count: 0, ms: Date.now() - t0, error: error.message, fixtures: [] };
-    console.warn(`✗ ${adapter.name}: ${error.message}`);
+  const slow = SLOW_SOURCES.has(adapter.id);
+  const budgetMs = slow ? 120000 : SOURCE_BUDGET_MS;
+  let lastError = null;
+  for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+    const remaining = budgetMs - (Date.now() - t0);
+    if (remaining < 2500) break;
+    try {
+      const timeoutMs = Math.min(adapter.timeoutMs || (slow ? 120000 : SOURCE_TIMEOUT_MS), remaining);
+      const payload = await withTimeout(adapter.pull(), timeoutMs, adapter.name);
+      const fixtures = Array.isArray(payload?.fixtures) ? payload.fixtures : [];
+      if (fixtures.length) {
+        results[adapter.id] = {
+          ok: true,
+          count: fixtures.length,
+          ms: Date.now() - t0,
+          error: null,
+          region: payload.region || null,
+          cached: false,
+          fixtures: decorateFixtures(adapter, fixtures),
+        };
+        console.log(`✓ ${adapter.name}: ${fixtures.length} fixtures in ${Date.now() - t0}ms`);
+        return;
+      }
+      lastError = new Error(`${adapter.name} returned no fixtures`);
+    } catch (error) {
+      lastError = error;
+    }
+    if (!isTransientFailure(lastError) || attempt === RETRY_DELAYS_MS.length) break;
+    const delay = RETRY_DELAYS_MS[attempt];
+    if (Date.now() - t0 + delay + 2500 > budgetMs) break;
+    console.warn(`↻ ${adapter.name}: ${lastError.message}; retrying in ${delay}ms`);
+    await sleep(delay);
   }
+
+  const cached = fallbackFixtures(adapter);
+  if (cached.length) {
+    results[adapter.id] = {
+      ok: true,
+      count: cached.length,
+      ms: Date.now() - t0,
+      error: `Cached fallback after: ${lastError?.message || 'source failed'}`,
+      cached: true,
+      fallback: true,
+      fixtures: decorateFixtures(adapter, cached, { cached: true }),
+    };
+    console.warn(`↺ ${adapter.name}: using ${cached.length} cached upcoming fixtures`);
+    return;
+  }
+
+  results[adapter.id] = {
+    ok: false,
+    count: 0,
+    ms: Date.now() - t0,
+    error: lastError?.message || `${adapter.name} returned no fixtures`,
+    fixtures: [],
+  };
+  console.warn(`✗ ${adapter.name}: ${results[adapter.id].error}`);
 }
 
 const priorityAdapters = adapters.filter((adapter) => PRIORITY_SOURCES.includes(adapter.id));
@@ -190,6 +272,8 @@ const feed = {
           count: row.count,
           ms: row.ms,
           error: row.error,
+          cached: Boolean(row.cached),
+          fallback: Boolean(row.fallback),
           region: row.region || null,
           graded: stats?.graded || 0,
           hitRate: stats?.hitRate ?? null,
