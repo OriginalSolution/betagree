@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { BookedFeed, BookVariantId } from '../types';
 import { clock } from '../lib/format';
-import { bookSportyBet, closestBookedCode, resolveBookedFeed, sportyShareUrl } from '../lib/booking';
+import { bookSportyBet, bookingFailureMessage, closestBookedCode, resolveBookedFeed, sportyShareUrl } from '../lib/booking';
 import { slipShareText, slipTotals, sportyLegList, telegramShareUrl, whatsappShareUrl, type SlipLeg } from '../slip';
 import { feedback } from '../lib/feedback';
 import BookingBar from './BookingBar';
@@ -45,7 +45,7 @@ export default function SlipDrawer({
       feedback('whistle', [18, 40, 18]);
     } catch (error) {
       setLiveCode(null);
-      setBookError(error instanceof Error ? error.message : 'SportyBet booking is unavailable from this browser.');
+      setBookError(bookingFailureMessage(error));
     } finally {
       setBooking(false);
     }
@@ -88,7 +88,8 @@ export default function SlipDrawer({
         )}
         {!!legs.length && !liveCode && (
           <div className="book-fallback">
-            {bookError && <p className="baseline">{bookError} Closest real pre-booked code and a copyable slip stay available.</p>}
+            {bookError && <p className="baseline">{bookError}</p>}
+            {bookError && <p className="baseline">Closest real pre-booked code and a copyable slip stay available.</p>}
             {matched?.feed.code && (
               <>
                 <p>
