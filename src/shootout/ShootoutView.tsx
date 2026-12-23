@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BookedFeed, BookVariantId, MarketFilter } from '../types';
 import { MARKET_FILTERS, marketFeedId, marketFeedLabel } from '../lib/markets';
 import { resolveBookedFeed } from '../lib/booking';
@@ -47,7 +47,9 @@ export default function ShootoutView({
   lastRef.current = lastId;
   scoreRef.current = onScore;
   const [info, setInfo] = useState<ShootoutInfo>({ title: 'Swipe the ball at a pick', text: 'Short swipe for the bottom row, long swipe for the top. Score and it goes on your slip.', canUndo: false });
+  const [whyOpen, setWhyOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
+  const selected = useMemo(() => targets.find((row) => row.id === lastId) || null, [targets, lastId]);
   const [bookVariant, setBookVariant] = useState<BookVariantId>(pool);
   const feedId = marketFeedId(market);
   const booked = bookedFeeds?.[feedId];
@@ -74,6 +76,7 @@ export default function ShootoutView({
   useEffect(() => { engineRef.current?.setPool(targets); }, [targets, pool, market]);
   useEffect(() => { engineRef.current?.setSlipIds(slipIds); }, [slipIds, lastId]);
   useEffect(() => { setBookVariant(pool); }, [pool, market]);
+  useEffect(() => { setWhyOpen(false); }, [lastId, pool, market]);
   useEffect(() => {
     if (!bookOpen) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setBookOpen(false); };
@@ -110,6 +113,16 @@ export default function ShootoutView({
         <div>
           <h1>{info.title}</h1>
           <p>{info.text}</p>
+          {selected?.investigationHeadline && (
+            <button className="why-odds-toggle shoot" type="button" onClick={() => setWhyOpen((value) => !value)}>
+              {selected.investigationHeadline}
+            </button>
+          )}
+          {whyOpen && !!selected?.investigationReasons.length && (
+            <ul className="why-odds-drawer shoot">
+              {selected.investigationReasons.map((reason) => <li key={reason}>{reason}</li>)}
+            </ul>
+          )}
         </div>
         <button className="undo" type="button" hidden={!info.canUndo} onClick={onUndo}>Undo</button>
       </section>

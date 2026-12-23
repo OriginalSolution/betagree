@@ -4,6 +4,7 @@ import { kickoffLabel } from '../lib/format';
 import { matchToLeg } from '../lib/targets';
 import type { SlipLeg } from '../slip';
 import BookingBar from '../components/BookingBar';
+import MarketInvestigationPanel from '../components/MarketInvestigation';
 import { feedNotice, gmtDate, type PricingEdgeFeed } from '../../scripts/lib/pricing-edge';
 import { isSrlMatch } from '../../scripts/lib/srl';
 
@@ -76,6 +77,7 @@ function LegGroup({
       <section className="feed">
         {rows.map((row) => {
           const match = row.matchId ? byId[row.matchId] : null;
+          const investigation = row.marketInvestigation || match?.marketInvestigation || null;
           const market = row.market && match?.markets?.[row.market as keyof MatchCard['markets']]
             ? match.markets[row.market as keyof MatchCard['markets']]
             : match?.top;
@@ -113,6 +115,7 @@ function LegGroup({
               {!!row.vetoReasons.length && <p className="signal">{row.vetoReasons.join(' · ')}</p>}
               {row.details[0] && <p className="signal">{row.details[0]}</p>}
               {row.pricingEdgeNote && <p className="signal">{row.pricingEdgeNote}</p>}
+              {investigation?.triggered && <MarketInvestigationPanel investigation={investigation} />}
               <div className="card-actions">
                 <button
                   className="chip on"
@@ -177,6 +180,7 @@ function rowsForView(feed: ConsensusFeed, edgeFeed: PricingEdgeFeed | null, matc
       newsSummary: null,
       dnaBadge: null,
       pricingEdgeNote: null,
+      marketInvestigation: matches.find((match) => match.id === leg.eventId)?.marketInvestigation || null,
       matched: matches.some((match) => match.id === leg.eventId),
     }));
 }

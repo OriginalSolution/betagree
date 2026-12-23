@@ -5,6 +5,8 @@ import { buildSlip, RISK_PROFILES } from './slip.mjs';
 import { isLockCandidate } from './locks.mjs';
 import { inStreakDateWindow, isEligibleStreak, streakFocus as streakDnaFocus } from './streak-dna.mjs';
 import { isSrlMatch, rejectSrlLegs, rejectSrlMatches } from './srl.mjs';
+import { isHighOddsTrap, isVerifiedHighOddsValue } from './high-odds-investigator.mjs';
+import { filterNgCandidates, preferredBestMarket } from './avoid-ng.mjs';
 
 export const BOOK_REGION = 'gh';
 export const MAX_LEGS = 40;
@@ -166,9 +168,11 @@ export function selectFeedLegs(matches, def, { today, now } = {}) {
   const streakFeed = Boolean(def.streakWindow || String(def.id || '').startsWith('streaks'));
   const slate = streakFeed ? eligible : upcomingSlate(eligible, today);
   for (const match of slate) {
+    if (isHighOddsTrap(match)) continue;
     if (def.id === 'locks') {
       if (!isLockCandidate(match, { today: slateDay(match, today), localDay })) continue;
-      const leg = legFromMarket(match, match.top?.market, match.top);
+      const focus = preferredBestMarket(match) || match.top;
+      const leg = legFromMarket(match, focus?.market, focus);
       if (leg) rows.push(leg);
       continue;
     }
@@ -184,11 +188,11 @@ export function selectFeedLegs(matches, def, { today, now } = {}) {
     if (def.id === 'steam' && !match.steam?.confirmed) continue;
 
     const marketIds = def.market ? [def.market] : def.markets || null;
-    const focus = marketIds ? bestMarket(match, marketIds) : match.top;
+    const focus = marketIds ? bestMarket(match, marketIds) : preferredBestMarket(match) || match.top;
     if (!focus?.pick) continue;
     if ((focus.sources || 0) < 2) continue;
-    if (def.id === 'value' && !((focus.valueEdge || 0) >= 0.01)) continue;
-    if (match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
+    if (def.id === 'value' && !((focus.valueEdge || 0) >= 0.01) && !isVerifiedHighOddsValue(match)) continue;
+    if (isHighOddsTrap(match) || match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
     const leg = legFromMarket(match, focus.market, focus);
     if (leg) rows.push(leg);
   }
@@ -213,7 +217,7 @@ export function selectPickVariantLegs(matches, def, variant = 'market') {
   for (const match of matches || []) {
     if (isSrlMatch(match)) continue;
     if (def.slipOnly && !match.betexSlip) continue;
-    if (match.squadVerdict?.excludeFromSlips) continue;
+    if (isHighOddsTrap(match) || match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
     const focus = match?.[def.pickKey];
     if (!focus?.pick && !focus?.booking) continue;
     const market = focus.market && match.markets?.[focus.market] ? match.markets[focus.market] : null;
@@ -537,8 +541,9 @@ function collectMarketPool(matches, def, variant) {
   const rows = [];
   for (const match of matches || []) {
     if (isSrlMatch(match)) continue;
-    if (match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
-    const candidates = marketCandidates(match, def);
+    if (isHighOddsTrap(match) || match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
+    const allowNg = def.market === 'btts';
+    const candidates = filterNgCandidates(marketCandidates(match, def), { allowNg });
     const chosen = pickCandidate(candidates, variant);
     if (chosen) rows.push(chosen);
   }
@@ -547,7 +552,7 @@ function collectMarketPool(matches, def, variant) {
 
 function marketCandidates(match, def) {
   if (def.id === 'full') {
-    const focus = match.top?.market && match.markets?.[match.top.market] ? match.markets[match.top.market] : match.top;
+    const focus = preferredBestMarket(match) || (match.top?.market && match.markets?.[match.top.market] ? match.markets[match.top.market] : match.top);
     const leg = legFromMarket(match, focus?.market || match.top?.market, focus);
     return leg ? [leg] : [];
   }
@@ -603,7 +608,7 @@ function isBalancedLeg(leg) {
 }
 
 function isValueLeg(leg) {
-  return (leg.sources || 0) >= 2 && Number(leg.valueEdge) >= 0.01;
+  return ((leg.sources || 0) >= 2 && Number(leg.valueEdge) >= 0.01) || Boolean(leg.verifiedValue);
 }
 
 function compareSafe(a, b) {
@@ -674,10 +679,12 @@ function selectionKey(legs) {
 }
 
 function bestMarket(match, marketIds) {
-  return marketIds
+  const ranked = marketIds
     .map((marketId) => match.markets?.[marketId])
     .filter((market) => market?.pick)
-    .sort((a, b) => (b.sources || 0) - (a.sources || 0) || (b.agreement || 0) - (a.agreement || 0) || (b.valueEdge || 0) - (a.valueEdge || 0))[0] || null;
+    .sort((a, b) => (b.sources || 0) - (a.sources || 0) || (b.agreement || 0) - (a.agreement || 0) || (b.valueEdge || 0) - (a.valueEdge || 0));
+  const allowNg = marketIds.length === 1 && marketIds[0] === 'btts';
+  return filterNgCandidates(ranked, { allowNg })[0] || null;
 }
 
 function legFromMarket(match, marketId, market) {
@@ -707,7 +714,9 @@ function legFromMarket(match, marketId, market) {
     downgraded: match.squadVerdict?.verdict === 'downgrade',
     trap: Boolean(match.trap?.alert),
     chaos: Boolean(match.chaos?.high),
-    excludeFromLocks: Boolean(match.excludeFromLocks || match.squadVerdict?.excludeFromLocks),
+    excludeFromLocks: Boolean(match.excludeFromLocks || match.squadVerdict?.excludeFromLocks || isHighOddsTrap(match)),
+    verifiedValue: isVerifiedHighOddsValue(match),
+    marketTrap: isHighOddsTrap(match),
     ...booking,
   };
 }

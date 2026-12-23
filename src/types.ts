@@ -203,6 +203,7 @@ export type MatchCard = {
   formDna?: FormDnaMatch | null;
   teamNews?: TeamNewsMatch | null;
   squadVerdict?: SquadVerdict | null;
+  marketInvestigation?: MarketInvestigation | null;
   streaks?: Array<{ team: string; side: string; type: string; count: number; label: string }>;
   streakScore?: number;
   streakPick?: { market: string; pick: string; label: string } | null;
@@ -255,6 +256,7 @@ export type BetexBoardRow = {
   newsSummary: string | null;
   dnaBadge: string | null;
   pricingEdgeNote: string | null;
+  marketInvestigation?: MarketInvestigation | null;
   matched: boolean;
 };
 
@@ -285,6 +287,7 @@ export type BetkingBoardRow = {
   dnaBadge: string | null;
   booking: SportySelection | null;
   excludeFromSlips: boolean;
+  marketInvestigation?: MarketInvestigation | null;
 }
 
 export type StreakEligibility = 'eligible' | 'flagged' | 'excluded';
@@ -418,6 +421,21 @@ export type TeamNewsMatch = {
   away: TeamNewsSide;
 };
 
+export type MarketInvestigationVerdict = 'trap' | 'caution' | 'value';
+export type MarketInvestigationDriver = 'injuries' | 'rotation' | 'form_fts' | 'odds_drift' | 'away_trap' | 'clean_value';
+
+export type MarketInvestigation = {
+  triggered: boolean;
+  verdict: MarketInvestigationVerdict;
+  driver: MarketInvestigationDriver;
+  headline: string;
+  oddsSummary: string;
+  reasons: string[];
+  sourcesChecked: string[];
+  triggerReasons?: string[];
+  gapPp?: number | null;
+};
+
 export type SquadVerdict = {
   available: boolean;
   verdict: 'confirm' | 'flag' | 'downgrade' | null;
@@ -496,6 +514,7 @@ export type ConsensusFeed = {
   topValueEdge?: number | null;
   squadIntel?: Record<string, unknown> | null;
   squadVerdicts?: { confirm: number; flag: number; downgrade: number; form: number };
+  highOddsIntel?: { investigated: number; trap: number; caution: number; value: number };
   streakStats?: StreakStats;
   streakBoard?: StreakCard[];
   betexBoard?: BetexBoardRow[];

@@ -109,6 +109,19 @@ header { flex: none; padding: 8px 14px 10px; color: #fff; }
 .badge.squad-flag, .badge.chaos, .badge.kings { background: var(--yellow); color: var(--ink); }
 .badge.squad-downgrade, .badge.trap, .badge.veto, .badge.vig, .badge.counter { background: #F7D3D7; color: var(--bright); }
 .badge.streak, .badge.steam, .badge.pivot { background: #FFF4B0; color: var(--ink); }
+.badge.market-trap { background: #F7D3D7; color: var(--bright); }
+.badge.market-caution { background: var(--yellow); color: var(--ink); }
+.badge.market-value { background: #E8F8D8; color: #1F6B12; }
+.why-odds { margin-top: 10px; display: grid; gap: 8px; }
+.why-odds .badge { justify-self: start; border: 0; }
+.why-odds-toggle { justify-self: start; min-height: 36px; border: 0; padding: 0; background: transparent; color: var(--red); font-weight: 800; }
+.why-odds-toggle.shoot { color: var(--red); font-size: 14px; margin-top: 4px; text-align: left; }
+.why-odds-drawer { background: #FFF7F8; border-radius: 12px; padding: 10px 12px; }
+.why-odds-drawer.shoot { margin: 6px 0 0; padding: 8px 10px 8px 22px; }
+.why-odds-drawer strong { display: block; font-size: 14px; }
+.why-odds-drawer p, .why-odds-drawer small { display: block; margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.why-odds-drawer ul { margin: 8px 0 0; padding-left: 18px; }
+.why-odds-drawer li { margin: 4px 0; font-size: 13px; }
 .badge.streak-elig.eligible { background: #E8F8D8; color: #1F6B12; }
 .badge.streak-elig.flagged { background: var(--yellow); color: var(--ink); }
 .badge.streak-elig.excluded { background: #F7D3D7; color: var(--bright); }

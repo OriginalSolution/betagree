@@ -1,6 +1,7 @@
 import { impliedFromOdds, overround, pickFromProbs, round4, vig1x2 } from './odds.mjs';
 import { SOURCE_NAMES, sourceWeight } from './weights.mjs';
 import { CORE_MARKETS, MARKETS, MARKET_IDS, bookingSelection, oddsKeyFor } from './markets.mjs';
+import { isNgPick } from './avoid-ng.mjs';
 import { enrichSourceMarkets } from './poisson.mjs';
 
 export function buildMatchConsensus(match, { weights } = {}) {
@@ -302,7 +303,8 @@ function pickTopMarket(markets) {
     .map((marketId) => markets[marketId])
     .filter((market) => market?.pick && market.sources)
     .sort((a, b) => rankMarket(b) - rankMarket(a));
-  return ranked[0] || null;
+  const preferred = ranked.find((market) => !isNgPick(market));
+  return preferred || ranked[0] || null;
 }
 
 export { MARKETS, pickFromProbs, blendSafe };

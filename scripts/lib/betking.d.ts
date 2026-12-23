@@ -36,6 +36,15 @@ export type BetkingBoardRow = {
   dnaBadge: string | null;
   booking: { eventId: string; marketId: string; specifier: string | null; outcomeId: string } | null;
   excludeFromSlips: boolean;
+  marketInvestigation?: {
+    triggered: boolean;
+    verdict: 'trap' | 'caution' | 'value';
+    driver: string;
+    headline: string;
+    oddsSummary: string;
+    reasons: string[];
+    sourcesChecked: string[];
+  } | null;
 };
 
 export function parseBetkingPayload(raw: unknown): BetkingFixture[];

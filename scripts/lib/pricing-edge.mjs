@@ -375,8 +375,8 @@ export function applyPricingEdge(matches, feed, { today = gmtDate(), requireCurr
     return {
       ...gated,
       pricingEdge,
-      excludeFromLocks: Boolean(gated.highVig) || Boolean(pricingEdge.excludeFromLocks) || Boolean(gated.excludeFromLocks) || Boolean(gated.squadVerdict?.excludeFromLocks),
-      excludeFromSlips: Boolean(gated.highVig) || Boolean(pricingEdge.excludeFromSlips) || Boolean(gated.excludeFromSlips) || Boolean(gated.squadVerdict?.excludeFromSlips),
+      excludeFromLocks: Boolean(gated.highVig) || Boolean(pricingEdge.excludeFromLocks) || Boolean(gated.excludeFromLocks) || Boolean(gated.squadVerdict?.excludeFromLocks) || gated.marketInvestigation?.verdict === 'trap',
+      excludeFromSlips: Boolean(gated.highVig) || Boolean(pricingEdge.excludeFromSlips) || Boolean(gated.excludeFromSlips) || Boolean(gated.squadVerdict?.excludeFromSlips) || gated.marketInvestigation?.verdict === 'trap',
       betKings: Boolean(pricingEdge.flags?.betKings),
     };
   });

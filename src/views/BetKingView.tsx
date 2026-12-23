@@ -4,7 +4,9 @@ import { formatEdge, kickoffLabel } from '../lib/format';
 import { matchToLeg } from '../lib/targets';
 import type { SlipLeg } from '../slip';
 import BookingBar from '../components/BookingBar';
+import MarketInvestigationPanel from '../components/MarketInvestigation';
 import { isSrlMatch } from '../../scripts/lib/srl';
+import { preferredBestMarket } from '../../scripts/lib/avoid-ng';
 
 export default function BetKingView({
   feed,
@@ -40,6 +42,7 @@ export default function BetKingView({
           const focus = focusMarket(match, row);
           const onSlip = slipIds.includes(row.id) || slipIds.some((id) => id.startsWith(`${row.id}:`));
           const favorite = favoriteLabel(row);
+          const investigation = row.marketInvestigation || match?.marketInvestigation || null;
           return (
             <article className="m" key={`${row.betkingId}-${row.id}`}>
               <div className="mh"><span>{row.league}</span><span>{kickoffLabel(row.kickoff)}</span></div>
@@ -52,6 +55,7 @@ export default function BetKingView({
               {row.formSummary && <p className="form-dna">{row.formSummary}</p>}
               {row.ftsSummary && <p className="signal">{row.ftsSummary}</p>}
               {row.newsSummary && <p className="signal">{row.newsSummary}</p>}
+              {investigation?.triggered && <MarketInvestigationPanel investigation={investigation} />}
               <div className="mr">
                 <span className="mp">{row.consensusLabel || favorite || 'BetKing favorite'}{row.sportyOdds ? ` @ ${row.sportyOdds.toFixed(2)}` : ''}</span>
                 <span className="ag">{row.sources >= 2 ? `${Math.round((row.agreement || 0) * 100)}%` : '—'}</span>
@@ -120,15 +124,16 @@ function fallbackRow(match: MatchCard): BetkingBoardRow {
     dnaBadge: match.squadVerdict?.badge || null,
     booking: match.top?.booking || null,
     excludeFromSlips: Boolean(match.excludeFromSlips),
+    marketInvestigation: match.marketInvestigation || null,
   };
 }
 
 function focusMarket(match: MatchCard | undefined, row: BetkingBoardRow): MarketConsensus | null {
   if (!match) return null;
-  if (row.consensusMarket && match.markets[row.consensusMarket as keyof MatchCard['markets']]?.pick) {
-    return match.markets[row.consensusMarket as keyof MatchCard['markets']];
-  }
-  return match.top;
+  return preferredBestMarket(match)
+    || (row.consensusMarket && match.markets[row.consensusMarket as keyof MatchCard['markets']]?.pick
+      ? match.markets[row.consensusMarket as keyof MatchCard['markets']]
+      : match.top);
 }
 
 function favoriteLabel(row: BetkingBoardRow) {
