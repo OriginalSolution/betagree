@@ -1,6 +1,32 @@
 import type { BookedFeed, BookVariantId } from '../types';
 import type { SlipLeg } from '../slip';
-import { isSrlMatch } from '../../scripts/lib/srl';
+import {
+  bookSportyBet,
+  bookingEndpoint,
+  bookingFailureMessage,
+  customSlipSelections,
+  parseSharePayload,
+  resolveBookingProxyUrl,
+  sportyShareUrl,
+  BOOKING_TIMEOUT_MS,
+  BOOKING_WAKE_MESSAGE,
+  DEFAULT_SPORTYBET_SHARE_URL,
+  MAX_CUSTOM_SLIP_LEGS,
+} from '../../scripts/lib/custom-booking';
+
+export {
+  bookSportyBet,
+  bookingEndpoint,
+  bookingFailureMessage,
+  customSlipSelections,
+  parseSharePayload,
+  resolveBookingProxyUrl,
+  sportyShareUrl,
+  BOOKING_TIMEOUT_MS,
+  BOOKING_WAKE_MESSAGE,
+  DEFAULT_SPORTYBET_SHARE_URL,
+  MAX_CUSTOM_SLIP_LEGS,
+};
 
 export function resolveBookedFeed(feed: BookedFeed | null | undefined, variant: BookVariantId = 'market') {
   if (!feed) return null;
@@ -49,54 +75,4 @@ export function closestBookedCode(booked: Record<string, BookedFeed> | undefined
     if (!best || hits > best.hits) best = candidate;
   }
   return best;
-}
-
-export function sportyShareUrl(code: string) {
-  return `https://www.sportybet.com/gh/?shareCode=${encodeURIComponent(code)}`;
-}
-
-function bookingEndpoint() {
-  const proxy = String(import.meta.env.VITE_SPORTYBET_PROXY_URL || '').replace(/\/$/, '');
-  return proxy ? `${proxy}/api/gh/orders/share` : 'https://www.sportybet.com/api/gh/orders/share';
-}
-
-export async function bookSportyBet(legs: SlipLeg[]) {
-  const clean = legs.filter((leg) => !isSrlMatch(leg));
-  if (clean.length !== legs.length) throw new Error('Simulated Reality League picks cannot be booked.');
-  const selections = clean
-    .map((leg) => leg.booking)
-    .filter((row): row is NonNullable<SlipLeg['booking']> => Boolean(row?.eventId && row.marketId && row.outcomeId))
-    .map((row) => ({
-      eventId: row.eventId,
-      marketId: String(row.marketId),
-      specifier: row.specifier ?? null,
-      outcomeId: String(row.outcomeId),
-    }));
-  if (!selections.length) throw new Error('These picks have no SportyBet selection ids yet.');
-
-  const endpoints = [bookingEndpoint()];
-  if (endpoints[0] !== 'https://www.sportybet.com/api/gh/orders/share') {
-    endpoints.push('https://www.sportybet.com/api/gh/orders/share');
-  }
-
-  let lastError: Error | null = null;
-  for (const endpoint of endpoints) {
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ selections }),
-      });
-      const payload = await response.json();
-      const code = payload?.data?.shareCode;
-      if (!code) throw new Error(payload?.message || payload?.error || 'SportyBet booking returned no share code');
-      return {
-        code: String(code),
-        loadUrl: sportyShareUrl(String(code)),
-      };
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error('SportyBet booking is unavailable from this browser.');
-    }
-  }
-  throw lastError || new Error('SportyBet booking is unavailable from this browser.');
 }
