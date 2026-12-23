@@ -4,6 +4,7 @@ import { MARKETS, MARKET_GROUPS, MARKET_IDS, bookingSelection } from './markets.
 import { buildSlip, RISK_PROFILES } from './slip.mjs';
 import { isLockCandidate } from './locks.mjs';
 import { inStreakDateWindow, isEligibleStreak, streakFocus as streakDnaFocus } from './streak-dna.mjs';
+import { isSrlMatch, rejectSrlLegs, rejectSrlMatches } from './srl.mjs';
 
 export const BOOK_REGION = 'gh';
 export const MAX_LEGS = 40;
@@ -79,8 +80,9 @@ export function isMarketFeed(def) {
 
 export function buildFeedCatalog(matches, { now = new Date() } = {}) {
   const today = localDay(now);
-  const upcoming = (matches || []).filter((match) => Date.parse(match.kickoff) > now.getTime() - 36e5);
-  const bookable = (matches || []).filter((match) => Date.parse(match.kickoff) > now.getTime());
+  const eligible = rejectSrlMatches(matches);
+  const upcoming = eligible.filter((match) => Date.parse(match.kickoff) > now.getTime() - 36e5);
+  const bookable = eligible.filter((match) => Date.parse(match.kickoff) > now.getTime());
   const catalog = {};
   for (const def of FEED_DEFS) {
     if (isMarketFeed(def)) {
@@ -115,22 +117,23 @@ export function buildFeedCatalog(matches, { now = new Date() } = {}) {
 }
 
 export function selectFeedLegs(matches, def, { today, now } = {}) {
+  const eligible = rejectSrlMatches(matches);
   if (isMarketFeed(def)) {
     const pool = now
-      ? (matches || []).filter((match) => Date.parse(match.kickoff) > now.getTime())
-      : matches;
+      ? eligible.filter((match) => Date.parse(match.kickoff) > now.getTime())
+      : eligible;
     return selectMarketVariantLegs(pool, def, 'market', { today, now });
   }
   if (def.profile) {
-    const slip = buildSlip(matches, { targetOdds: 5, profile: def.profile });
+    const slip = buildSlip(eligible, { targetOdds: 5, profile: def.profile });
     return uniqueEventLegs(
-      slip.legs.map((leg) => legFromSlip(matches, leg)).filter((leg) => leg && Number(leg.odds) > 1),
+      slip.legs.map((leg) => legFromSlip(eligible, leg)).filter((leg) => leg && Number(leg.odds) > 1 && !isSrlMatch(leg)),
     ).slice(0, MAX_LEGS);
   }
 
   const rows = [];
   const streakFeed = Boolean(def.streakWindow || String(def.id || '').startsWith('streaks'));
-  const slate = streakFeed ? (matches || []) : upcomingSlate(matches, today);
+  const slate = streakFeed ? eligible : upcomingSlate(eligible, today);
   for (const match of slate) {
     if (def.id === 'locks') {
       if (!isLockCandidate(match, { today: slateDay(match, today), localDay })) continue;
@@ -224,7 +227,7 @@ export function selectMarketVariantLegs(matches, def, variant = 'market', { toda
 
 export async function bookFeeds(matches, { region = BOOK_REGION, previous = null } = {}) {
   const started = Date.now();
-  const catalog = buildFeedCatalog(matches);
+  const catalog = buildFeedCatalog(rejectSrlMatches(matches));
   const jobs = flattenCatalogJobs(catalog);
   const uniqueJobs = [];
   const reuseByKey = new Map();
@@ -279,7 +282,7 @@ export async function bookFeeds(matches, { region = BOOK_REGION, previous = null
 export async function bookFeed(feed, { region = BOOK_REGION, previous = null } = {}) {
   const cap = Math.min(SPORTY_SLIP_LIMIT, feed.maxLegs || MAX_LEGS);
   const legs = uniqueEventLegs(
-    (feed.legs || []).filter((leg) => leg.eventId && leg.marketId && leg.outcomeId),
+    rejectSrlLegs(feed.legs || []).filter((leg) => leg.eventId && leg.marketId && leg.outcomeId && !isSrlMatch(leg)),
   ).slice(0, cap);
   if (!legs.length) {
     return emptyBooked(feed, region, 'No bookable SportyBet selections');
@@ -453,6 +456,7 @@ function decorateBooked(booked, job) {
 function collectMarketPool(matches, def, variant) {
   const rows = [];
   for (const match of matches || []) {
+    if (isSrlMatch(match)) continue;
     if (match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
     const candidates = marketCandidates(match, def);
     const chosen = pickCandidate(candidates, variant);
