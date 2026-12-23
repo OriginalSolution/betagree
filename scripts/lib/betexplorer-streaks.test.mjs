@@ -59,7 +59,7 @@ test('parses BetExplorer winning streak rows and maps away side', () => {
   assert.equal(rows.length, 1);
   assert.equal(rows[0].home, 'Smouha');
   assert.equal(rows[0].away, 'Pyramids');
-  assert.equal(rows[0].kickoff, '2026-12-23T19:00:00.000Z');
+  assert.equal(rows[0].kickoff, '2026-12-23T18:00:00.000Z');
   assert.equal(rows[0].streaks[0].label, 'Pyramids 12W streak');
   assert.equal(rows[0].streaks[0].side, 'away');
   assert.equal(rows[0].markets['1x2'].pick, 'away');
@@ -75,7 +75,7 @@ test('filters short streaks and parses over/under tables', () => {
   assert.equal(rows[0].streaks[0].label, 'Over 2.5 x16');
   assert.equal(rows[1].home, 'Getafe');
   assert.equal(rows[1].markets.ou25.pick, 'under');
-  assert.equal(parseBetExplorerKickoff('03.01.2027 20:45'), '2027-01-03T20:45:00.000Z');
+  assert.equal(parseBetExplorerKickoff('03.01.2027 20:45'), '2027-01-03T19:45:00.000Z');
 });
 
 test('merges multiple streak tabs onto one fixture', () => {
@@ -84,7 +84,7 @@ test('merges multiple streak tabs onto one fixture', () => {
     {
       home: 'Smouha',
       away: 'Pyramids',
-      kickoff: '2026-12-23T19:00:00.000Z',
+      kickoff: '2026-12-23T18:00:00.000Z',
       markets: { ou25: { pick: 'over', probability: 0.62, probs: { over: 0.62, under: 0.38 } } },
       streaks: [{ team: 'Pyramids', side: 'away', type: 'over', count: 6, label: 'Over 2.5 x6' }],
       streakScore: 6,

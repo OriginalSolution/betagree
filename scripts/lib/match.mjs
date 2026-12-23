@@ -1,9 +1,10 @@
-import { fixtureSimilarity, withinKickoffWindow } from './normalize.mjs';
+import { fixtureSimilarity, sameSquadLevel, withinKickoffWindow } from './normalize.mjs';
 
 export function matchFixture(anchor, candidates, { threshold = 0.74, windowHours = 2 } = {}) {
   let best = null;
   for (const candidate of candidates || []) {
     if (!withinKickoffWindow(anchor.kickoff, candidate.kickoff, windowHours)) continue;
+    if (!sameSquadLevel(anchor.home, anchor.away, candidate.home, candidate.away)) continue;
     const similarity = fixtureSimilarity(anchor.home, anchor.away, candidate.home, candidate.away);
     if (similarity.swapped) continue;
     if (similarity.score < threshold) continue;

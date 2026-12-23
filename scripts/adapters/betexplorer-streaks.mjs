@@ -1,4 +1,4 @@
-import { decodeHtml, fetchText, mapPool, sleep, stripTags } from '../lib/http.mjs';
+import { decodeHtml, fetchText, sleep, stripTags } from '../lib/http.mjs';
 import { impliedFromOdds } from '../lib/odds.mjs';
 import { dedupeFixtures, fixture } from '../lib/picks.mjs';
 
@@ -7,7 +7,7 @@ export const meta = {
   name: 'BetExplorer Streaks',
   category: 'statistical model',
   weight: 1.2,
-  timeoutMs: 40000,
+  timeoutMs: 90000,
 };
 
 const TABS = [
@@ -34,15 +34,22 @@ const MIN_COUNT = {
 };
 
 export async function pull() {
-  const pages = await mapPool(TABS, 2, async (tab, index) => {
-    if (index) await sleep(350);
-    const html = await fetchStreakPage(tab.url);
-    return { tab, html };
-  });
+  const pages = [];
+  const errors = [];
+  for (const [index, tab] of TABS.entries()) {
+    if (index) await sleep(700);
+    try {
+      pages.push({ tab, html: await fetchStreakPage(tab.url) });
+    } catch (error) {
+      errors.push(`${tab.id}: ${error.message}`);
+      console.warn(`BetExplorer Streaks skipped ${tab.id}: ${error.message}`);
+    }
+  }
   const rows = [];
   for (const page of pages) {
     rows.push(...parseStreakPage(page.html, page.tab.id));
   }
+  if (!pages.length) throw new Error(errors[0] || 'BetExplorer Streaks returned no pages');
   const fixtures = mergeStreakFixtures(rows);
   if (!fixtures.length) throw new Error('BetExplorer Streaks returned no fixtures');
   return { source: meta.id, fixtures };
@@ -50,13 +57,12 @@ export async function pull() {
 
 async function fetchStreakPage(url) {
   let lastError;
-  for (let attempt = 1; attempt <= 4; attempt++) {
+  for (let attempt = 1; attempt <= 5; attempt++) {
     try {
       return await fetchText(url, { timeoutMs: 14000, retries: 0 });
     } catch (error) {
       lastError = error;
-      if (error.status !== 429 && error.status !== 503) throw error;
-      await sleep(800 * attempt);
+      await sleep(1200 * attempt);
     }
   }
   throw lastError;
@@ -229,8 +235,27 @@ function normalizeName(value) {
 export function parseBetExplorerKickoff(value) {
   const match = String(value || '').match(/^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}):(\d{2})$/);
   if (!match) return null;
-  const iso = `${match[3]}-${match[2]}-${match[1]}T${match[4]}:${match[5]}:00.000Z`;
-  return Number.isFinite(Date.parse(iso)) ? iso : null;
+  const year = Number(match[3]);
+  const month = Number(match[2]);
+  const day = Number(match[1]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const offset = cetOffsetHours(year, month, day);
+  const utc = Date.UTC(year, month - 1, day, hour - offset, minute);
+  return Number.isFinite(utc) ? new Date(utc).toISOString() : null;
+}
+
+function cetOffsetHours(year, month, day) {
+  const stamp = Date.UTC(year, month - 1, day);
+  const dstStart = lastSundayUtc(year, 2);
+  const dstEnd = lastSundayUtc(year, 9);
+  return stamp >= dstStart && stamp < dstEnd ? 2 : 1;
+}
+
+function lastSundayUtc(year, monthIndex) {
+  const date = new Date(Date.UTC(year, monthIndex + 1, 0));
+  date.setUTCDate(date.getUTCDate() - date.getUTCDay());
+  return date.getTime();
 }
 
 function marketsForResultStreak(tabId, row) {

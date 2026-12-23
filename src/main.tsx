@@ -245,13 +245,10 @@ function App() {
             )}
 
             {tab === 'streaks' && (
-              <>
-                <div className="sec-h">
-                  <h2>BetExplorer <em>Streaks</em></h2>
-                  <span>Winning, unbeaten, and goals streaks matched onto the live board</span>
-                </div>
-                <BookingBar feed={feed.bookedFeeds?.streaks} onCopy={copyText} />
-              </>
+              <div className="sec-h">
+                <h2>BetExplorer <em>Streaks</em></h2>
+                <span>Winning, unbeaten, and goals streaks matched onto the live board</span>
+              </div>
             )}
 
             <div className="chips">
@@ -259,7 +256,7 @@ function App() {
               {MARKET_FILTERS.map((row) => (
                 <button
                   key={row.id}
-                  className={market === row.id && !valueOnly && minAgreement === 0 ? 'chip on' : 'chip'}
+                  className={market === row.id && !valueOnly && minAgreement === 0 && tab !== 'streaks' ? 'chip on' : 'chip'}
                   onClick={() => { setMarket(row.id); setMinAgreement(0); if (row.id !== 'all') setValueOnly(false); }}
                 >
                   {row.label}
@@ -270,7 +267,7 @@ function App() {
               <button className={chip === 'trap' ? 'chip trap on' : 'chip trap'} onClick={() => setChip(chip === 'trap' ? 'all' : 'trap')}>Trap Alert</button>
               <button className={chip === 'steam' ? 'chip steam on' : 'chip steam'} onClick={() => setChip(chip === 'steam' ? 'all' : 'steam')}>Steam Confirmed</button>
               <button className={chip === 'top' ? 'chip y on' : 'chip y'} onClick={() => setChip(chip === 'top' ? 'all' : 'top')}>Top Models Only</button>
-              <button className={chip === 'streaks' || tab === 'streaks' ? 'chip y on' : 'chip y'} onClick={() => setChip(chip === 'streaks' ? 'all' : 'streaks')}>Streaks</button>
+              <button className={chip === 'streaks' || tab === 'streaks' ? 'chip y on' : 'chip y'} onClick={() => { if (tab === 'streaks') return; setChip(chip === 'streaks' ? 'all' : 'streaks'); }}>Streaks</button>
               <label className="search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search teams" /></label>
               <select value={league} onChange={(event) => setLeague(event.target.value)}>
                 {leagues.map((name) => <option key={name} value={name}>{name === 'all' ? 'All leagues' : name}</option>)}
@@ -282,7 +279,7 @@ function App() {
             {chip === 'top' && !topModelsReady && <p className="baseline">Collecting baseline — Top Models Only unlocks after sources accumulate graded results.</p>}
             {chip === 'steam' && feed.history?.odds !== 'collecting' && <p className="baseline">Steam Confirmed appears only after SportyBet odds shorten meaningfully in the consensus direction.</p>}
 
-            {tab !== 'streaks' && <BookingBar feed={feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]} onCopy={copyText} />}
+            <BookingBar feed={feed.bookedFeeds?.[currentFeedId(tab, market, valueOnly, chip)]} onCopy={copyText} />
             <p className="count">{visible.length} {visible.length === 1 ? 'match' : 'matches'}</p>
             {!visible.length && <div className="empty">{emptyFeedMessage(tab, chip)}</div>}
             <section className="feed">
@@ -467,7 +464,7 @@ function FeedCard({ match, market, booked, open, onToggle, onCopy, streakMode }:
   return (
     <article className="m">
       <button className="card-hit" onClick={onToggle}>
-        <div className="mh"><span>{match.league}</span><span>{new Date(match.kickoff).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
+        <div className="mh"><span>{match.league}</span><span>{streakMode ? new Date(match.kickoff).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : new Date(match.kickoff).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
         <div className="mt">{match.home} <em>vs</em> {match.away}</div>
         <Badges match={match} />
         {match.pricingEdge?.flags?.counter && match.pricingEdge.note && <p className="signal counter-note">{match.pricingEdge.note}</p>}
