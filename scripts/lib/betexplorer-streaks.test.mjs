@@ -7,6 +7,13 @@ import {
 } from '../adapters/betexplorer-streaks.mjs';
 import { loadRegistry } from '../adapters/registry.mjs';
 import { buildFeedCatalog, selectFeedLegs } from './sportybet-book.mjs';
+import {
+  accraDateLabel,
+  applyStreakDna,
+  evaluateStreakEligibility,
+  streakDateMeta,
+  summarizeStreaks,
+} from './streak-dna.mjs';
 
 const WINS_HTML = `
 <table>
@@ -105,8 +112,111 @@ test('registers BetExplorer Streaks and books a dedicated streaks feed', async (
   assert.equal(legs[0].pick, 'away');
   const catalog = buildFeedCatalog([match], { now: new Date('2026-12-23T12:00:00.000Z') });
   assert.ok(catalog.streaks);
-  assert.equal(catalog.streaks.label, 'BetExplorer Streaks');
+  assert.equal(catalog.streaks.label, 'All Eligible Streaks');
+  assert.ok(catalog['streaks-today']);
+  assert.ok(catalog['streaks-long-week']);
 });
+
+test('normalizes Accra kickoff labels and today vs long-week buckets', () => {
+  const now = new Date('2026-12-23T08:00:00.000Z');
+  assert.equal(accraDateLabel('2026-12-23T19:45:00.000Z'), 'Wed 23 Dec · 19:45 GMT');
+  assert.equal(streakDateMeta('2026-12-23T19:45:00.000Z', now).dateBucket, 'today');
+  assert.equal(streakDateMeta('2026-12-23T19:45:00.000Z', now).dateKey, '2026-12-23');
+  assert.equal(streakDateMeta('2026-12-30T18:00:00.000Z', now).dateBucket, 'longWeek');
+  assert.equal(streakDateMeta('2027-01-08T18:00:00.000Z', now).dateBucket, 'later');
+});
+
+test('excludes streaks that fail Form, News, or FTS DNA and keeps flagged streaks bookable', () => {
+  const now = new Date('2026-12-23T08:00:00.000Z');
+  const cold = applyStreakDna([{
+    ...streakMatch(),
+    kickoff: '2026-12-23T19:00:00.000Z',
+    formDna: {
+      available: true,
+      home: formSide({ last5: 'WWWDW', wins5: 4, ppg: 2.2, ftsRate: 0.1 }),
+      away: formSide({ last5: 'LLLLD', wins5: 0, losses5: 4, ppg: 0.2, ftsRate: 0.7 }),
+    },
+    teamNews: { available: true, home: emptyNews(), away: emptyNews() },
+    markets: {
+      '1x2': { market: '1x2', pick: 'away', label: 'Away win', sportyOdds: 1.53, sources: 4, agreement: 0.8 },
+    },
+    odds: { awayWin: 1.53 },
+  }], { now })[0];
+  assert.equal(cold.streakDna.eligibility, 'excluded');
+  assert.ok(cold.streakDna.dnaReasons.some((row) => /FTS|Cold/i.test(row)));
+  assert.equal(selectFeedLegs([cold], { id: 'streaks' }).length, 0);
+
+  const flagged = applyStreakDna([{
+    ...streakMatch(),
+    kickoff: '2026-12-26T18:00:00.000Z',
+    formDna: {
+      available: true,
+      home: formSide({ last5: 'WDWLW', wins5: 3, ppg: 1.8, ftsRate: 0.2 }),
+      away: formSide({ last5: 'WDLWW', wins5: 3, ppg: 1.7, ftsRate: 0.5 }),
+    },
+    teamNews: {
+      available: true,
+      home: emptyNews(),
+      away: { ...emptyNews(), out: [{ name: 'A' }, { name: 'B' }], missingDefenders: 1 },
+    },
+  }], { now })[0];
+  assert.equal(flagged.streakDna.eligibility, 'flagged');
+  assert.equal(selectFeedLegs([flagged], { id: 'streaks' }).length, 1);
+  assert.equal(selectFeedLegs([flagged], { id: 'streaks-today', streakWindow: 'today' }, { now }).length, 0);
+  assert.equal(selectFeedLegs([flagged], { id: 'streaks-long-week', streakWindow: 'longWeek' }, { now }).length, 1);
+
+  const verified = evaluateStreakEligibility({
+    ...streakMatch(),
+    formDna: {
+      available: true,
+      home: formSide({ last5: 'LDWWL', wins5: 2, ppg: 1.4, ftsRate: 0.3 }),
+      away: formSide({ last5: 'WWWDW', wins5: 4, ppg: 2.4, ftsRate: 0.1 }),
+    },
+    teamNews: { available: true, home: emptyNews(), away: emptyNews() },
+  }, { now });
+  assert.equal(verified.eligibility, 'eligible');
+  assert.ok(verified.dnaReasons.includes('Form & FTS verified'));
+  const stats = summarizeStreaks([cold, flagged].map((row) => ({ ...row, ...row.streakDna })));
+  assert.equal(stats.excluded, 1);
+  assert.equal(stats.flagged, 1);
+});
+
+function formSide(partial) {
+  return {
+    source: '365scores',
+    played: 10,
+    last5: 'WWWDW',
+    last10: 'WWWDWWDLWW',
+    wins5: 4,
+    draws5: 1,
+    losses5: 0,
+    wins10: 7,
+    ppg: 2.2,
+    gfPg: 1.8,
+    gaPg: 0.8,
+    ftsCount: 1,
+    ftsRate: 0.1,
+    csCount: 4,
+    csRate: 0.4,
+    home: { played: 5, last5: 'WWWDW', ppg: 2.4, gfPg: 2, gaPg: 0.6, ftsCount: 0, ftsRate: 0, csCount: 3, csRate: 0.6 },
+    away: { played: 5, last5: 'WDLWW', ppg: 1.8, gfPg: 1.4, gaPg: 1, ftsCount: 1, ftsRate: 0.2, csCount: 1, csRate: 0.2 },
+    ...partial,
+  };
+}
+
+function emptyNews() {
+  return {
+    out: [],
+    doubtful: [],
+    suspended: [],
+    missingDefenders: 0,
+    missingAttackers: 0,
+    topScorerOut: false,
+    xiStatus: 'confirmed',
+    xi: [],
+    rotation: { core: 10, kept: 9, rested: 1, ratio: 0.9 },
+  };
+}
 
 function streakMatch() {
   return {

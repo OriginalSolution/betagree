@@ -656,7 +656,7 @@ function uniqueDates(matches, now) {
     const day = String(match.kickoff || '').slice(0, 10);
     if (day) dates.add(day);
   }
-  return [...dates].sort().slice(0, 8);
+  return [...dates].sort().slice(0, 16);
 }
 
 function uniqueTeamIds(mapped) {

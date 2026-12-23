@@ -21,6 +21,13 @@ import { bookFeeds } from './lib/sportybet-book.mjs';
 import { marketCoverage } from './lib/markets.mjs';
 import { collectSquadIntel } from './lib/squad-intel.mjs';
 import { applySquadVerdicts } from './lib/squad-verdict.mjs';
+import {
+  applyStreakDna,
+  buildStreakBoard,
+  streakMatchFromFixture,
+  summarizeStreaks,
+  unmatchedStreakFixtures,
+} from './lib/streak-dna.mjs';
 
 const adapters = await loadRegistry();
 const baseWeights = registryWeights(adapters);
@@ -208,11 +215,24 @@ const fetchedAt = new Date().toISOString();
 const oddsState = snapshotOdds(previousOdds && previousOdds.matches ? previousOdds : emptyOddsHistory(), built, fetchedAt);
 const signaled = oddsState.matches.map((match) => applyMatchSignals(match, { previousOdds: match.previousOdds }));
 const priced = applyPricingEdge(signaled, pricingEdgeFeed);
-const squad = await collectSquadIntel(priced).catch((error) => {
+const streakFixtures = results.betexplorer_streaks?.fixtures || previousStreakFixtures(previousConsensus);
+const unmatchedStreaks = unmatchedStreakFixtures(streakFixtures, priced).map((row, index) => streakMatchFromFixture(row, index));
+const intelPool = unmatchedStreaks.length ? [...priced, ...unmatchedStreaks] : priced;
+const squad = await collectSquadIntel(intelPool).catch((error) => {
   console.warn(`Squad intelligence skipped: ${error.message}`);
-  return { matches: priced, stats: { error: error.message, ms: 0 } };
+  return { matches: intelPool, stats: { error: error.message, ms: 0 }, cache: null };
 });
-const judged = applySquadVerdicts(squad.matches);
+const judgedAll = applySquadVerdicts(squad.matches);
+const judged = applyStreakDna(
+  judgedAll.filter((row) => !row.streakOnly),
+  { cache: squad.cache || null },
+);
+const extraStreaks = applyStreakDna(
+  judgedAll.filter((row) => row.streakOnly),
+  { cache: squad.cache || null },
+);
+const streakBoard = buildStreakBoard(judged, extraStreaks, { cache: squad.cache || null });
+const streakStats = summarizeStreaks(streakBoard);
 const bookedFeeds = await bookFeeds(judged, {
   region: results.sportybet?.region || 'gh',
   previous: previousConsensus?.bookedFeeds || null,
@@ -310,6 +330,8 @@ const feed = {
     downgrade: matches.filter((row) => row.squadVerdict?.verdict === 'downgrade').length,
     form: matches.filter((row) => row.formDna?.available).length,
   },
+  streakStats,
+  streakBoard: streakBoard.map(slimStreakCard),
   marketCoverage: marketCoverage(matches),
   bookedFeeds,
   matches: matches.map(slimPublicMatch),
@@ -345,6 +367,9 @@ console.log(
 console.log(
   `Squad intel: 365 matched ${squad.stats?.scores365Matched || 0}, games ${squad.stats?.scores365Games || 0}, SG teams ${squad.stats?.sportsGamblerTeams || 0}, RW ${squad.stats?.rotowireMatches || 0}, form ${feed.squadVerdicts.form}, confirm ${feed.squadVerdicts.confirm}, flag ${feed.squadVerdicts.flag}, downgrade ${feed.squadVerdicts.downgrade} in ${squad.stats?.ms || 0}ms`,
 );
+console.log(
+  `Streaks: ${streakStats.total} total, ${streakStats.eligible} eligible, ${streakStats.flagged} flagged, ${streakStats.excluded} excluded, today ${streakStats.today}, long week ${streakStats.longWeek}`,
+);
 
 function bookedFeedSummary(bookedFeeds) {
   const parts = [];
@@ -370,6 +395,42 @@ function withTimeout(promise, ms, label) {
 async function loadPricingEdgeFeed() {
   const raw = await loadJsonState('public/data/pricing-edge.json', 'pricing-edge.json');
   return raw ? normalizePricingEdgeFeed(raw) : null;
+}
+
+function previousStreakFixtures(previous) {
+  return (previous?.streakBoard || [])
+    .filter((row) => row?.home && row?.away)
+    .map((row) => ({
+      home: row.home,
+      away: row.away,
+      kickoff: row.kickoff,
+      league: row.league || null,
+      markets: row.markets || {},
+      streaks: row.streaks || [],
+      streakScore: row.streakScore || 0,
+      streakPick: row.streakPick || null,
+    }));
+}
+
+function slimStreakCard(row) {
+  const { markets, odds, top, formDna, teamNews, squadVerdict, ...rest } = row;
+  return {
+    ...rest,
+    top: top
+      ? {
+          market: top.market,
+          pick: top.pick,
+          label: top.label,
+          sportyOdds: top.sportyOdds ?? null,
+          agreement: top.agreement ?? null,
+          sources: top.sources ?? 0,
+          booking: top.booking || null,
+        }
+      : null,
+    formDna: formDna || null,
+    teamNews: teamNews || null,
+    squadVerdict: squadVerdict || null,
+  };
 }
 
 function toPublicMatch(row, sourceWeights) {

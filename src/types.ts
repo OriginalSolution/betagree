@@ -206,6 +206,74 @@ export type MatchCard = {
   streaks?: Array<{ team: string; side: string; type: string; count: number; label: string }>;
   streakScore?: number;
   streakPick?: { market: string; pick: string; label: string } | null;
+  streakDna?: StreakDna | null;
+  dateKey?: string | null;
+  kickoffIso?: string | null;
+  dateLabel?: string | null;
+  dateBucket?: StreakDateBucket | null;
+  streakOnly?: boolean;
+}
+
+export type StreakEligibility = 'eligible' | 'flagged' | 'excluded';
+export type StreakDateBucket = 'today' | 'longWeek' | 'later' | 'past';
+
+export type StreakDna = {
+  eligibility: StreakEligibility;
+  confirmed?: boolean;
+  flagged?: boolean;
+  excluded?: boolean;
+  dnaReasons: string[];
+  formSummary: string | null;
+  ftsSummary: string | null;
+  newsSummary: string | null;
+  flags?: string[];
+  verdict?: 'confirm' | 'flag' | 'downgrade' | null;
+  dateKey: string | null;
+  kickoffIso: string | null;
+  dateLabel: string;
+  dateBucket: StreakDateBucket;
+  today?: boolean;
+  longWeek?: boolean;
+};
+
+export type StreakCard = {
+  id: string;
+  home: string;
+  away: string;
+  league: string;
+  kickoff: string;
+  dateKey: string | null;
+  kickoffIso: string | null;
+  dateLabel: string;
+  dateBucket: StreakDateBucket;
+  streaks: Array<{ team: string; side: string; type: string; count: number; label: string }>;
+  streakScore: number;
+  streakPick: { market: string; pick: string; label: string } | null;
+  eligibility: StreakEligibility;
+  dnaReasons: string[];
+  formSummary: string | null;
+  ftsSummary: string | null;
+  newsSummary: string | null;
+  formDna?: FormDnaMatch | null;
+  teamNews?: TeamNewsMatch | null;
+  squadVerdict?: SquadVerdict | null;
+  streakOnly?: boolean;
+  markets?: Record<string, MarketConsensus>;
+  odds?: Record<string, number | null | undefined>;
+  top?: MarketConsensus | null;
+};
+
+export type StreakStats = {
+  total: number;
+  eligible: number;
+  flagged: number;
+  excluded: number;
+  today: number;
+  longWeek: number;
+  allDates: number;
+  todayEligible: number;
+  longWeekEligible: number;
+  allEligible: number;
 };
 
 export type FormSplit = {
@@ -355,6 +423,8 @@ export type ConsensusFeed = {
   topValueEdge?: number | null;
   squadIntel?: Record<string, unknown> | null;
   squadVerdicts?: { confirm: number; flag: number; downgrade: number; form: number };
+  streakStats?: StreakStats;
+  streakBoard?: StreakCard[];
   bookedFeeds?: Record<string, BookedFeed>;
   marketCoverage?: { total: number; counts: Record<string, number> };
   matches: MatchCard[];

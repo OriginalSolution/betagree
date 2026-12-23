@@ -10,7 +10,11 @@ export function kickoffLabel(value?: string | null) {
   if (!value) return '';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TIME_ZONE }) + ' GMT';
+  const weekday = d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: TIME_ZONE });
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', timeZone: TIME_ZONE });
+  const month = d.toLocaleDateString('en-GB', { month: 'short', timeZone: TIME_ZONE });
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TIME_ZONE });
+  return `${weekday} ${day} ${month} · ${time} GMT`;
 }
 
 export function percent(n: number) {
