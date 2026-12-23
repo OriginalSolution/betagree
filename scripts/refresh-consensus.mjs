@@ -40,7 +40,7 @@ const [previousAccuracy, previousOdds, previousConsensus, finishedResults, prici
 
 const SOURCE_CONCURRENCY = 12;
 const SOURCE_TIMEOUT_MS = 25000;
-const SLOW_SOURCES = new Set(['sportybet', 'espn', 'pinnacle', 'statarea', 'footystats']);
+const SLOW_SOURCES = new Set(['sportybet', 'espn', 'pinnacle', 'statarea', 'footystats', 'betexplorer_streaks']);
 const PRIORITY_SOURCES = ['sportybet'];
 
 async function pullAdapter(adapter) {
@@ -302,6 +302,9 @@ function toPublicMatch(row, sourceWeights) {
     contributingSources: Object.keys(row.sources),
     markets: consensus.markets,
     top: consensus.top,
+    streaks: row.sources?.betexplorer_streaks?.streaks || [],
+    streakScore: row.sources?.betexplorer_streaks?.streakScore || 0,
+    streakPick: row.sources?.betexplorer_streaks?.streakPick || null,
   });
 }
 

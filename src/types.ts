@@ -193,6 +193,9 @@ export type MatchCard = {
   formDna?: FormDnaMatch | null;
   teamNews?: TeamNewsMatch | null;
   squadVerdict?: SquadVerdict | null;
+  streaks?: Array<{ team: string; side: string; type: string; count: number; label: string }>;
+  streakScore?: number;
+  streakPick?: { market: string; pick: string; label: string } | null;
 };
 
 export type FormSplit = {

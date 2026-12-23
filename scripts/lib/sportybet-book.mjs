@@ -24,6 +24,7 @@ const FEED_DEFS = [
   { id: 'market-ht', label: '1st Half', markets: MARKET_GROUPS.ht },
   { id: 'market-team', label: 'Team Goals', markets: MARKET_GROUPS.team },
   { id: 'market-combos', label: 'Combos', markets: MARKET_GROUPS.combos },
+  { id: 'streaks', label: 'BetExplorer Streaks' },
   { id: 'acca-safe', label: RISK_PROFILES.safe.label, profile: 'safe' },
   { id: 'acca-balanced', label: RISK_PROFILES.balanced.label, profile: 'balanced' },
   { id: 'acca-upside', label: RISK_PROFILES.upside.label, profile: 'upside' },
@@ -50,12 +51,20 @@ export function selectFeedLegs(matches, def, { today } = {}) {
   }
 
   const rows = [];
-  const slate = upcomingSlate(matches, today);
+  const slate = def.id === 'streaks' ? (matches || []) : upcomingSlate(matches, today);
   for (const match of slate) {
     if (def.id === 'locks') {
       if (!isLockCandidate(match, { today: slateDay(match, today), localDay })) continue;
       const leg = legFromMarket(match, match.top?.market, match.top);
       if (leg) rows.push(leg);
+      continue;
+    }
+    if (def.id === 'streaks') {
+      if (!match.streaks?.length) continue;
+      if (match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
+      const focus = streakFocus(match);
+      const leg = legFromMarket(match, focus?.market, focus);
+      if (leg) rows.push({ ...leg, streakScore: match.streakScore || 0 });
       continue;
     }
     if (def.id === 'steam' && !match.steam?.confirmed) continue;
@@ -72,9 +81,32 @@ export function selectFeedLegs(matches, def, { today } = {}) {
     if (leg) rows.push(leg);
   }
 
+  if (def.id === 'streaks') {
+    return rows
+      .sort((a, b) => (b.streakScore || 0) - (a.streakScore || 0) || (b.agreement || 0) - (a.agreement || 0) || a.kickoff.localeCompare(b.kickoff))
+      .slice(0, MAX_LEGS);
+  }
+
   return rows
     .sort((a, b) => (b.agreement || 0) - (a.agreement || 0) || (b.sources || 0) - (a.sources || 0) || a.kickoff.localeCompare(b.kickoff))
     .slice(0, MAX_LEGS);
+}
+
+function streakFocus(match) {
+  const pick = match.streakPick;
+  if (pick?.market && pick?.pick) {
+    const market = match.markets?.[pick.market] || {};
+    const liveOdds = match.selections?.[pick.market]?.outcomes?.[pick.pick]?.odds;
+    return {
+      ...market,
+      market: pick.market,
+      pick: pick.pick,
+      label: pick.label || market.label,
+      sportyOdds: Number(liveOdds) > 1 ? Number(liveOdds) : (market.pick === pick.pick ? market.sportyOdds : null),
+      booking: bookingSelection(match, pick.market, pick.pick),
+    };
+  }
+  return match.top;
 }
 
 export async function bookFeeds(matches, { region = BOOK_REGION, previous = null } = {}) {
