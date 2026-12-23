@@ -1,0 +1,152 @@
+import { useEffect, useMemo, useState } from 'react';
+import { applyPricingEdge, normalizePricingEdgeFeed, type PricingEdgeFeed } from '../scripts/lib/pricing-edge';
+import type { ConsensusFeed, MarketFilter, MatchCard } from './types';
+import { poolTargets, sampleTargets, targetToLeg, type ShootPool, type ShootTarget } from './lib/targets';
+import { addLeg, loadSlip, removeLeg, saveSlip, slipTotals, type SlipLeg } from './slip';
+import ShootoutView from './shootout/ShootoutView';
+import SlipDrawer from './components/SlipDrawer';
+import BoardView from './views/BoardView';
+import CodesView from './views/CodesView';
+import StreaksView from './views/StreaksView';
+import SourcesView from './views/SourcesView';
+
+type View = 'shootout' | 'board' | 'codes' | 'streaks' | 'sources';
+
+const NAV: { id: View; label: string }[] = [
+  { id: 'shootout', label: 'Shootout' },
+  { id: 'board', label: 'Board' },
+  { id: 'codes', label: 'Codes' },
+  { id: 'streaks', label: 'Streaks' },
+  { id: 'sources', label: 'Sources' },
+];
+
+export default function App() {
+  const [feed, setFeed] = useState<ConsensusFeed | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [edgeFeed, setEdgeFeed] = useState<PricingEdgeFeed | null>(null);
+  const [view, setView] = useState<View>('shootout');
+  const [pool, setPool] = useState<ShootPool>('safe');
+  const [market, setMarket] = useState<MarketFilter>('all');
+  const [legs, setLegs] = useState<SlipLeg[]>(() => (typeof localStorage === 'undefined' ? [] : loadSlip()));
+  const [lastId, setLastId] = useState<string | null>(null);
+  const [slipOpen, setSlipOpen] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [usingSample, setUsingSample] = useState(false);
+
+  useEffect(() => {
+    fetch('/data/consensus.json', { cache: 'no-store' })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.json();
+      })
+      .then((data: ConsensusFeed) => {
+        if (!Array.isArray(data.matches) || !data.matches.length) throw new Error('Consensus feed is empty');
+        setFeed(data);
+        setUsingSample(false);
+      })
+      .catch((err: Error) => {
+        setError(err.message);
+        setUsingSample(true);
+      })
+      .finally(() => setLoading(false));
+
+    fetch('/data/pricing-edge.json', { cache: 'no-store' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: unknown) => setEdgeFeed(normalizePricingEdgeFeed(data)))
+      .catch(() => setEdgeFeed(null));
+  }, []);
+
+  useEffect(() => { saveSlip(legs); }, [legs]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setSlipOpen(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const matches = useMemo(() => applyPricingEdge(feed?.matches || [], edgeFeed) as MatchCard[], [feed, edgeFeed]);
+  const targets = useMemo(() => {
+    if (usingSample || !matches.length) return sampleTargets();
+    const live = poolTargets(matches, pool, market);
+    return live.length ? live : poolTargets(matches, 'balanced', market);
+  }, [matches, pool, market, usingSample]);
+
+  const totals = slipTotals(legs);
+  const slipIds = legs.map((row) => row.id);
+  const marketFeedId = market === 'all' ? 'full' : `market-${market}`;
+
+  function add(leg: SlipLeg) {
+    setLegs((current) => addLeg(current, leg));
+    setLastId(leg.id);
+  }
+  function score(target: ShootTarget) { add(targetToLeg(target)); }
+  function drop(id: string) {
+    setLegs((current) => removeLeg(current, id));
+    if (lastId === id) setLastId(null);
+  }
+  async function copyText(text: string, ok: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotice(ok);
+      window.setTimeout(() => setNotice(''), 1800);
+    } catch {
+      setNotice('Copy failed — select the text manually.');
+    }
+  }
+
+  return (
+    <div className={view === 'shootout' ? 'shell shootout-shell' : 'shell'}>
+      <div className={view === 'shootout' ? 'app shootout-app' : 'app'}>
+        <header>
+          <div className="top">
+            <span className="logo">betagree</span>
+            <button className="slip-button" id="openSlip" type="button" onClick={() => setSlipOpen(true)}>
+              <span id="count">{legs.length ? `${legs.length} ${legs.length === 1 ? 'pick' : 'picks'}` : 'No picks yet'}</span>
+              <strong id="total">{legs.length ? totals.total.toFixed(2) : '0.00'}</strong>
+            </button>
+          </div>
+          <nav className="nav-pills" aria-label="BetAgree views">
+            {NAV.map((row) => (
+              <button key={row.id} type="button" className={view === row.id ? 'on' : ''} onClick={() => setView(row.id)}>{row.label}</button>
+            ))}
+          </nav>
+        </header>
+
+        {notice && <div className="notice">{notice}</div>}
+        {loading && view !== 'shootout' && <div className="empty">Loading consensus feed…</div>}
+        {error && usingSample && view === 'shootout' && <p className="baseline sample-note">Live consensus did not load, so sample picks are on the goal.</p>}
+        {error && view !== 'shootout' && <div className="error">Consensus feed: {error}</div>}
+
+        {view === 'shootout' && (
+          <ShootoutView
+            pool={pool}
+            market={market}
+            targets={targets}
+            slipIds={slipIds}
+            lastId={lastId}
+            onPool={setPool}
+            onMarket={setMarket}
+            onScore={score}
+            onUndo={() => { if (lastId) drop(lastId); }}
+          />
+        )}
+        {view === 'board' && feed && <BoardView feed={feed} matches={matches} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
+        {view === 'codes' && feed && <CodesView feed={feed} onCopy={copyText} />}
+        {view === 'streaks' && feed && <StreaksView feed={feed} matches={matches} onAdd={add} onCopy={copyText} />}
+        {view === 'sources' && feed && <SourcesView feed={feed} />}
+
+        {view !== 'shootout' && <p className="disclaimer">Predictions are model-consensus analytics for informational purposes. They are not betting advice.</p>}
+
+        <SlipDrawer
+          open={slipOpen}
+          legs={legs}
+          bookedFeeds={feed?.bookedFeeds}
+          marketFeedId={marketFeedId}
+          onClose={() => setSlipOpen(false)}
+          onRemove={drop}
+          onCopy={copyText}
+        />
+      </div>
+    </div>
+  );
+}

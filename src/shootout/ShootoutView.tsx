@@ -1,0 +1,90 @@
+import { useEffect, useRef, useState } from 'react';
+import type { MarketFilter } from '../types';
+import { MARKET_FILTERS } from '../lib/markets';
+import type { ShootPool, ShootTarget } from '../lib/targets';
+import { mountShootout, type ShootoutEngine, type ShootoutInfo } from './engine';
+
+const POOLS: { id: ShootPool; label: string }[] = [
+  { id: 'safe', label: 'Safe' },
+  { id: 'balanced', label: 'Balanced' },
+  { id: 'value', label: 'Value' },
+];
+
+export default function ShootoutView({
+  pool,
+  market,
+  targets,
+  slipIds,
+  lastId,
+  onPool,
+  onMarket,
+  onScore,
+  onUndo,
+}: {
+  pool: ShootPool;
+  market: MarketFilter;
+  targets: ShootTarget[];
+  slipIds: string[];
+  lastId: string | null;
+  onPool: (pool: ShootPool) => void;
+  onMarket: (market: MarketFilter) => void;
+  onScore: (target: ShootTarget) => void;
+  onUndo: () => void;
+}) {
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const engineRef = useRef<ShootoutEngine | null>(null);
+  const slipRef = useRef(slipIds);
+  const lastRef = useRef(lastId);
+  const scoreRef = useRef(onScore);
+  slipRef.current = slipIds;
+  lastRef.current = lastId;
+  scoreRef.current = onScore;
+  const [info, setInfo] = useState<ShootoutInfo>({ title: 'Swipe the ball at a pick', text: 'Short swipe for the bottom row, long swipe for the top. Score and it goes on your slip.', canUndo: false });
+
+  useEffect(() => {
+    if (!sceneRef.current || !canvasRef.current) return;
+    const engine = mountShootout({
+      scene: sceneRef.current,
+      canvas: canvasRef.current,
+      onScore: (target) => scoreRef.current(target),
+      onInfo: setInfo,
+      getSlipIds: () => slipRef.current,
+      getLastId: () => lastRef.current,
+    });
+    engineRef.current = engine;
+    engine.setPool(targets);
+    return () => { engine.destroy(); engineRef.current = null; };
+    // Mount once; pool updates go through the next effect.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => { engineRef.current?.setPool(targets); }, [targets, pool, market]);
+  useEffect(() => { engineRef.current?.setSlipIds(slipIds); }, [slipIds, lastId]);
+
+  return (
+    <div className="shootout">
+      <div className="pool-tabs" role="tablist" aria-label="Shootout pool">
+        {POOLS.map((row) => (
+          <button key={row.id} type="button" role="tab" aria-pressed={pool === row.id} onClick={() => onPool(row.id)}>{row.label}</button>
+        ))}
+      </div>
+      <label className="market-pill">
+        <span>Market</span>
+        <select value={market} onChange={(event) => onMarket(event.target.value as MarketFilter)} aria-label="Filter shootout market">
+          {MARKET_FILTERS.map((row) => <option key={row.id} value={row.id}>{row.label}</option>)}
+        </select>
+      </label>
+      <div className="scene" id="scene" ref={sceneRef}>
+        <canvas id="canvas" ref={canvasRef} aria-hidden="true" />
+      </div>
+      <section className="info" aria-live="polite">
+        <div>
+          <h1>{info.title}</h1>
+          <p>{info.text}</p>
+        </div>
+        <button className="undo" type="button" hidden={!info.canUndo} onClick={onUndo}>Undo</button>
+      </section>
+    </div>
+  );
+}

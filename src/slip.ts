@@ -1,0 +1,72 @@
+import type { SportySelection } from './types';
+
+export type SlipLeg = {
+  id: string;
+  matchId: string;
+  home: string;
+  away: string;
+  league: string;
+  kickoff: string;
+  pick: string;
+  opponent: string;
+  market: string;
+  marketLabel: string;
+  label: string;
+  odds: number;
+  chance: number;
+  agreement: number | null;
+  sources: number;
+  agreeing: number;
+  booking?: SportySelection | null;
+  badge?: string | null;
+};
+
+const KEY = 'betagree-slip-v1';
+
+export function loadSlip(): SlipLeg[] {
+  try {
+    const raw = localStorage.getItem(KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((row) => row?.id && Number(row.odds) > 1) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveSlip(legs: SlipLeg[]) {
+  try { localStorage.setItem(KEY, JSON.stringify(legs)); } catch { /* ignore quota */ }
+}
+
+export function addLeg(legs: SlipLeg[], next: SlipLeg) {
+  const without = legs.filter((row) => row.matchId !== next.matchId);
+  return [...without, next];
+}
+
+export function removeLeg(legs: SlipLeg[], id: string) {
+  return legs.filter((row) => row.id !== id && row.matchId !== id);
+}
+
+export function slipTotals(legs: SlipLeg[]) {
+  const total = legs.reduce((n, row) => n * row.odds, 1);
+  const chance = legs.reduce((n, row) => n * (row.chance > 1 ? row.chance / 100 : row.chance), 1);
+  return {
+    count: legs.length,
+    total: legs.length ? total : 0,
+    chance: legs.length ? chance : 0,
+  };
+}
+
+export function slipShareText(legs: SlipLeg[], extra?: string | null) {
+  const { total } = slipTotals(legs);
+  return [
+    'BetAgree slip',
+    ...legs.map((row) => `${row.pick} · ${row.marketLabel} · ${row.home} vs ${row.away} ${row.odds.toFixed(2)}`),
+    `Total odds ${legs.length ? total.toFixed(2) : '0.00'}`,
+    extra || null,
+    'https://betagree.com',
+  ].filter(Boolean).join('\n');
+}
+
+export function sportyLegList(legs: SlipLeg[]) {
+  return legs.map((row, i) => `${i + 1}. ${row.home} vs ${row.away} — ${row.label} @ ${row.odds.toFixed(2)}`).join('\n');
+}
