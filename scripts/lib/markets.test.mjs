@@ -103,25 +103,57 @@ test('builds bookable feed legs from consensus matches', () => {
   assert.equal(legs[0].eventId, 'sr:match:10');
   const catalog = buildFeedCatalog(matches, { now: new Date('2026-12-22T12:00:00.000Z') });
   assert.ok(catalog['market-1x2'].legs.length >= 1);
+  assert.deepEqual(Object.keys(catalog['market-1x2'].variants), ['market', 'oddsAsc', 'oddsDesc', 'confidence', 'kickoff']);
   assert.equal(bookingSelection(matches[0], '1x2', 'home').outcomeId, '1');
 });
 
-function bookedMatch(id, home, agreement, sources, edge) {
+test('caps market slips at 50 unique events and sorts the five groupings', () => {
+  const matches = Array.from({ length: 60 }, (_, index) => bookedMatch(
+    `sr:match:${index + 1}`,
+    `Team ${index + 1}`,
+    0.5 + (index % 10) / 20,
+    index < 8 ? 1 : 4,
+    0.02,
+    {
+      kickoff: `2026-12-22T${String(10 + (index % 12)).padStart(2, '0')}:${String(index % 60).padStart(2, '0')}:00.000Z`,
+      odds: 1.1 + (index % 20) * 0.35,
+    },
+  ));
+  const catalog = buildFeedCatalog(matches, { now: new Date('2026-12-22T08:00:00.000Z') });
+  const variants = catalog['market-1x2'].variants;
+  for (const variant of Object.values(variants)) {
+    assert.equal(variant.legs.length, 50);
+    assert.equal(new Set(variant.legs.map((leg) => leg.eventId)).size, 50);
+  }
+  const oddsAsc = variants.oddsAsc.legs.map((leg) => leg.odds);
+  const oddsDesc = variants.oddsDesc.legs.map((leg) => leg.odds);
+  const kickoff = variants.kickoff.legs.map((leg) => leg.kickoff);
+  assert.deepEqual(oddsAsc, [...oddsAsc].sort((a, b) => a - b));
+  assert.deepEqual(oddsDesc, [...oddsDesc].sort((a, b) => b - a));
+  assert.deepEqual(kickoff, [...kickoff].sort((a, b) => a.localeCompare(b)));
+  assert.ok(variants.confidence.legs.every((leg) => (leg.sources || 0) >= 2));
+  assert.ok(oddsDesc.every((odds) => odds <= 15));
+});
+
+function bookedMatch(id, home, agreement, sources, edge, extra = {}) {
+  const odds = extra.odds ?? 1.7;
+  const kickoff = extra.kickoff || '2026-12-22T18:00:00.000Z';
   return {
     id,
     home,
     away: 'Away',
     league: 'Test',
-    kickoff: '2026-12-22T18:00:00.000Z',
-    odds: { homeWin: 1.7, draw: 3.6, awayWin: 4.8 },
+    kickoff,
+    odds: { homeWin: odds, draw: 3.6, awayWin: 4.8 },
     top: {
       market: '1x2',
       pick: 'home',
       label: 'Home win',
       agreement,
       sources,
-      agreeing: sources - 1,
-      sportyOdds: 1.7,
+      agreeing: Math.max(0, sources - 1),
+      blendedPick: agreement,
+      sportyOdds: odds,
       valueEdge: edge,
       booking: { eventId: id, marketId: '1', specifier: null, outcomeId: '1' },
     },
@@ -132,7 +164,8 @@ function bookedMatch(id, home, agreement, sources, edge) {
         label: 'Home win',
         agreement,
         sources,
-        sportyOdds: 1.7,
+        blendedPick: agreement,
+        sportyOdds: odds,
         valueEdge: edge,
         booking: { eventId: id, marketId: '1', specifier: null, outcomeId: '1' },
       },

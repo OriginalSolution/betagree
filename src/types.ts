@@ -77,6 +77,8 @@ export type SportySelection = {
   outcomeId: string;
 };
 
+export type BookVariantId = 'market' | 'oddsAsc' | 'oddsDesc' | 'confidence' | 'kickoff';
+
 export type BookedFeed = {
   id: string;
   label: string;
@@ -85,11 +87,17 @@ export type BookedFeed = {
   region: string;
   legCount: number;
   combinedOdds: number | null;
+  totalOdds?: number | null;
+  oddsMin?: number | null;
+  oddsMax?: number | null;
+  sortLabel?: string | null;
+  variant?: BookVariantId;
   legs: Array<Record<string, unknown>>;
   bookedAt: string;
   error?: string;
   reused?: boolean;
   stale?: boolean;
+  variants?: Partial<Record<BookVariantId, BookedFeed>>;
 };
 
 export type TrapSignal = {
