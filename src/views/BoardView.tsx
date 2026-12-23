@@ -6,10 +6,12 @@ import { formatEdge, kickoffLabel, localDay, pct, pctRate } from '../lib/format'
 import { marketView, matchToLeg } from '../lib/targets';
 import type { SlipLeg } from '../slip';
 import BookingBar from '../components/BookingBar';
+import MarketInvestigationPanel from '../components/MarketInvestigation';
 import { selectTopLocks } from '../../scripts/lib/locks';
+import { preferredBestMarket } from '../../scripts/lib/avoid-ng';
 
 type DateFilter = 'today' | 'tomorrow' | 'all';
-type FeedChip = 'all' | 'safe' | 'value' | 'trap' | 'skip' | 'top' | 'squad' | 'hide-downgrade' | 'steam';
+type FeedChip = 'all' | 'safe' | 'value' | 'trap' | 'skip' | 'top' | 'squad' | 'hide-downgrade' | 'steam' | 'high-odds';
 
 export default function BoardView({
   feed,
@@ -46,26 +48,33 @@ export default function BoardView({
       if (query && !haystack.includes(query.toLowerCase())) return false;
       if (league !== 'all' && match.league !== league) return false;
       const kickoffDay = localDay(new Date(match.kickoff));
-      const ignoreDate = chip === 'skip' || chip === 'trap' || chip === 'steam';
+      const ignoreDate = chip === 'skip' || chip === 'trap' || chip === 'steam' || chip === 'high-odds';
       if (!ignoreDate && date === 'today' && kickoffDay !== today) return false;
       if (!ignoreDate && date === 'tomorrow' && kickoffDay !== tomorrow) return false;
       const focus = marketView(match, market);
       if (!focus?.pick) return false;
       if (chip === 'safe' && ((focus.sources || 0) < 2 || (focus.agreement || 0) < 0.8 || match.squadVerdict?.verdict === 'downgrade')) return false;
-      if (chip === 'value' && !((focus.sources || 0) >= 2 && (focus.valueEdge || 0) >= 0.01)) return false;
+      if (chip === 'value' && match.marketInvestigation?.verdict !== 'value' && !((focus.sources || 0) >= 2 && (focus.valueEdge || 0) >= 0.01)) return false;
       if (chip === 'skip' && !match.chaos?.high) return false;
       if (chip === 'trap' && !match.trap?.alert) return false;
       if (chip === 'steam' && !match.steam?.confirmed) return false;
       if (chip === 'top' && topModelsReady && !topModelAgreement(match, focus, feed.topModelIds || [])) return false;
       if (chip === 'squad' && match.squadVerdict?.verdict !== 'confirm') return false;
       if (chip === 'hide-downgrade' && match.squadVerdict?.verdict === 'downgrade') return false;
+      if (chip === 'high-odds' && !match.marketInvestigation?.triggered) return false;
+      if (chip === 'safe' && match.marketInvestigation?.verdict === 'trap') return false;
+      if (chip === 'value' && match.marketInvestigation?.verdict === 'trap') return false;
       return true;
     });
     return rows.sort((a, b) => {
       if (chip === 'skip') return (b.chaos?.score || 0) - (a.chaos?.score || 0) || a.kickoff.localeCompare(b.kickoff);
       const left = marketView(a, market);
       const right = marketView(b, market);
-      if (chip === 'value') return (right?.valueEdge || -99) - (left?.valueEdge || -99);
+      if (chip === 'value') {
+        const valueBoost = (match: MatchCard) => (match.marketInvestigation?.verdict === 'value' ? 1 : 0);
+        return valueBoost(b) - valueBoost(a) || (right?.valueEdge || -99) - (left?.valueEdge || -99);
+      }
+      if (chip === 'high-odds') return a.kickoff.localeCompare(b.kickoff);
       return ((right?.sources || 0) >= 2 ? 1 : 0) - ((left?.sources || 0) >= 2 ? 1 : 0) || (right?.agreement || 0) - (left?.agreement || 0) || a.kickoff.localeCompare(b.kickoff);
     });
   }, [matches, query, league, date, market, chip, topModelsReady, feed.topModelIds]);
@@ -115,6 +124,7 @@ export default function BoardView({
         <button type="button" className={chip === 'skip' ? 'chip on' : 'chip'} onClick={() => setChip(chip === 'skip' ? 'all' : 'skip')}>Skip</button>
         <button type="button" className={chip === 'top' ? 'chip y on' : 'chip y'} onClick={() => setChip(chip === 'top' ? 'all' : 'top')}>Top Models Only</button>
         <button type="button" className={chip === 'squad' ? 'chip squad on' : 'chip squad'} onClick={() => setChip(chip === 'squad' ? 'all' : 'squad')}>Squad Intel</button>
+        <button type="button" className={chip === 'high-odds' ? 'chip y on' : 'chip y'} onClick={() => setChip(chip === 'high-odds' ? 'all' : 'high-odds')}>High-Odds Intel</button>
         <button type="button" className={chip === 'hide-downgrade' ? 'chip on' : 'chip'} onClick={() => setChip(chip === 'hide-downgrade' ? 'all' : 'hide-downgrade')}>Hide Downgraded</button>
         <button type="button" className={date === 'today' ? 'chip on' : 'chip'} onClick={() => setDate('today')}>Today</button>
         <button type="button" className={date === 'tomorrow' ? 'chip on' : 'chip'} onClick={() => setDate('tomorrow')}>Tomorrow</button>
@@ -152,7 +162,7 @@ export default function BoardView({
 }
 
 function LockCard({ match, rank }: { match: MatchCard; rank: number }) {
-  const top = match.top;
+  const top = preferredBestMarket(match) || match.top;
   return (
     <article className="lock">
       <span className="rank">#{rank} LOCK</span>
@@ -204,6 +214,7 @@ function FeedCard({ match, market, open, onToggle, onSlip, onSlipAlready }: {
           <ChevronDown size={16} className={open ? 'rot' : ''} />
         </div>
       </button>
+      {match.marketInvestigation?.triggered && <MarketInvestigationPanel investigation={match.marketInvestigation} />}
       <div className="card-actions">
         <button className="chip on" type="button" disabled={!slipFocus?.pick} onClick={() => slipFocus && onSlip(slipFocus)}>{onSlipAlready ? 'On slip' : '+ Slip'}</button>
       </div>

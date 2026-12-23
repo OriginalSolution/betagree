@@ -138,7 +138,7 @@ export function mountShootout(opts: Options): ShootoutEngine {
     else if (m && last && slipIds().includes(last)) {
       opts.onInfo({
         title: `${m.pick} is on`,
-        text: `${m.marketLabel} · ${m.home} vs ${m.away}${m.time ? ', ' + m.time : ''}. Sites say ${Math.round(m.chance)}%, odds need ${Math.round(m.need)}%.${m.badge ? ' ' + m.badge : ''}`,
+        text: `${m.marketLabel} · ${m.home} vs ${m.away}${m.time ? ', ' + m.time : ''}. Sites say ${Math.round(m.chance)}%, odds need ${Math.round(m.need)}%.${m.badge && !m.investigationHeadline ? ' ' + m.badge : ''}`,
         canUndo: true,
       });
     } else if (!matches.length) opts.onInfo({ title: 'No matches to show', text: 'New picks appear here when the next matches are in.', canUndo: false });

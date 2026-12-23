@@ -1,5 +1,6 @@
 import { impliedFromOdds } from './odds.mjs';
 import { isSrlMatch, rejectSrlMatches } from './srl.mjs';
+import { preferredBestMarket } from './avoid-ng.mjs';
 import { fixtureSimilarity } from './normalize.mjs';
 import { matchFixture } from './match.mjs';
 
@@ -101,7 +102,7 @@ export function buildBetkingBoard(fixtures, matches) {
     const match = hit?.candidate || null;
     if (match && isSrlMatch(match)) continue;
     const favorite = impliedFavorite(fixture.odds);
-    const consensus = match?.top || null;
+    const consensus = preferredBestMarket(match) || match?.top || null;
     const sportyOdds = consensus?.sportyOdds ?? sportyOddsForFavorite(match, favorite);
     const betkingOdds = favorite ? oddsForPick(fixture.odds, favorite.pick) : null;
     const valueEdge = consensus?.blendedPick != null && sportyOdds
@@ -133,7 +134,8 @@ export function buildBetkingBoard(fixtures, matches) {
       newsSummary: match?.squadVerdict?.detail || newsSummary(match),
       dnaBadge: match?.squadVerdict?.badge || (match?.formDna?.available ? 'Form DNA' : null),
       booking: consensus?.booking || match?.markets?.[consensus?.market]?.booking || null,
-      excludeFromSlips: Boolean(match?.excludeFromSlips || match?.squadVerdict?.excludeFromSlips),
+      excludeFromSlips: Boolean(match?.excludeFromSlips || match?.squadVerdict?.excludeFromSlips || match?.marketInvestigation?.verdict === 'trap'),
+      marketInvestigation: match?.marketInvestigation || null,
     });
   }
   return board.sort((a, b) => Number(b.popular) - Number(a.popular) || a.kickoff.localeCompare(b.kickoff));
@@ -144,9 +146,10 @@ export function attachBetkingPicks(matches, board) {
   return (matches || []).map((match) => {
     const row = byId.get(match.id);
     if (!row) return match;
-    const market = row.consensusMarket && match.markets?.[row.consensusMarket]
-      ? match.markets[row.consensusMarket]
-      : match.top;
+    const market = preferredBestMarket(match)
+      || (row.consensusMarket && match.markets?.[row.consensusMarket]
+        ? match.markets[row.consensusMarket]
+        : match.top);
     return {
       ...match,
       betking: row,

@@ -253,12 +253,6 @@ function downgradePick(match, top, { cup, backedHeavy, scoringPick }) {
       return recommendedMarket(match, 'dnb', top.pick, label, 'DNB', dnbOdds);
     }
   }
-  if (scoringPick && top.market === 'btts' && top.pick === 'yes') {
-    const ngOdds = Number(match.odds?.bttsNo);
-    if (Number.isFinite(ngOdds) && ngOdds <= 2.2) {
-      return recommendedMarket(match, 'btts', 'no', 'BTTS No', 'NG', ngOdds);
-    }
-  }
   return null;
 }
 

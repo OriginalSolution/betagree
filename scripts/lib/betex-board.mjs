@@ -1,6 +1,7 @@
 import { findMatchForLeg } from './pricing-edge.mjs';
 import { isSrlMatch, rejectSrlLegs } from './srl.mjs';
 import { bookingSelection } from './markets.mjs';
+import { isNgPick, preferredBestMarket } from './avoid-ng.mjs';
 
 const SELECTION_MAP = {
   1: { market: '1x2', pick: 'home' },
@@ -66,9 +67,19 @@ export function attachBetexPicks(matches, board) {
   return (matches || []).map((match) => {
     const row = byId.get(match.id);
     if (!row) return match;
+    const ng = isNgPick({ market: row.market, pick: row.pick, label: row.selectionLabel || row.selection });
+    const fallback = ng ? preferredBestMarket(match) : null;
     return {
       ...match,
-      betexPick: {
+      betexPick: fallback?.pick ? {
+        market: fallback.market,
+        pick: fallback.pick,
+        label: fallback.label,
+        odds: fallback.sportyOdds,
+        agreement: fallback.agreement,
+        sources: fallback.sources,
+        booking: fallback.booking,
+      } : {
         market: row.market,
         pick: row.pick,
         label: row.selectionLabel,
@@ -146,6 +157,7 @@ function boardRow(leg, feed, matches, pivots) {
     newsSummary: match?.squadVerdict?.detail || null,
     dnaBadge: match?.squadVerdict?.badge || (match?.formDna?.available ? 'Form DNA' : null),
     pricingEdgeNote: match?.pricingEdge?.note || null,
+    marketInvestigation: match?.marketInvestigation || null,
     matched: Boolean(match),
   };
 }

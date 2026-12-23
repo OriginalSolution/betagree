@@ -24,6 +24,8 @@ import { bookFeeds } from './lib/sportybet-book.mjs';
 import { marketCoverage } from './lib/markets.mjs';
 import { collectSquadIntel } from './lib/squad-intel.mjs';
 import { applySquadVerdicts } from './lib/squad-verdict.mjs';
+import { attachInvestigationToBoard, investigateHighOddsMatches } from './lib/high-odds-investigator.mjs';
+import { applyPreferredTops } from './lib/avoid-ng.mjs';
 import {
   applyStreakDna,
   buildStreakBoard,
@@ -231,9 +233,14 @@ const judgedBase = applyStreakDna(
   judgedAll.filter((row) => !row.streakOnly),
   { cache: squad.cache || null },
 );
-const betexBoard = buildBetexBoard(pricingEdgeFeed, judgedBase);
-const betKingBoard = buildBetkingBoard(betkingFixtures, judgedBase);
-const judged = attachBetkingPicks(attachBetexPicks(judgedBase, betexBoard), betKingBoard);
+const investigated = await investigateHighOddsMatches(judgedBase, { liveNews: true }).catch((error) => {
+  console.warn(`High-odds investigation skipped: ${error.message}`);
+  return { matches: judgedBase, stats: { investigated: 0, trap: 0, caution: 0, value: 0, error: error.message } };
+});
+const judgedIntel = investigated.matches;
+const betexBoard = attachInvestigationToBoard(buildBetexBoard(pricingEdgeFeed, judgedIntel), judgedIntel);
+const betKingBoard = attachInvestigationToBoard(buildBetkingBoard(betkingFixtures, judgedIntel), judgedIntel);
+const judged = applyPreferredTops(attachBetkingPicks(attachBetexPicks(judgedIntel, betexBoard), betKingBoard));
 const extraStreaks = applyStreakDna(
   judgedAll.filter((row) => row.streakOnly),
   { cache: squad.cache || null },
@@ -337,6 +344,12 @@ const feed = {
     downgrade: matches.filter((row) => row.squadVerdict?.verdict === 'downgrade').length,
     form: matches.filter((row) => row.formDna?.available).length,
   },
+  highOddsIntel: investigated.stats || {
+    investigated: matches.filter((row) => row.marketInvestigation?.triggered).length,
+    trap: matches.filter((row) => row.marketInvestigation?.verdict === 'trap').length,
+    caution: matches.filter((row) => row.marketInvestigation?.verdict === 'caution').length,
+    value: matches.filter((row) => row.marketInvestigation?.verdict === 'value').length,
+  },
   streakStats,
   streakBoard: streakBoard.map(slimStreakCard),
   betexBoard,
@@ -381,6 +394,9 @@ console.log(
 );
 console.log(
   `BetEX board ${betexBoard.length} legs · BetKing board ${betKingBoard.length} picks · SRL excluded`,
+);
+console.log(
+  `High-odds intel: ${feed.highOddsIntel?.investigated || 0} investigated, ${feed.highOddsIntel?.trap || 0} traps, ${feed.highOddsIntel?.caution || 0} caution, ${feed.highOddsIntel?.value || 0} value`,
 );
 
 function bookedFeedSummary(bookedFeeds) {
