@@ -24,6 +24,7 @@ const ALIASES = new Map(Object.entries({
   'west brom': 'west bromwich albion',
   'west bromwich': 'west bromwich albion',
   'qpr': 'queens park rangers',
+  'johor dt': 'johor darul tazim',
   'psg': 'paris saint germain',
   'paris sg': 'paris saint germain',
   'paris saint-germain': 'paris saint germain',
@@ -143,6 +144,20 @@ export function teamSimilarity(a, b) {
   const dist = levenshtein(left, right);
   const lev = 1 - dist / Math.max(left.length, right.length);
   return Math.max(dice, lev);
+}
+
+export function squadLevel(name) {
+  const value = stripAccents(name).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  if (!value) return 'senior';
+  if (/\b(women|woman|ladies)\b/.test(value) || /(?:^|\s)w$/.test(value)) return 'women';
+  const youth = value.match(/\bu\s?(\d{2})\b/);
+  if (youth) return `u${youth[1]}`;
+  if (/\breserves?\b/.test(value)) return 'reserves';
+  return 'senior';
+}
+
+export function sameSquadLevel(homeA, awayA, homeB, awayB) {
+  return squadLevel(homeA) === squadLevel(homeB) && squadLevel(awayA) === squadLevel(awayB);
 }
 
 export function fixtureSimilarity(homeA, awayA, homeB, awayB) {

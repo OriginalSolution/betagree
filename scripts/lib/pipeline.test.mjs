@@ -26,6 +26,14 @@ test('scores fixture similarity without swapping home and away', () => {
   assert.equal(swapped.swapped, true);
 });
 
+test('does not match women or youth sides onto senior fixtures', () => {
+  const senior = { home: 'Trabzonspor', away: 'Kayseri', kickoff: '2026-12-23T10:00:00.000Z' };
+  const women = { home: 'Trabzonspor W', away: 'Kayseri Kadin W', kickoff: '2026-12-23T10:00:00.000Z', id: 'women' };
+  const youth = { home: 'Fenerbahce U19', away: 'Goztepe U19', kickoff: '2026-12-23T11:00:00.000Z', id: 'youth' };
+  assert.equal(matchFixture(senior, [women]), null);
+  assert.equal(matchFixture({ home: 'Fenerbahce', away: 'Goztepe', kickoff: youth.kickoff }, [youth]), null);
+});
+
 test('matches fixtures inside a two-hour kickoff window', () => {
   const anchor = { home: 'Inter', away: 'Lazio', kickoff: '2026-12-22T20:00:00.000Z' };
   const candidates = [
