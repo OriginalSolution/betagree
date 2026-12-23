@@ -526,11 +526,16 @@ export function parseEmpirePredictions(html) {
 
 export function parseBetweysure(html) {
   const fixtures = [];
-  for (const card of blocks(html, /class="prediction-card"/i)) {
+  for (const card of blocks(html, /class="prediction-card(?:\s[^"]*)?"/i)) {
+    const names = namesFrom(card, /team-name-label[^>]*>([^<]+)/g);
     const text = textOf(card);
-    const teams = splitTeams(text.replace(/\s+VS\s+/i, ' vs '));
-    const tip = text.match(/PREDICTION\s+(.+?)(?:\s{2}|$)/i)?.[1];
-    if (teams) add(fixtures, teams.home, teams.away, null, tipMarkets(tip, teams.home, teams.away));
+    const teams = names.length >= 2
+      ? { home: names[0], away: names[1] }
+      : splitTeams(text.replace(/\s+VS\s+/i, ' vs '));
+    const tip = decodeHtml(card.match(/pred-tip-selection[^>]*>([^<]+)/)?.[1] || '')
+      || text.match(/PREDICTION\s+(.+?)(?:\s{2}|$)/i)?.[1];
+    const kickoff = card.match(/datetime="([^"]+)"/)?.[1];
+    if (teams) add(fixtures, teams.home, teams.away, kickoff, tipMarkets(tip, teams.home, teams.away));
   }
   return finish(fixtures);
 }

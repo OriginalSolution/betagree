@@ -7,6 +7,7 @@ export const meta = {
   name: 'Vitibet',
   category: 'statistical model',
   weight: 1.1,
+  sisterGroup: 'vitibet_vitisport',
 };
 export const pull = pullVitibet;
 

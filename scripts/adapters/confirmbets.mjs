@@ -7,4 +7,4 @@ export const meta = {
   "category": "editorial",
   "weight": 0.85
 };
-export const pull = pageAdapter(meta, ["https://www.confirmbets.com/"], parseConfirmBets, {});
+export const pull = pageAdapter(meta, ["https://www.confirmbets.com/Predictions/Free"], parseConfirmBets, {});
