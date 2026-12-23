@@ -41,7 +41,7 @@ export function unixKickoff(value) {
 
 export function splitTeams(value) {
   const text = decodeHtml(value);
-  const match = text.match(/(.+?)\s+(?:vs\.?|v|–|-|—)\s+(.+)/i);
+  const match = text.match(/(.+?)\s+(?:vs\.?|v\.?s\.?|v|–|-|—)\s+(.+)/i);
   if (!match) return null;
   return { home: match[1].trim(), away: match[2].trim() };
 }

@@ -366,10 +366,11 @@ export function parseXgoalsPro(html) {
   for (const row of String(html).split(/class="xd-r"/i).slice(1)) {
     const home = decodeHtml(row.match(/class="tm h"[\s\S]*?<span>([^<]+)/)?.[1]);
     const away = decodeHtml(row.match(/class="tm"(?! h)[\s\S]*?<span>([^<]+)/)?.[1] || row.match(/class="tm"[\s\S]*?<span>([^<]+)<\/span>\s*<\/a>\s*<\/div>/)?.[1]);
-    const aria = decodeHtml(row.match(/xd-hda[^>]*aria-label="([^"]+)"/)?.[1] || '');
-    const pcts = [...aria.matchAll(/([\d.]+)%/g)].map((m) => Number(m[1]));
+    const aria = decodeHtml(row.match(/xd-hda[^>]*(?:aria-label|title)="([^"]+)"/)?.[1] || '');
+    const pcts = [...(aria || textOf(row)).matchAll(/([\d.]+)%/g)].map((m) => Number(m[1]));
     const one = pcts.length >= 3 ? oneXtwo(pcts[0], pcts[1], pcts[2]) : null;
-    add(fixtures, home, away, null, one ? { '1x2': one } : {});
+    const kickoffTime = row.match(/xd-t"><b>(\d{1,2}:\d{2})/)?.[1];
+    add(fixtures, home, away, kickoffTime ? null : null, one ? { '1x2': one } : {});
   }
   return fixtures;
 }
@@ -632,6 +633,18 @@ export function parseSureFootball(html) {
 
 export function parseUniquePredict(html) {
   const fixtures = [];
+  for (const row of String(html).split(/<tr[\s>]/i).slice(1)) {
+    if (!/View match details/i.test(row)) continue;
+    const names = [...row.matchAll(/class="truncate">([^<]+)/g)].map((m) => decodeHtml(m[1]));
+    const tip = decodeHtml(row.match(/uppercase tracking-wide text-brand">([^<]+)/)?.[1] || '')
+      || textOf(row).match(/(Home Win|Away Win|Draw|Over [\d.]+ Goals|Under [\d.]+ Goals|Both Teams to Score[^<]{0,12})/i)?.[1];
+    const odds = Number(row.match(/tabular-nums text-ink">([\d.]+)/)?.[1]);
+    const prob = pctNum(textOf(row).match(/(\d+)\s*%/)?.[1]);
+    if (names.length < 2 || !tip) continue;
+    const extra = Number.isFinite(odds) ? { odds: { tip: odds } } : undefined;
+    add(fixtures, names[0], names[1], null, marketsFromTip(tip, names[0], names[1], prob || 0.58), extra);
+  }
+  if (fixtures.length) return fixtures;
   const text = textOf(html);
   const re = /([A-Za-z0-9 .'-]{3,40})\s+v\s+([A-Za-z0-9 .'-]{3,40})[\s\S]{0,80}?(Home Win|Away Win|Draw|Over 2\.5 Goals|Under 2\.5 Goals|Both Teams to Score - Yes|Both Teams to Score - No)/gi;
   let match;
@@ -1001,11 +1014,28 @@ export function parseEloFoot(html) {
 
 export function parseMrSuperTips(html) {
   const fixtures = [];
+  for (const row of String(html).split(/<tr[\s>]/i).slice(1)) {
+    const home = decodeHtml(row.match(/<span class="">([^<]+)<\/span>\s*<span class="text-ink-muted"[^>]*>v<\/span>\s*<span class="font-bold">([^<]+)/)?.[1]
+      || '');
+    const away = decodeHtml(row.match(/<span class="text-ink-muted"[^>]*>v<\/span>\s*<span class="font-bold">([^<]+)/)?.[1] || '');
+    const labeled = splitTeams(textOf(row).replace(/\sv\s/i, ' vs '));
+    const teams = home && away ? { home, away } : labeled;
+    const pick = decodeHtml(
+      [...row.matchAll(/sm:table-cell">([^<]+)<\/td>/g)].map((m) => m[1]).find((value) => /win|draw|1x|x2|over|under|btts|gg/i.test(value))
+      || row.match(/sm:hidden">([^<]+)<\/span>/)?.[1]
+      || textOf(row).match(/\b(Home win|Away win|Draw|Home or Draw|Away or Draw|1X|X2)\b/i)?.[1]
+      || '',
+    );
+    const prob = pctNum(row.match(/Model confidence (\d+) percent/)?.[1] || row.match(/width:([\d.]+)%/)?.[1]);
+    if (!teams || !pick) continue;
+    add(fixtures, teams.home, teams.away, null, marketsFromTip(pick, teams.home, teams.away, prob || 0.58));
+  }
+  if (fixtures.length) return fixtures;
   const text = textOf(html);
-  const re = /([A-Za-z0-9 .'-]{3,40})\s+vs\s+([A-Za-z0-9 .'-]{3,40})[\s\S]{0,80}?\b([HAX12])\b[\s\S]{0,20}?(\d+)%/gi;
+  const re = /([A-Za-z0-9 .'-]{3,40})\s+v(?:s)?\s+([A-Za-z0-9 .'-]{3,40})[\s\S]{0,80}?(Home win|Away win|Draw|[HAX12]|1X|X2)[\s\S]{0,40}?(\d+)\s*%/gi;
   let match;
   while ((match = re.exec(text))) {
-    add(fixtures, match[1].replace(/^\d{1,2}\s+\w+\s+/, ''), match[2].replace(/\s+[HAX12]$/, ''), null, marketsFromTip(match[3], match[1], match[2], match[4]));
+    add(fixtures, match[1].replace(/^\d{1,2}:\d{2}\s+/, ''), match[2], null, marketsFromTip(match[3], match[1], match[2], match[4]));
   }
   return fixtures;
 }
@@ -1114,11 +1144,26 @@ export function parseFootballWhispersDetail(html, url) {
 
 export function parseEaglePredict(html) {
   const fixtures = [];
-  for (const card of String(html).split(/class="card bg-base-300"/i).slice(1)) {
-    const text = textOf(card);
-    const teams = splitTeams(text);
-    const tip = text.match(/(?:Win|Over|Under|BTTS)[^.]{0,30}/i)?.[0];
+  for (const card of String(html).split(/class="card bg-base-300/i).slice(1)) {
+    if (/Postponed/i.test(card.slice(0, 4000))) continue;
+    const href = card.match(/\/predictions\/match\/([a-z0-9-]+)-vs-([a-z0-9-]+)-prediction/i);
+    const names = [...card.matchAll(/<(?:p|div)[^>]*>([^<]{2,50})<\/(?:p|div)>/g)]
+      .map((m) => decodeHtml(m[1]))
+      .filter((name) => name && !/^(v\.?s\.?|vs|postponed|\d{1,2}:\d{2})$/i.test(name) && !/logo/i.test(name));
+    const unique = [...new Set(names)];
+    const text = textOf(card).replace(/\bV\.S\b/gi, 'vs');
+    const teams = href
+      ? { home: href[1].replace(/-/g, ' '), away: href[2].replace(/-/g, ' ') }
+      : unique.length >= 2
+        ? { home: unique[0], away: unique[1] }
+        : splitTeams(text);
+    const tip = text.match(/([A-Za-z0-9 .'-]+ Win|Over[^.]{0,24}|Under[^.]{0,24}|BTTS[^.]{0,20}|1X|X2|Draw)/i)?.[1]
+      || text.match(/(?:Win|Over|Under|BTTS)[^.]{0,30}/i)?.[0];
     if (teams) add(fixtures, teams.home, teams.away, null, marketsFromTip(tip || text, teams.home, teams.away));
+  }
+  if (fixtures.length) return fixtures;
+  for (const match of String(html).matchAll(/"homeTeam":\{"@type":"SportsTeam","name":"([^"]+)"\},"awayTeam":\{"@type":"SportsTeam","name":"([^"]+)"\}/g)) {
+    add(fixtures, decodeHtml(match[1]), decodeHtml(match[2]), null, marketsFromTip('1', match[1], match[2]));
   }
   return fixtures;
 }
@@ -1136,10 +1181,16 @@ export function parseSoloPredict(html) {
 
 export function parsePassionPredict(html) {
   const fixtures = [];
-  for (const row of String(html).split(/class="match-row"/i).slice(1)) {
+  for (const row of String(html).split(/class="match-row/i).slice(1)) {
+    const title = decodeHtml(row.match(/title="View match details for ([^"]+)"/)?.[1] || '');
+    const teams = splitTeams(title) || splitTeams(textOf(row));
     const text = textOf(row);
-    const match = text.match(/([A-Za-z0-9 .'-]{3,40})\s+([A-Za-z0-9 .'-]{3,40})\s+\d+\s+\d+\s+(.+?)\s+[\d.]+/);
-    if (match) add(fixtures, match[1], match[2], null, marketsFromTip(match[3], match[1], match[2]));
+    const pick = text.match(/(?:^|\s)(gg|ng|1x|x2|12|over\s*[\d.]+|under\s*[\d.]+|home\s*\(?1\)|away\s*\(?2\)|dnb\s*\(?[12]\)|draw)(?=\s|$)/i)?.[1]
+      || text.match(/- -\s+([A-Za-z0-9()+.\/ ]{1,16})\s+[\d.]+/)?.[1]
+      || text.match(/\s(- -|1|X|2)\s+[\d.]+\b/)?.[1];
+    const time = text.match(/\b(\d{1,2}:\d{2})\b/)?.[1];
+    if (!teams || !pick || pick === '- -') continue;
+    add(fixtures, teams.home, teams.away, time ? null : null, marketsFromTip(pick, teams.home, teams.away));
   }
   return fixtures;
 }
@@ -1191,15 +1242,26 @@ export function parseKickoffScore(html) {
 
 export function parseScoreBet24(html) {
   const fixtures = [];
-  for (const card of String(html).split(/class="match"/i).slice(1)) {
-    const teams = splitTeams(decodeHtml(card.match(/class="teams">([^<]+)/)?.[1] || ''));
-    const tip = decodeHtml(card.match(/class="name">([^<]+)/)?.[1] || '');
-    const prob = pctNum(card.match(/class="rate">(\d+)%/)?.[1]);
+  const cards = [
+    ...String(html).split(/class="match"/i).slice(1),
+    ...String(html).split(/class="mrow"/i).slice(1),
+    ...String(html).split(/class="row"/i).slice(1),
+  ];
+  for (const card of cards) {
+    const teamsHtml = card.match(/class="teams">([\s\S]*?)<\/div>/)?.[1] || '';
+    const teams = splitTeams(textOf(teamsHtml).replace(/\s+H2H.*$/, '')) || splitTeams(textOf(card.slice(0, 800)).replace(/\s+H2H.*$/, ''));
+    const tip = decodeHtml(card.match(/class="name">([^<]+)/)?.[1] || '')
+      || textOf(card).match(/(Over 2\.5 goals|Under 2\.5 goals|BTTS yes|BTTS no|to win \([12X]\))/i)?.[1]
+      || '';
+    const prob = pctNum(card.match(/class="rate">(\d+)%/)?.[1] || card.match(/Our model[\s\S]{0,80}?(\d+)%/)?.[1] || textOf(card).match(/(\d+)% model/)?.[1]);
     const model = textOf(card).match(/model 1X2:\s*(\d+)%\s*\/\s*(\d+)%\s*\/\s*(\d+)%/);
     const markets = {};
     if (model) {
       const one = oneXtwo(model[1], model[2], model[3]);
       if (one) markets['1x2'] = one;
+    }
+    if (/btts/i.test(textOf(card)) && /yes|both teams/i.test(tip + textOf(card).slice(0, 200))) {
+      markets.btts = { pick: 'yes', probability: (prob || 58) / 100 };
     }
     if (teams) {
       Object.assign(markets, marketsFromTip(tip, teams.home, teams.away, prob || 0.58));

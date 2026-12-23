@@ -10,7 +10,8 @@ export async function fetchRemote(url, options = {}) {
     return await fetchText(url, options);
   } catch (error) {
     const blocked = error.status === 403 || error.status === 429 || /cloudflare|captcha|403/i.test(error.message);
-    if (!blocked) throw error;
+    const transient = /fetch failed|timeout|timed out|aborted|ECONNRESET|ETIMEDOUT|network/i.test(error.message);
+    if (!blocked && !transient) throw error;
     return fetchWithCurlCffi(url);
   }
 }

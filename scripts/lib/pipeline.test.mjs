@@ -74,7 +74,12 @@ test('discovers drop-in adapters from the plugin registry', async () => {
   assert.ok(ids.includes('sportybet'));
   assert.ok(ids.includes('pinnacle'));
   assert.ok(ids.includes('footystats'));
-  assert.ok(adapters.length >= 110);
+  assert.ok(adapters.length >= 170);
+  assert.ok(ids.includes('footballpredict_com'));
+  assert.ok(ids.includes('futbolniprognozi_ai'));
+  assert.ok(ids.includes('betexplorer_streaks'));
+  assert.ok(adapters.some((adapter) => adapter.sisterGroup === 'football_predictions_ai_network'));
+  assert.ok(adapters.some((adapter) => adapter.sisterGroup === 'tipsrow_soccerpredictions'));
   assert.ok(adapters.some((adapter) => adapter.id === 'clubelo'));
   assert.ok(adapters.some((adapter) => adapter.sisterGroup === 'beta_web_network'));
   for (const adapter of adapters) {
