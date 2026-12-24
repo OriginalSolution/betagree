@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SportyBet GH catalogue + Sportradar public stats fetcher used by Pricing Edge v1.1.
+"""SportyBet GH catalogue + Sportradar public stats fetcher used by Pricing Edge v1.2.
 
 Self-contained for BetAgree: no dc_engine_v3 import and no hardcoded workspace paths.
 """
@@ -55,6 +55,7 @@ def uid(team_id):
 
 
 _lastx = {}
+_tables = {}
 
 
 def lastx(team_uid):
@@ -95,6 +96,65 @@ def completed_rows(matches, team_uid, before_uts):
             out.append((uts, False, fa, fh, hu))
     out.sort(key=lambda row: -row[0])
     return out
+
+
+def primary_competition(matches, team_uid, before_uts):
+    """Most common unique-tournament id + season id from a team's recent completed matches."""
+    counts = {}
+    seasons = {}
+    for match in matches or []:
+        if match.get("canceled") or match.get("postponed") or match.get("walkover"):
+            continue
+        uts = (match.get("time") or {}).get("uts") or 0
+        if not uts or uts >= before_uts:
+            continue
+        utid = match.get("_utid")
+        season = match.get("_seasonid")
+        if not utid:
+            continue
+        counts[utid] = counts.get(utid, 0) + 1
+        if season:
+            seasons[utid] = season
+    if not counts:
+        return None, None
+    utid = max(counts, key=counts.get)
+    return utid, seasons.get(utid)
+
+
+def table_position(season_id, team_uid):
+    """League table position for a team, or {} if the table cannot be loaded."""
+    if not season_id or not team_uid:
+        return {}
+    if season_id not in _tables:
+        try:
+            data = get_json(
+                f"https://stats.fn.sportradar.com/common/en/Europe:Berlin/gismo/stats_season_tables/{season_id}"
+            )
+            doc = (data.get("doc") or [{}])[0]
+            payload = doc.get("data") if doc.get("event") != "exception" else None
+            _tables[season_id] = payload or {}
+        except Exception:
+            _tables[season_id] = {}
+    payload = _tables.get(season_id) or {}
+    tables = payload.get("tables") if isinstance(payload, dict) else payload
+    if not tables:
+        return {}
+    uid = str(team_uid)
+    for table in tables:
+        rows = table.get("tablerows") or []
+        n = table.get("totalrows") or len(rows)
+        for row in rows:
+            team = row.get("team") or {}
+            if str(team.get("uid", team.get("_id"))) == uid:
+                pos = row.get("pos") or row.get("sortPositionTotal")
+                try:
+                    pos_n = int(pos)
+                    n_n = int(n) if n else None
+                except (TypeError, ValueError):
+                    return {}
+                bottom = bool(n_n and (pos_n >= max(1, n_n - 2) or (pos_n / n_n) >= 0.80))
+                return {"pos": pos_n, "n": n_n, "bottom": bottom, "season_id": season_id}
+    return {}
 
 
 def versus(a, b):

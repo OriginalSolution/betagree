@@ -8,7 +8,7 @@ Live football consensus analytics for [betagree.com](https://betagree.com). The 
 
 The registry currently includes the original feeds plus Wave 1–6 sources. New sites are added as drop-in adapters under `scripts/adapters/`, with shared HTML/JSON parsers in `scripts/lib/wave3.mjs`, `scripts/lib/wave5.mjs`, and `scripts/lib/wave6.mjs`. SportyBet is pulled first with internal bounded concurrency, then the remaining sources run through a pool of 16 concurrent fetches with per-source timeouts, 1–2 transient retries, and last-good upcoming-fixture fallback so one slow site cannot stall the hourly refresh. Cloudflare-fronted sources use a Python `curl_cffi` helper and are skipped cleanly when blocked. Sister-site groups share one vote weight so correlated clones are not double-counted in consensus, Trap Alert, or chaos scoring. Fixtures are anchored on SportyBet, then unmatched ESPN games and high-consensus clustered fixtures are merged in so a SportyBet timeout cannot shrink the board to ESPN alone. Missing 1X2, Over/Under 2.5, BTTS, and Double Chance prices are filled from ESPN, Pinnacle, other adapters that expose odds, and the previous live snapshot.
 
-The GitHub Pages workflow refreshes `public/data/consensus.json` every 60 minutes and falls back to the last verified live feed at `https://betagree.com/data/consensus.json`. Before that refresh, the vendored BetEX engine in `scripts/betex/` scans SportyBet GH + Sportradar, runs automated Stage 2 and the cup-rotation goals pivot, and writes `public/data/pricing-edge.json`. If that live scan fails, the workflow keeps the restored snapshot and the deploy continues.
+The GitHub Pages workflow refreshes `public/data/consensus.json` every 60 minutes and falls back to the last verified live feed at `https://betagree.com/data/consensus.json`. Before that refresh, the vendored BetEX Pricing Edge v1.2 engine in `scripts/betex/` scans SportyBet GH + Sportradar, runs automated Stage 2 and the cup-rotation goals pivot, and writes `public/data/pricing-edge.json`. v1.2 requires current form before any H2H Double Chance, vetoes weak-form DC legs, blocks cup GG pivots that need a heavy or lower-tier underdog to score, flags favourite conceding / losing / congestion streaks, and refuses to re-approve previously vetoed traps or downgrade a safer market to chase odds. If that live scan fails, the workflow keeps the restored snapshot and the deploy continues.
 
 Live squad intelligence is collected during the same refresh from 365Scores (predicted/confirmed XIs, missing players, recent results), SportsGambler injuries/suspensions, RotoWire lineups, and ESPN confirmed XIs near kickoff. Team rotation baselines and verified Form / FTS DNA are cached in `public/data/rotation-baselines.json`. Before a pick is scored against SportyBet odds, BetAgree computes last-5/last-10 form, PPG, and failed-to-score rates for both teams, then issues a Confirm / Flag / Downgrade squad verdict. Downgraded fragile picks are kept out of Ultra-Safe 80%+, Top Consensus Locks, and auto-booked slips.
 
@@ -31,7 +31,7 @@ The hourly GitHub Actions build regenerates this file automatically via `scripts
 ```json
 {
   "schema": "betagree.pricing-edge.v1",
-  "model": "pricing_edge_v1.1",
+  "model": "pricing_edge_v1.2",
   "date": "YYYY-MM-DD",
   "publishedAt": "ISO-8601",
   "stage": "STAGE_1 | STAGE_2",

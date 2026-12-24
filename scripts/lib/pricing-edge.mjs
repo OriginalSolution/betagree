@@ -119,7 +119,7 @@ export function normalizePricingEdgeFeed(raw) {
   );
   return {
     schema: raw.schema || 'betagree.pricing-edge.v1',
-    model: raw.model || 'pricing_edge_v1.1',
+    model: raw.model || 'pricing_edge_v1.2',
     date: raw.date || raw.date_gmt || null,
     publishedAt: raw.publishedAt || raw.published_at || null,
     stage,

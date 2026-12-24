@@ -14,6 +14,7 @@ from http_client import get_json
 from pricing_edge_v1 import (
     CUP_ROTATION_FLAGS,
     T,
+    apply_previous_run_guards,
     apply_veto_gate,
     cup_rotation_pivot,
     is_cup,
@@ -31,17 +32,26 @@ INJURY_RE = re.compile(
     r"\b(centre[- ]backs?|center[- ]backs?|defensive unit).{0,40}\b(out|injured|missing|sidelined)\b",
     re.I,
 )
+OPPONENT_INJURY_RE = re.compile(
+    r"\b(\d+\s+)?(absentees?|injur(?:y|ies)|sidelined|missing players?|out injured)\b",
+    re.I,
+)
 NEWS_TIMEOUT = 4
 
 
-def load_previous_odds(path):
+def load_previous_feed(path):
     if not path or not os.path.exists(path):
         return {}
     try:
         with open(path) as handle:
             data = json.load(handle)
+        return data if isinstance(data, dict) else {}
     except Exception:
         return {}
+
+
+def load_previous_odds(path):
+    data = load_previous_feed(path)
     out = {}
     for leg in data.get("legs") or []:
         key = (leg.get("eventId") or leg.get("event_id"), leg.get("selection"))
@@ -178,6 +188,11 @@ def build_auto_dossier(stage1, previous_feed_path=None, news_lookup=None):
                     "note": "Cup totals market/profile contradicts an Under 2.5 built on league splits.",
                 })
             flags.extend(news_flags(snippets, candidate.get("selection")))
+        notes_extra = []
+        if OPPONENT_INJURY_RE.search(" ".join(snippets)):
+            notes_extra.append(
+                "Opponent injury headlines noted but not used as a booster (v1.2)."
+            )
         entries.append({
             "event_id": event_id,
             "match": sample.get("match"),
@@ -186,7 +201,7 @@ def build_auto_dossier(stage1, previous_feed_path=None, news_lookup=None):
             "is_cup": cup,
             "flags": _dedupe_flags(flags),
             "boosters": _dedupe_flags(boosters),
-            "notes": " ".join(notes),
+            "notes": " ".join(notes + notes_extra),
         })
 
     for event_id, ctx in matches_ctx.items():
@@ -217,9 +232,11 @@ def build_auto_dossier(stage1, previous_feed_path=None, news_lookup=None):
 
 
 def run_stage2(stage1, previous_feed_path=None, news_lookup=None):
+    previous_feed = load_previous_feed(previous_feed_path)
     dossier = build_auto_dossier(stage1, previous_feed_path=previous_feed_path, news_lookup=news_lookup)
     legs = apply_veto_gate(stage1.get("candidates") or [], dossier)
     legs, pivots = cup_rotation_pivot(legs, dossier, stage1.get("matches"))
+    legs = apply_previous_run_guards(legs, previous_feed)
     return legs, pivots, dossier
 
 
