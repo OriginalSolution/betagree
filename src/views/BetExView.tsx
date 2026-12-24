@@ -35,7 +35,7 @@ export default function BetExView({
     <section className="page">
       <div className="sec-h">
         <h2>BetEX <em>Picks</em></h2>
-        <span>Pricing Edge v1.1 · vig-free fair vs SportyBet · Stage 2 team news · cup-rotation goals</span>
+        <span>Pricing Edge v1.2 · vig-free fair vs SportyBet · Stage 2 team news · form-gated DC · cup-rotation goals</span>
       </div>
       {notice && <p className="baseline">{notice}</p>}
       {!edgeFeed && !board.length && <div className="empty">BetEX Picks feed is missing. Waiting for the hourly pricing-edge publish.</div>}
