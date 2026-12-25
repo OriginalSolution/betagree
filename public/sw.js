@@ -1,6 +1,7 @@
-const SHELL_CACHE = 'betagree-shell-v2';
-const DATA_CACHE = 'betagree-data-v2';
-const MAX_DATA_CACHE_BYTES = 2 * 1024 * 1024;
+const SHELL_CACHE = 'betagree-shell-v3';
+const DATA_CACHE = 'betagree-data-v3';
+const MAX_DATA_CACHE_BYTES = 5 * 1024 * 1024;
+const BOOT_FEED_PATH = '/data/consensus-boot.json';
 const SHELL = [
   '/manifest.webmanifest',
   '/favicon.svg',
@@ -32,6 +33,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (url.pathname === BOOT_FEED_PATH) {
+    event.respondWith(staleWhileRevalidate(event, request, DATA_CACHE));
+    return;
+  }
+
   if (url.pathname.startsWith('/data/') && url.pathname.endsWith('.json')) {
     event.respondWith(networkFirst(request, DATA_CACHE, { cacheJson: true }));
     return;
@@ -43,7 +49,7 @@ self.addEventListener('fetch', (event) => {
 async function networkFirst(request, cacheName, { cacheJson = false } = {}) {
   const cache = await caches.open(cacheName);
   try {
-    const fresh = await fetch(request, { cache: 'no-store' });
+    const fresh = await fetch(request, { cache: 'default' });
     if (fresh.ok) maybeCache(cache, request, fresh, cacheJson);
     return fresh;
   } catch (error) {
@@ -51,6 +57,25 @@ async function networkFirst(request, cacheName, { cacheJson = false } = {}) {
     if (cached) return cached;
     throw error;
   }
+}
+
+async function staleWhileRevalidate(event, request, cacheName) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request);
+  const fetching = fetch(request, { cache: 'default' })
+    .then((fresh) => {
+      if (fresh.ok) maybeCache(cache, request, fresh, true);
+      return fresh;
+    })
+    .catch((error) => {
+      if (cached) return cached;
+      throw error;
+    });
+  if (cached) {
+    event.waitUntil(fetching.catch(() => cached));
+    return cached;
+  }
+  return fetching;
 }
 
 async function cacheFirst(request) {

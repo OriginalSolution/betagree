@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   CONSENSUS_BOOT_MAX_BYTES,
+  CONSENSUS_INSTANT_BOOT_MAX_BYTES,
+  CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES,
   TRACK_RECORD_MAX_BYTES,
   assertFrontendPayloadBudgets,
   assertPayloadSize,
@@ -13,6 +15,17 @@ import {
 test('fails loudly when a frontend boot payload exceeds the raw budget', () => {
   const oversized = 'x'.repeat(CONSENSUS_BOOT_MAX_BYTES + 10);
   assert.throws(() => assertPayloadSize('consensus.json', oversized, { maxBytes: CONSENSUS_BOOT_MAX_BYTES }), /budget/);
+});
+
+test('fails loudly when consensus-boot.json exceeds the instant-boot budget', () => {
+  const oversized = 'x'.repeat(CONSENSUS_INSTANT_BOOT_MAX_BYTES + 10);
+  assert.throws(
+    () => assertPayloadSize('consensus-boot.json', oversized, {
+      maxBytes: CONSENSUS_INSTANT_BOOT_MAX_BYTES,
+      maxGzipBytes: CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES,
+    }),
+    /budget/,
+  );
 });
 
 test('fails loudly when track-record.json exceeds 2 MB', async () => {

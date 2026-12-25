@@ -1,13 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  buildConsensusBootFeed,
   hydrateConsensusFeed,
   slimBookedFeedsPayload,
   slimConsensusFeed,
   slimTrackRecordFeed,
   pruneUpcomingMatches,
 } from './slim-feed.mjs';
-import { CONSENSUS_BOOT_MAX_BYTES, TRACK_RECORD_MAX_BYTES, byteLength } from './payload-budget.mjs';
+import {
+  CONSENSUS_BOOT_MAX_BYTES,
+  CONSENSUS_INSTANT_BOOT_MAX_BYTES,
+  CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES,
+  CONSENSUS_INSTANT_BOOT_TARGET_BYTES,
+  CONSENSUS_INSTANT_BOOT_TARGET_GZIP_BYTES,
+  TRACK_RECORD_MAX_BYTES,
+  byteLength,
+  gzipLength,
+} from './payload-budget.mjs';
 
 const kickoff = new Date(Date.now() + 6 * 3600000).toISOString();
 
@@ -122,6 +132,53 @@ test('booked feed sidecar deduplicates repeated variant legs', () => {
   const hydrated = hydrateConsensusFeed({ matches: [sampleMatch()], bookedFeeds: { full: { code: 'ABC123', legs: [] } } }, { bookedFeeds: packed });
   assert.equal(hydrated.bookedFeeds.full.variants.market.legs[0].outcomeId, '1');
   assert.equal(hydrated.bookedFeeds.full.variants.confidence.legs[0].agreeing, 4);
+});
+
+test('instant boot feed keeps the soonest consensus matches and stays inside the mobile budget', () => {
+  const matches = Array.from({ length: 160 }, (_, index) => sampleMatch({
+    id: `sr:match:${index + 1}`,
+    home: `Home ${index + 1}`,
+    away: `Away ${index + 1}`,
+    kickoff: new Date(Date.now() + (index + 1) * 3600000).toISOString(),
+    sourceCount: 4 + (index % 3),
+  }));
+  const slim = slimConsensusFeed({
+    fetchedAt: '2026-12-25T12:00:00.000Z',
+    sources: { espn: { name: 'ESPN', category: 'statistical model', ok: true, count: 10, weight: 1.05, graded: 20, hitRate: 0.6, ms: 12, error: null } },
+    matches,
+    bookedFeeds: {
+      full: {
+        id: 'full',
+        code: 'ABC123',
+        loadUrl: 'https://www.sportybet.com/gh/?shareCode=ABC123',
+        legCount: 1,
+        legs: [{ matchId: 'sr:match:1', home: 'Home 1', away: 'Away 1', market: '1x2', pick: 'home', odds: 1.4 }],
+        variants: { market: { code: 'ABC123', loadUrl: 'https://www.sportybet.com/gh/?shareCode=ABC123', legs: [{ matchId: 'sr:match:1' }] } },
+      },
+    },
+    leagueBaselines: { Egypt: { league: 'Egypt', sample: 12, sufficient: true } },
+    rules: { maxOdds: 1.42, consensusFirst: true, noSrl: true, noNg: true },
+    automation: { mode: 'autonomous', cadenceHours: 1, lastAutoRunAt: '2026-12-25T12:00:00.000Z', slipsBooked: 12, slipsAttempted: 14, liveSources: 200, totalSources: 236 },
+  });
+  const boot = buildConsensusBootFeed(slim);
+  assert.equal(boot.boot, true);
+  assert.ok(boot.matches.length >= 80);
+  assert.ok(boot.matches.length <= 120);
+  assert.equal(boot.matches[0].id, 'sr:match:1');
+  assert.equal(boot.matches[0].top.agreeing, 4);
+  assert.equal(boot.matches[0].formDna.home.last5, 'WWDLW');
+  assert.equal(boot.matches[0].dnaDecision.fts, 'FTS 12% vs 38%');
+  assert.equal(boot.matches[0].leagueGoalBenchmark.leagueAvgGoals, 2.1);
+  assert.equal(boot.bookedFeeds.full.code, 'ABC123');
+  assert.equal(boot.bookedFeeds.full.legs, undefined);
+  assert.equal(boot.automation.mode, 'autonomous');
+  assert.equal(boot.rules.maxOdds, 1.42);
+  assert.equal(boot.sources.espn.hitRate, 0.6);
+  assert.ok(byteLength(boot) <= CONSENSUS_INSTANT_BOOT_TARGET_BYTES);
+  assert.ok(gzipLength(boot) <= CONSENSUS_INSTANT_BOOT_TARGET_GZIP_BYTES);
+  assert.ok(byteLength(boot) <= CONSENSUS_INSTANT_BOOT_MAX_BYTES);
+  const hydrated = hydrateConsensusFeed(boot);
+  assert.equal(hydrated.matches[0].markets['1x2'].booking.eventId, 'sr:match:1');
 });
 
 test('public track record stays capped and under the 2 MB budget', () => {

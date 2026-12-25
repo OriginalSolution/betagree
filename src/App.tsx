@@ -3,7 +3,7 @@ import { applyPricingEdge, normalizePricingEdgeFeed, type PricingEdgeFeed } from
 import { isSrlMatch } from '../scripts/lib/srl';
 import { applyStandingRulesToFeed } from '../scripts/lib/standing-rules';
 import type { ConsensusFeed, MarketFilter, MatchCard, TrackRecordFeed } from './types';
-import { fetchJson, loadConsensusExtras, loadConsensusFeed, loadTrackRecord, mergeConsensusExtras } from './lib/feed';
+import { fetchJson, loadConsensusExtras, loadConsensusFeed, loadFullConsensusFeed, loadTrackRecord, mergeConsensusExtras } from './lib/feed';
 import { poolTargets, sampleTargets, targetToLeg, type ShootPool, type ShootTarget } from './lib/targets';
 import { addLeg, loadSlip, removeLeg, saveSlip, slipTotals, type SlipLeg } from './slip';
 import { feedback, isMuted, setMuted, subscribeMute, unlockAudio } from './lib/feedback';
@@ -60,11 +60,25 @@ export default function App() {
     loadConsensusFeed()
       .then((data) => {
         if (cancelled) return;
-        setFeed(applyStandingRulesToFeed(data));
+        const bootFeed = applyStandingRulesToFeed(data);
+        setFeed(bootFeed);
         setUsingSample(false);
-        return loadConsensusExtras().then((extras) => {
-          if (cancelled) return;
+        setLoading(false);
+
+        const extrasPromise = loadConsensusExtras().then((extras) => {
+          if (cancelled) return extras;
           setFeed((current) => current ? applyStandingRulesToFeed(mergeConsensusExtras(current, extras)) : current);
+          return extras;
+        }).catch(() => null);
+
+        const hydrateFull = data.boot
+          ? loadFullConsensusFeed().catch(() => null)
+          : Promise.resolve(data);
+
+        return Promise.all([hydrateFull, extrasPromise]).then(([full, extras]) => {
+          if (cancelled || !full) return;
+          const hydrated = extras ? mergeConsensusExtras(full, extras) : full;
+          setFeed(applyStandingRulesToFeed(hydrated));
         });
       })
       .catch((err: Error) => {

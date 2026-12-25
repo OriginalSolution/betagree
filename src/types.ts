@@ -625,6 +625,12 @@ export type ConsensusFeed = {
     consensusFirst?: boolean;
   };
   marketCoverage?: { total: number; counts: Record<string, number> };
+  slim?: boolean;
+  boot?: boolean;
+  bootMatchCount?: number;
+  fullMatchCount?: number;
+  bootPath?: string;
+  fullPath?: string;
   matches: MatchCard[];
   trackRecord?: {
     updatedAt: string | null;

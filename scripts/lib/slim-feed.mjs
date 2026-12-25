@@ -10,6 +10,10 @@ import {
   CONSENSUS_BOOT_MAX_BYTES,
   CONSENSUS_BOOT_MAX_GZIP_BYTES,
   CONSENSUS_DETAIL_MAX_BYTES,
+  CONSENSUS_INSTANT_BOOT_MAX_BYTES,
+  CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES,
+  CONSENSUS_INSTANT_BOOT_TARGET_BYTES,
+  CONSENSUS_INSTANT_BOOT_TARGET_GZIP_BYTES,
   TRACK_RECORD_MAX_BYTES,
   assertPayloadSize,
   byteLength,
@@ -25,6 +29,8 @@ export const TRACK_RECORD_PUBLIC_SETTLED_LIMIT = 400;
 export const TRACK_RECORD_PUBLIC_PENDING_LIMIT = 120;
 export const TRACK_RECORD_SETTLED_ID_LIMIT = 25000;
 export const UPCOMING_GRACE_MS = 3 * 60 * 60 * 1000;
+export const INSTANT_BOOT_MATCH_MIN = 80;
+export const INSTANT_BOOT_MATCH_MAX = 120;
 
 const KEEP_ODDS_KEYS = [
   'homeWin', 'draw', 'awayWin', 'dc1x', 'dc12', 'dcX2', 'dnbHome', 'dnbAway',
@@ -79,8 +85,239 @@ export function slimConsensusFeed(feed, { now = Date.now() } = {}) {
     detailPath: '/data/consensus-detail.json',
     marketsPath: '/data/consensus-markets.json',
     bookedFeedsPath: '/data/booked-feeds.json',
+    bootPath: '/data/consensus-boot.json',
   };
   return dropEmpty(slim);
+}
+
+export function buildConsensusBootFeed(feed, { now = Date.now() } = {}) {
+  const slim = feed?.slim && Array.isArray(feed.matches) ? feed : slimConsensusFeed(feed, { now });
+  const ranked = [...pruneUpcomingMatches(slim.matches || [], { now })].sort(compareKeepPriority);
+  const maxMatches = Math.min(INSTANT_BOOT_MATCH_MAX, ranked.length);
+  const minMatches = Math.min(INSTANT_BOOT_MATCH_MIN, ranked.length);
+  let matchCount = maxMatches;
+  let includeStreakBoard = true;
+  let boot = packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard });
+
+  while (instantBootOverTarget(boot) && matchCount > minMatches) {
+    matchCount -= 1;
+    boot = packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard });
+  }
+  if (instantBootOverTarget(boot) && includeStreakBoard) {
+    includeStreakBoard = false;
+    boot = packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard });
+  }
+  while (
+    (byteLength(boot) > CONSENSUS_INSTANT_BOOT_MAX_BYTES || gzipLength(boot) > CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES)
+    && matchCount > Math.min(40, ranked.length)
+  ) {
+    matchCount -= 1;
+    boot = packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard: false });
+  }
+
+  assertPayloadSize('consensus-boot.json', boot, {
+    maxBytes: CONSENSUS_INSTANT_BOOT_MAX_BYTES,
+    maxGzipBytes: CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES,
+  });
+  return boot;
+}
+
+function packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard }) {
+  const matches = ranked.slice(0, matchCount).map(slimInstantBootMatch);
+  const ids = new Set(matches.map((match) => match.id));
+  const boot = {
+    product: slim.product || 'betagree',
+    title: slim.title,
+    fetchedAt: slim.fetchedAt || null,
+    anchor: slim.anchor || null,
+    sources: slimBootSources(slim.sources),
+    topModelIds: slim.topModelIds || [],
+    registeredSources: slim.registeredSources ?? Object.keys(slim.sources || {}).length,
+    liveSources: slim.liveSources ?? null,
+    independentVoices: slim.independentVoices ?? null,
+    registeredVoices: slim.registeredVoices ?? null,
+    matchedFixtures: slim.matchedFixtures ?? (slim.matches || []).length,
+    bootMatchCount: matches.length,
+    fullMatchCount: (slim.matches || []).length,
+    oddsCoverage: slim.oddsCoverage || null,
+    multiSourceMatches: slim.multiSourceMatches ?? null,
+    highConsensusPicks: slim.highConsensusPicks ?? null,
+    trapAlerts: slim.trapAlerts ?? null,
+    chaosMatches: slim.chaosMatches ?? null,
+    steamConfirmed: slim.steamConfirmed ?? null,
+    squadVerdicts: slim.squadVerdicts || null,
+    streakStats: slim.streakStats || null,
+    streakBoard: includeStreakBoard
+      ? (slim.streakBoard || []).filter((row) => ids.has(row.id) || ids.has(row.matchId)).map(slimStreakCard)
+      : [],
+    betexBoard: (slim.betexBoard || []).filter((row) => ids.has(row.eventId) || ids.has(row.matchId) || ids.has(row.id)),
+    betKingBoard: (slim.betKingBoard || []).filter((row) => ids.has(row.eventId) || ids.has(row.matchId) || ids.has(row.id)),
+    marketCoverage: slim.marketCoverage || null,
+    bookedFeeds: slimBootBookedFeeds(slim.bookedFeeds),
+    matches,
+    rules: slim.rules || null,
+    automation: slim.automation || buildAutomationMeta(slim),
+    slim: true,
+    boot: true,
+    bootPath: '/data/consensus-boot.json',
+    fullPath: '/data/consensus.json',
+    detailPath: '/data/consensus-detail.json',
+    marketsPath: '/data/consensus-markets.json',
+    bookedFeedsPath: '/data/booked-feeds.json',
+  };
+  return dropEmpty(boot);
+}
+
+function instantBootOverTarget(boot) {
+  return byteLength(boot) > CONSENSUS_INSTANT_BOOT_TARGET_BYTES
+    || gzipLength(boot) > CONSENSUS_INSTANT_BOOT_TARGET_GZIP_BYTES;
+}
+
+function slimInstantBootMatch(match) {
+  const slim = slimBootMatch(match);
+  const markets = {};
+  for (const [marketId, market] of Object.entries(slim.markets || {})) {
+    markets[marketId] = slimInstantMarket(market);
+  }
+  slim.markets = markets;
+  slim.top = slim.top?.market && markets[slim.top.market]
+    ? slimInstantMarket({ ...markets[slim.top.market], ...slim.top, market: slim.top.market })
+    : slimInstantMarket(slim.top);
+  if (slim.formDna) {
+    slim.formDna = {
+      available: true,
+      cup: Boolean(slim.formDna.cup),
+      home: slimInstantFormSide(slim.formDna.home),
+      away: slimInstantFormSide(slim.formDna.away),
+    };
+  }
+  if (slim.dnaDecision) {
+    slim.dnaDecision = dropEmpty({
+      agreeing: slim.dnaDecision.agreeing,
+      sources: slim.dnaDecision.sources,
+      agreement: slim.dnaDecision.agreement,
+      form: slim.dnaDecision.form,
+      xg: slim.dnaDecision.xg,
+      fts: slim.dnaDecision.fts,
+      reasons: (slim.dnaDecision.reasons || []).slice(0, 4),
+      aligned: slim.dnaDecision.aligned,
+      contradicts: slim.dnaDecision.contradicts,
+      score: slim.dnaDecision.score,
+      chosenMarket: slim.dnaDecision.chosenMarket,
+      chosenPick: slim.dnaDecision.chosenPick,
+      steppedDownFrom: slim.dnaDecision.steppedDownFrom || undefined,
+    });
+  }
+  if (slim.leagueGoalBenchmark) {
+    slim.leagueGoalBenchmark = dropEmpty({
+      league: slim.leagueGoalBenchmark.league,
+      sample: slim.leagueGoalBenchmark.sample,
+      sufficient: slim.leagueGoalBenchmark.sufficient,
+      matchXg: slim.leagueGoalBenchmark.matchXg,
+      leagueAvgXg: slim.leagueGoalBenchmark.leagueAvgXg,
+      xgAvailable: slim.leagueGoalBenchmark.xgAvailable,
+      matchGoals: slim.leagueGoalBenchmark.matchGoals,
+      leagueAvgGoals: slim.leagueGoalBenchmark.leagueAvgGoals,
+      matchFts: slim.leagueGoalBenchmark.matchFts,
+      leagueAvgFts: slim.leagueGoalBenchmark.leagueAvgFts,
+      matchForm: slim.leagueGoalBenchmark.matchForm,
+      leagueAvgForm: slim.leagueGoalBenchmark.leagueAvgForm,
+    });
+  }
+  if (slim.squadVerdict?.reasons) slim.squadVerdict = { ...slim.squadVerdict, reasons: slim.squadVerdict.reasons.slice(0, 3) };
+  delete slim.homeLogo;
+  delete slim.awayLogo;
+  delete slim.pricingEdge;
+  delete slim.vig1x2Pct;
+  return dropEmpty(slim);
+}
+
+function slimInstantMarket(market) {
+  if (!market?.pick) return market;
+  return dropEmpty({
+    market: market.market,
+    pick: market.pick,
+    label: market.label,
+    agreement: market.agreement,
+    agreeing: market.agreeing ?? 0,
+    sources: market.sources ?? 0,
+    blendedPick: market.blendedPick,
+    sportyOdds: market.sportyOdds,
+    valueEdge: market.valueEdge,
+    oddsException: market.oddsException?.isException ? market.oddsException : undefined,
+    booking: market.booking || undefined,
+  });
+}
+
+function slimInstantFormSide(side) {
+  if (!side) return null;
+  return dropEmpty({
+    played: side.played || 0,
+    last5: side.last5 || '',
+    ppg: side.ppg ?? null,
+    gfPg: side.gfPg ?? null,
+    gaPg: side.gaPg ?? null,
+    ftsRate: side.ftsRate ?? null,
+    csRate: side.csRate ?? null,
+  });
+}
+
+function slimBootSources(sources) {
+  const next = {};
+  for (const [id, source] of Object.entries(sources || {})) {
+    next[id] = dropEmpty({
+      name: source.name,
+      category: source.category,
+      weight: source.weight,
+      sisterGroup: source.sisterGroup || undefined,
+      ok: Boolean(source.ok),
+      count: source.count || 0,
+      graded: source.graded || 0,
+      hitRate: source.hitRate ?? null,
+    });
+  }
+  return next;
+}
+
+function slimBootBookedFeeds(bookedFeeds) {
+  const next = {};
+  for (const [id, feed] of Object.entries(bookedFeeds || {})) {
+    next[id] = slimBootBookedFeed(feed);
+  }
+  return next;
+}
+
+function slimBootBookedFeed(feed) {
+  if (!feed) return feed;
+  const variants = {};
+  for (const [id, variant] of Object.entries(feed.variants || {})) {
+    variants[id] = slimBootBookedVariant(variant);
+  }
+  return dropEmpty({
+    id: feed.id,
+    label: feed.label,
+    code: feed.code,
+    loadUrl: feed.loadUrl,
+    legCount: feed.legCount,
+    combinedOdds: feed.combinedOdds,
+    oddsMin: feed.oddsMin,
+    oddsMax: feed.oddsMax,
+    bookedAt: feed.bookedAt,
+    variants: Object.keys(variants).length ? variants : undefined,
+  });
+}
+
+function slimBootBookedVariant(variant) {
+  return dropEmpty({
+    label: variant.label,
+    sortLabel: variant.sortLabel,
+    code: variant.code,
+    loadUrl: variant.loadUrl,
+    legCount: variant.legCount,
+    combinedOdds: variant.combinedOdds,
+    oddsMin: variant.oddsMin,
+    oddsMax: variant.oddsMax,
+  });
 }
 
 export function buildConsensusDetail(feed, { now = Date.now() } = {}) {
@@ -249,11 +486,17 @@ function compareKeepPriority(a, b) {
     || ((b.top?.agreement || 0) - (a.top?.agreement || 0));
 }
 
-export function assertSlimPayloads({ consensus, detail, markets, bookedFeeds, trackRecord, accuracy } = {}) {
+export function assertSlimPayloads({ consensus, bootFeed, detail, markets, bookedFeeds, trackRecord, accuracy } = {}) {
   if (consensus) {
     assertPayloadSize('consensus.json', consensus, {
       maxBytes: CONSENSUS_BOOT_MAX_BYTES,
       maxGzipBytes: CONSENSUS_BOOT_MAX_GZIP_BYTES,
+    });
+  }
+  if (bootFeed) {
+    assertPayloadSize('consensus-boot.json', bootFeed, {
+      maxBytes: CONSENSUS_INSTANT_BOOT_MAX_BYTES,
+      maxGzipBytes: CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES,
     });
   }
   if (detail) assertPayloadSize('consensus-detail.json', detail, { maxBytes: CONSENSUS_DETAIL_MAX_BYTES });
