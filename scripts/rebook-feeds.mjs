@@ -7,12 +7,24 @@ if (!Array.isArray(feed.matches) || !feed.matches.length) {
   throw new Error('consensus.json has no matches to book');
 }
 
+if (feed.bookedFeeds && (!feed.bookedFeeds.full?.legs?.length) ) {
+  try {
+    const sidecar = JSON.parse(await readFile('public/data/booked-feeds.json', 'utf8'));
+    const { hydrateBookedFeeds } = await import('./lib/hydrate-feed.mjs');
+    feed.bookedFeeds = hydrateBookedFeeds(sidecar) || feed.bookedFeeds;
+  } catch {
+    // Slim boot feeds omit legs; booking still works from match markets.
+  }
+}
+
 const bookedFeeds = await bookFeeds(feed.matches, {
   region: 'gh',
   previous: feed.bookedFeeds || null,
 });
 
 feed.bookedFeeds = bookedFeeds;
+const { buildAutomationMeta } = await import('./lib/automation.mjs');
+feed.automation = buildAutomationMeta(feed);
 await writeFile(path, JSON.stringify(feed));
 
 const slips = [];

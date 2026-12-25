@@ -21,6 +21,7 @@ import { attachBetexPicks, buildBetexBoard } from './lib/betex-board.mjs';
 import { attachBetkingPicks, buildBetkingBoard } from './lib/betking.mjs';
 import { isSrlMatch, rejectSrlMatches } from './lib/srl.mjs';
 import { bookFeeds } from './lib/sportybet-book.mjs';
+import { buildAutomationMeta } from './lib/automation.mjs';
 import { marketCoverage } from './lib/markets.mjs';
 import { collectSquadIntel } from './lib/squad-intel.mjs';
 import { applySquadVerdicts } from './lib/squad-verdict.mjs';
@@ -364,6 +365,7 @@ const feed = {
   bookedFeeds,
   matches: matches.map(slimPublicMatch),
 };
+feed.automation = buildAutomationMeta(feed);
 
 if (!feed.matches.length) throw new Error('Consensus refresh produced no upcoming fixtures');
 

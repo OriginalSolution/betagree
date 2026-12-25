@@ -31,7 +31,9 @@ function readProxyEnv() {
   }
 }
 
-export function customSlipSelections(legs) {
+export const CUSTOM_BOOKING_KICKOFF_BUFFER_MS = 5 * 60 * 1000;
+
+export function customSlipSelections(legs, { now = Date.now(), bufferMs = CUSTOM_BOOKING_KICKOFF_BUFFER_MS } = {}) {
   const rows = Array.isArray(legs) ? legs : [];
   const clean = rows.filter((leg) => !isSrlMatch(leg));
   if (clean.length !== rows.length) throw new Error('Simulated Reality League picks cannot be booked.');
@@ -41,7 +43,11 @@ export function customSlipSelections(legs) {
   if (clean.some((leg) => !allowsDisplayedPick({ ...leg, sportyOdds: leg.odds, pick: leg.pick || leg.label }))) {
     throw new Error(`Picks above ${MAX_ODDS_CAP} need a documented >1.42 Exception with consensus and Form/xG/FTS reasons.`);
   }
-  const selections = clean
+  const live = clean.filter((leg) => {
+    const kickoff = Date.parse(leg.kickoff || '');
+    return !Number.isFinite(kickoff) || kickoff > now + bufferMs;
+  });
+  const selections = live
     .map((leg) => leg.booking)
     .filter((row) => Boolean(row?.eventId && row.marketId && row.outcomeId))
     .map((row) => ({

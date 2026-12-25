@@ -602,6 +602,18 @@ export type ConsensusFeed = {
   betexBoard?: BetexBoardRow[];
   betKingBoard?: BetkingBoardRow[];
   bookedFeeds?: Record<string, BookedFeed>;
+  automation?: {
+    mode?: string;
+    cadenceHours?: number;
+    lastAutoRunAt?: string | null;
+    nextEstimatedRunAt?: string | null;
+    lastBookedAt?: string | null;
+    slipsBooked?: number;
+    slipsAttempted?: number;
+    liveCodes?: number;
+    liveSources?: number | null;
+    totalSources?: number | null;
+  };
   leagueBaselines?: Record<string, LeagueBaseline>;
   rules?: {
     noSrl?: boolean;

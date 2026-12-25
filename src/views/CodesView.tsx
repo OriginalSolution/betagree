@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { BookVariantId, ConsensusFeed } from '../types';
 import { CODE_FEEDS } from '../lib/markets';
 import BookingBar from '../components/BookingBar';
+import AutomationStatus from '../components/AutomationStatus';
 import { sitesAgreeLabel } from '../lib/consensusDisplay';
 
 export default function CodesView({ feed, onCopy }: { feed: ConsensusFeed; onCopy: (text: string, ok: string) => void }) {
@@ -15,6 +16,7 @@ export default function CodesView({ feed, onCopy }: { feed: ConsensusFeed; onCop
         <h2>50-Leg <em>Codes</em></h2>
         <span>SportyBet GH booking codes, up to 50 unique-match legs</span>
       </div>
+      <AutomationStatus feed={feed} />
       <div className="chips">
         {CODE_FEEDS.map((row) => (
           <button key={row.id} type="button" className={feedId === row.id ? 'chip on' : 'chip'} onClick={() => { setFeedId(row.id); setVariant('market'); }}>{row.label}</button>

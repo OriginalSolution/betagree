@@ -1,6 +1,7 @@
 import { MARKETS, bookingSelection } from './markets.mjs';
 import { hydrateBookedFeeds, hydrateConsensusFeed } from './hydrate-feed.mjs';
 import { isSrlMatch } from './srl.mjs';
+import { buildAutomationMeta } from './automation.mjs';
 
 export { hydrateBookedFeeds, hydrateConsensusFeed };
 import {
@@ -11,6 +12,8 @@ import {
   CONSENSUS_DETAIL_MAX_BYTES,
   TRACK_RECORD_MAX_BYTES,
   assertPayloadSize,
+  byteLength,
+  gzipLength,
 } from './payload-budget.mjs';
 
 export const PIPELINE_CONSENSUS_PATH = 'data/consensus-pipeline.json';
@@ -71,6 +74,7 @@ export function slimConsensusFeed(feed, { now = Date.now() } = {}) {
     trackRecord: feed?.trackRecord || null,
     leagueBaselines: feed?.leagueBaselines || null,
     rules: feed?.rules || null,
+    automation: feed?.automation || buildAutomationMeta(feed),
     slim: true,
     detailPath: '/data/consensus-detail.json',
     marketsPath: '/data/consensus-markets.json',
@@ -182,6 +186,67 @@ export function slimAccuracyState(accuracy) {
     gradedIds: (accuracy?.gradedIds || []).slice(-2000),
     recent: (accuracy?.recent || []).slice(0, 40),
   };
+}
+
+export function compactPublishedFeeds(consensus, {
+  now = Date.now(),
+  bootMaxBytes = CONSENSUS_BOOT_MAX_BYTES,
+  bootMaxGzipBytes = CONSENSUS_BOOT_MAX_GZIP_BYTES,
+  detailMaxBytes = CONSENSUS_DETAIL_MAX_BYTES,
+  minMatches = 40,
+} = {}) {
+  let working = {
+    ...consensus,
+    matches: pruneUpcomingMatches(consensus?.matches || [], { now }),
+  };
+  let packed = packPublishedFeeds(working, { now });
+  let dropped = 0;
+
+  while (publishedOverBudget(packed, { bootMaxBytes, bootMaxGzipBytes, detailMaxBytes }) && working.matches.length > minMatches) {
+    const dropCount = Math.max(1, Math.ceil(working.matches.length * 0.08));
+    const ranked = [...working.matches].sort(compareKeepPriority);
+    const keep = new Set(ranked.slice(0, Math.max(minMatches, working.matches.length - dropCount)).map((match) => match.id));
+    const nextMatches = working.matches.filter((match) => keep.has(match.id));
+    dropped += working.matches.length - nextMatches.length;
+    working = {
+      ...working,
+      matches: nextMatches,
+      matchedFixtures: nextMatches.length,
+      streakBoard: (working.streakBoard || []).filter((row) => keep.has(row.id) || keep.has(row.matchId)),
+      betexBoard: (working.betexBoard || []).filter((row) => keep.has(row.eventId) || keep.has(row.matchId) || keep.has(row.id)),
+      betKingBoard: (working.betKingBoard || []).filter((row) => keep.has(row.eventId) || keep.has(row.matchId) || keep.has(row.id)),
+    };
+    packed = packPublishedFeeds(working, { now });
+  }
+
+  packed.boot.automation = working.automation || buildAutomationMeta(working);
+  packed.boot.matchedFixtures = packed.boot.matches.length;
+  if (dropped) packed.boot.compacted = { droppedMatches: dropped, remainingMatches: packed.boot.matches.length };
+  return { ...packed, consensus: working, dropped };
+}
+
+function packPublishedFeeds(consensus, { now }) {
+  return {
+    boot: slimConsensusFeed(consensus, { now }),
+    detail: buildConsensusDetail(consensus, { now }),
+    markets: buildConsensusMarkets(consensus, { now }),
+    bookedFeeds: slimBookedFeedsPayload(consensus.bookedFeeds),
+  };
+}
+
+function publishedOverBudget(packed, { bootMaxBytes, bootMaxGzipBytes, detailMaxBytes }) {
+  return byteLength(packed.boot) > bootMaxBytes
+    || gzipLength(packed.boot) > bootMaxGzipBytes
+    || byteLength(packed.detail) > detailMaxBytes
+    || byteLength(packed.markets) > detailMaxBytes;
+}
+
+function compareKeepPriority(a, b) {
+  const kickoffA = Date.parse(a.kickoff || '') || Number.POSITIVE_INFINITY;
+  const kickoffB = Date.parse(b.kickoff || '') || Number.POSITIVE_INFINITY;
+  return kickoffA - kickoffB
+    || (b.sourceCount || 0) - (a.sourceCount || 0)
+    || ((b.top?.agreement || 0) - (a.top?.agreement || 0));
 }
 
 export function assertSlimPayloads({ consensus, detail, markets, bookedFeeds, trackRecord, accuracy } = {}) {

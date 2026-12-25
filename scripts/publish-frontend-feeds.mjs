@@ -4,14 +4,12 @@ import {
   PIPELINE_CONSENSUS_PATH,
   PIPELINE_TRACK_LEDGER_PATH,
   assertSlimPayloads,
-  buildConsensusDetail,
-  buildConsensusMarkets,
+  compactPublishedFeeds,
   slimAccuracyState,
-  slimBookedFeedsPayload,
-  slimConsensusFeed,
   slimTrackRecordFeed,
 } from './lib/slim-feed.mjs';
 import { gzipLength } from './lib/payload-budget.mjs';
+import { buildAutomationMeta } from './lib/automation.mjs';
 
 export async function publishFrontendFeeds({
   consensusPath = 'public/data/consensus.json',
@@ -34,10 +32,12 @@ export async function publishFrontendFeeds({
     accuracy: await fileSize(accuracyPath),
   };
 
-  const boot = slimConsensusFeed(consensus);
-  const detail = buildConsensusDetail(consensus);
-  const markets = buildConsensusMarkets(consensus);
-  const bookedFeeds = slimBookedFeedsPayload(consensus.bookedFeeds);
+  consensus.automation = consensus.automation || buildAutomationMeta(consensus);
+  const compacted = compactPublishedFeeds(consensus);
+  const { boot, detail, markets, bookedFeeds } = compacted;
+  if (compacted.dropped) {
+    console.warn(`Compacted frontend feeds by dropping ${compacted.dropped} far-future/low-priority fixtures to stay inside payload budgets`);
+  }
   assertSlimPayloads({ consensus: boot, detail, markets, bookedFeeds });
 
   await writeFile('public/data/consensus.json', JSON.stringify(boot));
@@ -77,7 +77,7 @@ export async function publishFrontendFeeds({
   console.log(`  booked-feeds.json ${fmt(after.booked)}`);
   console.log(`  track-record.json ${fmt(before.trackRecord)} -> ${fmt(after.trackRecord)}`);
   console.log(`  accuracy.json ${fmt(before.accuracy)} -> ${fmt(after.accuracy)}`);
-  return { boot, detail, markets, bookedFeeds, before, after };
+  return { boot, detail, markets, bookedFeeds, before, after, dropped: compacted.dropped };
 }
 
 async function readJson(path) {
