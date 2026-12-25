@@ -362,27 +362,6 @@ function rememberBookedLeg(legs, leg) {
   return key;
 }
 
-export function hydrateBookedFeeds(payload) {
-  if (!payload) return payload;
-  if (!payload.legs || !payload.feeds) return payload;
-  const feeds = {};
-  for (const [id, feed] of Object.entries(payload.feeds || {})) {
-    const variants = {};
-    for (const [variantId, variant] of Object.entries(feed.variants || {})) {
-      variants[variantId] = {
-        ...variant,
-        legs: (variant.legs || []).map((key) => payload.legs[key]).filter(Boolean),
-      };
-    }
-    feeds[id] = {
-      ...feed,
-      legs: (feed.legs || []).map((key) => payload.legs[key]).filter(Boolean),
-      variants: Object.keys(variants).length ? variants : undefined,
-    };
-  }
-  return feeds;
-}
-
 function slimBookedFeed(feed, { includeLegs }) {
   if (!feed) return feed;
   const variants = {};
