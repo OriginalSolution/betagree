@@ -36,6 +36,7 @@ jobs:
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/accuracy.json --output public/data/accuracy.json || true
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/odds-history.json --output public/data/odds-history.json || true
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus.json --output public/data/consensus.json || true
+          curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus-boot.json --output public/data/consensus-boot.json || true
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus-detail.json --output public/data/consensus-detail.json || true
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus-markets.json --output public/data/consensus-markets.json || true
           curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/booked-feeds.json --output public/data/booked-feeds.json || true
@@ -92,6 +93,7 @@ jobs:
           node scripts/publish-frontend-feeds.mjs || {
             echo "Frontend feed publish failed; restoring last verified slim snapshots"
             curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus.json --output public/data/consensus.json || true
+            curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus-boot.json --output public/data/consensus-boot.json || true
             curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus-detail.json --output public/data/consensus-detail.json || true
             curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus-markets.json --output public/data/consensus-markets.json || true
             curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/booked-feeds.json --output public/data/booked-feeds.json || true
@@ -99,6 +101,7 @@ jobs:
           node scripts/assert-payload-budgets.mjs || {
             echo "Payload budget still tight after compaction; restoring last verified slim snapshots"
             curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus.json --output public/data/consensus.json || true
+            curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus-boot.json --output public/data/consensus-boot.json || true
             curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus-detail.json --output public/data/consensus-detail.json || true
             curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/consensus-markets.json --output public/data/consensus-markets.json || true
             curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/booked-feeds.json --output public/data/booked-feeds.json || true

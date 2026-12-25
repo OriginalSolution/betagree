@@ -3,6 +3,10 @@ import { gzipSync } from 'node:zlib';
 
 export const CONSENSUS_BOOT_MAX_BYTES = 3 * 1024 * 1024;
 export const CONSENSUS_BOOT_MAX_GZIP_BYTES = 500 * 1024;
+export const CONSENSUS_INSTANT_BOOT_MAX_BYTES = 512 * 1024;
+export const CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES = 120 * 1024;
+export const CONSENSUS_INSTANT_BOOT_TARGET_BYTES = 400 * 1024;
+export const CONSENSUS_INSTANT_BOOT_TARGET_GZIP_BYTES = 80 * 1024;
 export const TRACK_RECORD_MAX_BYTES = 2 * 1024 * 1024;
 export const CONSENSUS_DETAIL_MAX_BYTES = 3 * 1024 * 1024;
 export const BOOKED_FEEDS_MAX_BYTES = 2 * 1024 * 1024;
@@ -11,6 +15,7 @@ export const HIGH_ODDS_INTEL_MAX_BYTES = 150 * 1024;
 export const ACCURACY_MAX_BYTES = 2 * 1024 * 1024;
 
 export const FRONTEND_BOOT_FILES = [
+  { path: 'public/data/consensus-boot.json', maxBytes: CONSENSUS_INSTANT_BOOT_MAX_BYTES, maxGzipBytes: CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES, required: true },
   { path: 'public/data/consensus.json', maxBytes: CONSENSUS_BOOT_MAX_BYTES, maxGzipBytes: CONSENSUS_BOOT_MAX_GZIP_BYTES, required: true },
 ];
 
