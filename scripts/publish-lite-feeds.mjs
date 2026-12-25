@@ -4,7 +4,12 @@ import { isNgPick } from './lib/avoid-ng.mjs';
 import { isSrlMatch } from './lib/srl.mjs';
 
 export async function publishLiteFeeds({ consensusPath = 'public/data/consensus.json' } = {}) {
-  const consensus = JSON.parse(await readFile(consensusPath, 'utf8'));
+  let consensus;
+  try {
+    consensus = JSON.parse(await readFile('data/consensus-pipeline.json', 'utf8'));
+  } catch {
+    consensus = JSON.parse(await readFile(consensusPath, 'utf8'));
+  }
   const { feeds, intel } = buildLiteFeeds(consensus, { generatedAt: consensus.fetchedAt || new Date().toISOString() });
   assertClean(feeds, intel);
   await mkdir('public/data', { recursive: true });

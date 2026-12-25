@@ -1,8 +1,7 @@
-const SHELL_CACHE = 'betagree-shell-v1';
-const DATA_CACHE = 'betagree-data-v1';
+const SHELL_CACHE = 'betagree-shell-v2';
+const DATA_CACHE = 'betagree-data-v2';
+const MAX_DATA_CACHE_BYTES = 2 * 1024 * 1024;
 const SHELL = [
-  '/',
-  '/index.html',
   '/manifest.webmanifest',
   '/favicon.svg',
   '/icon-192.png',
@@ -16,7 +15,9 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== SHELL_CACHE && key !== DATA_CACHE).map((key) => caches.delete(key)))).then(() => self.clients.claim()),
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((key) => key !== SHELL_CACHE && key !== DATA_CACHE).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim()),
   );
 });
 
@@ -26,19 +27,24 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  if (request.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html') {
+    event.respondWith(networkFirst(request, SHELL_CACHE));
+    return;
+  }
+
   if (url.pathname.startsWith('/data/') && url.pathname.endsWith('.json')) {
-    event.respondWith(networkFirst(request));
+    event.respondWith(networkFirst(request, DATA_CACHE, { cacheJson: true }));
     return;
   }
 
   event.respondWith(cacheFirst(request));
 });
 
-async function networkFirst(request) {
-  const cache = await caches.open(DATA_CACHE);
+async function networkFirst(request, cacheName, { cacheJson = false } = {}) {
+  const cache = await caches.open(cacheName);
   try {
     const fresh = await fetch(request, { cache: 'no-store' });
-    if (fresh.ok) cache.put(request, fresh.clone());
+    if (fresh.ok) maybeCache(cache, request, fresh, cacheJson);
     return fresh;
   } catch (error) {
     const cached = await cache.match(request);
@@ -52,6 +58,24 @@ async function cacheFirst(request) {
   const cached = await cache.match(request);
   if (cached) return cached;
   const fresh = await fetch(request);
-  if (fresh.ok && request.url.startsWith(self.location.origin)) cache.put(request, fresh.clone());
+  if (fresh.ok && request.url.startsWith(self.location.origin)) maybeCache(cache, request, fresh, false);
   return fresh;
+}
+
+function maybeCache(cache, request, response, cacheJson) {
+  try {
+    if (cacheJson && !shouldCacheDataResponse(response)) return;
+    const copy = response.clone();
+    cache.put(request, copy).catch(() => {
+      /* quota or oversized responses must never block the page */
+    });
+  } catch {
+    /* cloning/caching is best-effort */
+  }
+}
+
+function shouldCacheDataResponse(response) {
+  const length = Number(response.headers.get('content-length'));
+  if (Number.isFinite(length) && length > MAX_DATA_CACHE_BYTES) return false;
+  return true;
 }
