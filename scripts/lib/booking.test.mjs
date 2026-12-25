@@ -21,7 +21,7 @@ function leg(extra = {}) {
     home: extra.home || 'Al Ahly',
     away: extra.away || 'Zamalek',
     league: extra.league || 'Egypt',
-    kickoff: '2026-12-23T18:00:00.000Z',
+    kickoff: extra.kickoff || '2099-12-23T18:00:00.000Z',
     pick: extra.pick || 'Home win',
     opponent: extra.away || 'Zamalek',
     market: extra.market || '1x2',
@@ -72,6 +72,16 @@ test('builds SportyBet GH selections and caps custom slips at 50 legs', () => {
   assert.equal(MAX_CUSTOM_SLIP_LEGS, 50);
   const tooMany = Array.from({ length: 51 }, (_, i) => leg({ id: `sr:match:${i + 1}`, eventId: `sr:match:${i + 1}` }));
   assert.throws(() => customSlipSelections(tooMany), /at most 50 legs/);
+});
+
+test('strips kicked-off custom slip legs before booking', () => {
+  const now = Date.parse('2026-12-25T18:00:00.000Z');
+  const selections = customSlipSelections([
+    leg({ id: 'sr:match:old', eventId: 'sr:match:old', kickoff: '2026-12-25T17:50:00.000Z' }),
+    leg({ id: 'sr:match:soon', eventId: 'sr:match:soon', kickoff: '2026-12-25T18:03:00.000Z' }),
+    leg({ id: 'sr:match:live', eventId: 'sr:match:live', kickoff: '2026-12-25T19:00:00.000Z' }),
+  ], { now });
+  assert.deepEqual(selections.map((row) => row.eventId), ['sr:match:live']);
 });
 
 test('rejects SRL and BTTS No / NG custom slip legs', () => {

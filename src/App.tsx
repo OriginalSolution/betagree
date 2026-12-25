@@ -10,6 +10,7 @@ import { feedback, isMuted, setMuted, subscribeMute, unlockAudio } from './lib/f
 import { isIosSafari, isStandalone } from './lib/pwa';
 import ShootoutView from './shootout/ShootoutView';
 import SlipDrawer from './components/SlipDrawer';
+import AutomationStatus from './components/AutomationStatus';
 import BoardView from './views/BoardView';
 import CodesView from './views/CodesView';
 import StreaksView from './views/StreaksView';
@@ -181,6 +182,7 @@ export default function App() {
               <button key={row.id} type="button" className={view === row.id ? 'on' : ''} onClick={() => setView(row.id)}>{row.label}</button>
             ))}
           </nav>
+          {feed && view !== 'shootout' && view !== 'codes' && <AutomationStatus feed={feed} />}
         </header>
 
         {notice && <div className="notice">{notice}</div>}

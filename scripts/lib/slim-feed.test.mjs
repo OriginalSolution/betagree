@@ -75,6 +75,7 @@ test('slim boot feed keeps consensus counts, DNA, booking ids, and documented ex
     },
     leagueBaselines: { Egypt: { league: 'Egypt', sample: 12, sufficient: true } },
     rules: { maxOdds: 1.42 },
+    automation: { mode: 'autonomous', cadenceHours: 1, lastAutoRunAt: '2026-12-25T12:00:00.000Z', slipsBooked: 12, slipsAttempted: 14, liveSources: 200, totalSources: 236 },
   });
   const match = slim.matches[0];
   assert.equal(match.top.agreeing, 4);
@@ -87,6 +88,8 @@ test('slim boot feed keeps consensus counts, DNA, booking ids, and documented ex
   assert.equal(hydrated.matches[0].markets['1x2'].booking.marketId, '1');
   assert.equal(hydrated.matches[0].markets['1x2'].booking.outcomeId, '1');
   assert.equal(match.markets.ht1x2, undefined);
+  assert.equal(slim.automation.mode, 'autonomous');
+  assert.equal(slim.automation.slipsBooked, 12);
   assert.equal(slim.bookedFeeds.full.code, 'ABC123');
   assert.equal(slim.bookedFeeds.full.legs.length, 0);
   assert.ok(byteLength(slim) < CONSENSUS_BOOT_MAX_BYTES);

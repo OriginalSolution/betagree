@@ -23,6 +23,9 @@ export const SPORTY_SLIP_LIMIT = 50;
 export const BOOK_CONCURRENCY = 2;
 export const BOOK_SPACING_MS = 140;
 export const BOOK_TIMEOUT_MS = 15000;
+export const BOOKING_KICKOFF_BUFFER_MS = 5 * 60 * 1000;
+export const BOOK_RETRY_ATTEMPTS = 4;
+export const REJECTED_SELECTION_BIZ_CODES = new Set([19000, 19001, 19002, 19003, 19004]);
 
 export const BOOK_VARIANTS = [
   { id: 'confidence', label: 'Confidence', sortLabel: 'Confidence' },
@@ -94,11 +97,28 @@ export function isPickFeed(def) {
   return Boolean(def?.pickKey);
 }
 
+export function isLiveBookableKickoff(kickoff, nowMs = Date.now(), bufferMs = BOOKING_KICKOFF_BUFFER_MS) {
+  const start = Date.parse(kickoff || '');
+  if (!Number.isFinite(start)) return true;
+  return start > nowMs + bufferMs;
+}
+
+export function filterLiveBookableLegs(legs, { now = Date.now(), bufferMs = BOOKING_KICKOFF_BUFFER_MS } = {}) {
+  return (legs || []).filter((leg) => isLiveBookableKickoff(leg?.kickoff, now, bufferMs));
+}
+
+export function isRejectedSelectionError(error) {
+  const biz = Number(error?.payload?.bizCode ?? error?.bizCode);
+  if (REJECTED_SELECTION_BIZ_CODES.has(biz)) return true;
+  const message = String(error?.message || error || '');
+  return /invalid event|no market|not available|unavailable|suspend|closed|expired|rejected|selection/i.test(message)
+    && !/rate limited/i.test(message);
+}
+
 export function buildFeedCatalog(matches, { now = new Date() } = {}) {
   const today = localDay(now);
   const eligible = rejectSrlMatches(matches);
-  const upcoming = eligible.filter((match) => Date.parse(match.kickoff) > now.getTime() - 36e5);
-  const bookable = eligible.filter((match) => Date.parse(match.kickoff) > now.getTime());
+  const bookable = eligible.filter((match) => isLiveBookableKickoff(match.kickoff, now.getTime()));
   const catalog = {};
   for (const def of FEED_DEFS) {
     if (isPickFeed(def) && def.variants) {
@@ -147,7 +167,7 @@ export function buildFeedCatalog(matches, { now = new Date() } = {}) {
       id: def.id,
       label: def.label,
       maxLegs: def.maxLegs || MAX_LEGS,
-      legs: selectFeedLegs(def.streakWindow ? bookable : upcoming, def, { today, now }),
+      legs: selectFeedLegs(bookable, def, { today, now }),
     };
   }
   return catalog;
@@ -155,25 +175,25 @@ export function buildFeedCatalog(matches, { now = new Date() } = {}) {
 
 export function selectFeedLegs(matches, def, { today, now } = {}) {
   const eligible = rejectSrlMatches(matches);
+  const live = now
+    ? eligible.filter((match) => isLiveBookableKickoff(match.kickoff, now.getTime()))
+    : eligible;
   if (isPickFeed(def)) {
-    return selectPickVariantLegs(eligible, def, 'market').slice(0, def.maxLegs || MARKET_MAX_LEGS);
+    return selectPickVariantLegs(live, def, 'market').slice(0, def.maxLegs || MARKET_MAX_LEGS);
   }
   if (isMarketFeed(def)) {
-    const pool = now
-      ? eligible.filter((match) => Date.parse(match.kickoff) > now.getTime())
-      : eligible;
-    return selectMarketVariantLegs(pool, def, 'market', { today, now });
+    return selectMarketVariantLegs(live, def, 'market', { today, now });
   }
   if (def.profile) {
-    const slip = buildSlip(eligible, { targetOdds: 5, profile: def.profile });
+    const slip = buildSlip(live, { targetOdds: 5, profile: def.profile });
     return uniqueEventLegs(
-      slip.legs.map((leg) => legFromSlip(eligible, leg)).filter((leg) => leg && Number(leg.odds) > 1 && !isSrlMatch(leg)),
+      slip.legs.map((leg) => legFromSlip(live, leg)).filter((leg) => leg && Number(leg.odds) > 1 && !isSrlMatch(leg)),
     ).slice(0, MAX_LEGS);
   }
 
   const rows = [];
   const streakFeed = Boolean(def.streakWindow || String(def.id || '').startsWith('streaks'));
-  const slate = streakFeed ? eligible : upcomingSlate(eligible, today);
+  const slate = streakFeed ? live : upcomingSlate(live, today);
   for (const match of slate) {
     if (isHighOddsTrap(match)) continue;
     if (def.id === 'locks') {
@@ -383,10 +403,13 @@ export async function bookFeeds(matches, { region = BOOK_REGION, previous = null
   return booked;
 }
 
-export async function bookFeed(feed, { region = BOOK_REGION, previous = null } = {}) {
+export async function bookFeed(feed, { region = BOOK_REGION, previous = null, now = Date.now() } = {}) {
   const cap = Math.min(SPORTY_SLIP_LIMIT, feed.maxLegs || MAX_LEGS);
   const legs = uniqueEventLegs(
-    rejectSrlLegs(feed.legs || []).filter((leg) => leg.eventId && leg.marketId && leg.outcomeId && !isSrlMatch(leg)),
+    filterLiveBookableLegs(
+      rejectSrlLegs(feed.legs || []).filter((leg) => leg.eventId && leg.marketId && leg.outcomeId && !isSrlMatch(leg)),
+      { now },
+    ),
   ).slice(0, cap);
   if (!legs.length) {
     return emptyBooked(feed, region, 'No bookable SportyBet selections');
@@ -397,7 +420,7 @@ export async function bookFeed(feed, { region = BOOK_REGION, previous = null } =
     specifier: leg.specifier ?? null,
     outcomeId: String(leg.outcomeId),
   }));
-  if (previous?.code && sameSelections(previous.legs, legs)) {
+  if (previous?.code && sameSelections(previous.legs, legs) && filterLiveBookableLegs(previous.legs || [], { now }).length === (previous.legs || []).length) {
     return decorateBooked({ ...previous, reused: true, label: feed.label, id: feed.id, variant: feed.variant, sortLabel: feed.sortLabel }, { ...feed, legs });
   }
   try {
@@ -416,15 +439,17 @@ export async function bookFeed(feed, { region = BOOK_REGION, previous = null } =
       bookedAt: new Date().toISOString(),
     }, { ...feed, legs });
   } catch (error) {
-    if (/invalid event|no market/i.test(error.message) && legs.length > 1) {
-      const recovered = await recoverBookableLegs(legs, region);
+    if (isRejectedSelectionError(error) && legs.length > 1) {
+      const recovered = await recoverBookableLegs(legs, region, error);
       if (recovered.length && recovered.length < legs.length) {
-        const trimmed = await bookFeed({ ...feed, legs: recovered }, { region, previous });
+        const trimmed = await bookFeed({ ...feed, legs: recovered }, { region, previous, now });
         if (trimmed?.code) return trimmed;
       }
     }
     console.warn(`SportyBet booking skipped for ${feed.id}${feed.variant ? `:${feed.variant}` : ''}: ${error.message}`);
-    if (previous?.code) return decorateBooked({ ...previous, stale: true, error: error.message }, { ...feed, legs: previous.legs || legs });
+    if (previous?.code && filterLiveBookableLegs(previous.legs || [], { now }).length) {
+      return decorateBooked({ ...previous, stale: true, error: error.message }, { ...feed, legs: previous.legs || legs });
+    }
     return emptyBooked(feed, region, error.message);
   }
 }
@@ -441,24 +466,51 @@ export async function readShareCode(code, region = BOOK_REGION) {
   return payload;
 }
 
-async function recoverBookableLegs(legs, region) {
+async function recoverBookableLegs(legs, region, error) {
+  const hinted = dropHintedRejectedLegs(legs, error);
+  if (hinted.length && hinted.length < legs.length) {
+    try {
+      await postShare(region, hinted.map(toSelection));
+      return hinted.slice(0, SPORTY_SLIP_LIMIT);
+    } catch {
+      // Fall through to binary pruning when the hint was incomplete.
+    }
+  }
   const kept = await collectBookableLegs(legs, region);
   return kept.slice(0, SPORTY_SLIP_LIMIT);
 }
 
+function dropHintedRejectedLegs(legs, error) {
+  const payload = error?.payload || {};
+  const rejected = new Set();
+  const rows = [
+    ...(Array.isArray(payload.invalidSelections) ? payload.invalidSelections : []),
+    ...(Array.isArray(payload.data?.invalidSelections) ? payload.data.invalidSelections : []),
+    ...(Array.isArray(payload.rejectedSelections) ? payload.rejectedSelections : []),
+  ];
+  for (const row of rows) {
+    const eventId = row?.eventId || row?.event_id || row;
+    if (eventId) rejected.add(String(eventId));
+  }
+  const message = String(error?.message || payload.message || '');
+  for (const leg of legs) {
+    if (leg.eventId && message.includes(String(leg.eventId))) rejected.add(String(leg.eventId));
+  }
+  if (!rejected.size) return legs;
+  return legs.filter((leg) => !rejected.has(String(leg.eventId)));
+}
+
 async function collectBookableLegs(legs, region) {
   if (!legs.length) return [];
-  const selections = legs.map((leg) => ({
-    eventId: leg.eventId,
-    marketId: String(leg.marketId),
-    specifier: leg.specifier ?? null,
-    outcomeId: String(leg.outcomeId),
-  }));
   try {
-    await postShare(region, selections);
+    await postShare(region, legs.map(toSelection));
     return legs;
   } catch (error) {
-    if (!/invalid event|no market/i.test(error.message) || legs.length === 1) return [];
+    if (!isRejectedSelectionError(error) || legs.length === 1) return [];
+    const hinted = dropHintedRejectedLegs(legs, error);
+    if (hinted.length && hinted.length < legs.length) {
+      return collectBookableLegs(hinted, region);
+    }
     const mid = Math.floor(legs.length / 2);
     const left = await collectBookableLegs(legs.slice(0, mid), region);
     const right = await collectBookableLegs(legs.slice(mid), region);
@@ -466,9 +518,18 @@ async function collectBookableLegs(legs, region) {
   }
 }
 
+function toSelection(leg) {
+  return {
+    eventId: leg.eventId,
+    marketId: String(leg.marketId),
+    specifier: leg.specifier ?? null,
+    outcomeId: String(leg.outcomeId),
+  };
+}
+
 async function postShare(region, selections) {
   let lastError;
-  for (let attempt = 1; attempt <= 4; attempt++) {
+  for (let attempt = 1; attempt <= BOOK_RETRY_ATTEMPTS; attempt++) {
     try {
       const response = await fetch(`https://www.sportybet.com/api/${region}/orders/share`, {
         method: 'POST',
@@ -483,17 +544,25 @@ async function postShare(region, selections) {
       const payload = await response.json();
       const biz = Number(payload?.bizCode);
       if (biz === 19411) {
-        throw Object.assign(new Error('SportyBet rate limited'), { rateLimited: true });
+        throw Object.assign(new Error('SportyBet rate limited'), { rateLimited: true, payload });
       }
       if (biz && biz !== 10000) {
         const error = new Error(payload?.message || `bizCode ${payload?.bizCode}`);
         error.payload = payload;
+        error.bizCode = biz;
         throw error;
+      }
+      if (!response.ok) {
+        throw new Error(`SportyBet booking HTTP ${response.status}`);
       }
       return payload;
     } catch (error) {
       lastError = error;
-      if (attempt < 4) await sleep(error.rateLimited ? 1800 * attempt : 700 * attempt);
+      if (isRejectedSelectionError(error)) throw error;
+      if (attempt < BOOK_RETRY_ATTEMPTS) {
+        const delay = error.rateLimited ? 1800 * (2 ** (attempt - 1)) : 700 * (2 ** (attempt - 1));
+        await sleep(delay);
+      }
     }
   }
   throw lastError || new Error('SportyBet booking failed');

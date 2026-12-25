@@ -1,5 +1,27 @@
 export const TIME_ZONE = 'Africa/Accra';
 
+export function relativeTime(value?: string | null, now = Date.now()) {
+  if (!value) return '';
+  const then = Date.parse(value);
+  if (!Number.isFinite(then)) return '';
+  const delta = Math.max(0, now - then);
+  const minutes = Math.round(delta / 60000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${hours}h ago`;
+  return `${Math.round(hours / 24)}d ago`;
+}
+
+export function gmtStamp(value?: string | null) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: TIME_ZONE });
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TIME_ZONE });
+  return `${day} · ${time} GMT`;
+}
+
 export function clock(value?: string | null) {
   if (!value) return '';
   const d = new Date(value);

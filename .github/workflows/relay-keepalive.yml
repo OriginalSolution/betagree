@@ -1,0 +1,22 @@
+name: Warm SportyBet relay
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: relay-keepalive
+  cancel-in-progress: false
+jobs:
+  warmup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ping the custom-slip relay
+        continue-on-error: true
+        run: node scripts/warmup-relay.mjs
