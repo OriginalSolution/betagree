@@ -3,7 +3,9 @@ import { FILTER_MARKETS, MARKET_LABELS } from './markets';
 import { clock, hashColour, shortName } from './format';
 import type { SlipLeg } from '../slip';
 import { isSrlMatch } from '../../scripts/lib/srl';
-import { bttsYesMarket, isNgPick, preferredBestMarket } from '../../scripts/lib/avoid-ng';
+import { bttsYesMarket, isNgPick } from '../../scripts/lib/avoid-ng';
+import { allowsDisplayedPick, capMarketView, isConsensusPick, MAX_ODDS_CAP, preferredCappedMarket } from '../../scripts/lib/standing-rules';
+import { sitesAgreeLabel } from './consensusDisplay';
 
 export type ShootPool = 'safe' | 'balanced' | 'value';
 
@@ -35,21 +37,27 @@ export type ShootTarget = {
   investigationReasons: string[];
   investigationVerdict: 'trap' | 'caution' | 'value' | null;
   booking: SlipLeg['booking'];
+  sitesAgree: string;
+  oddsException?: MarketConsensus['oddsException'];
 };
 
 export function marketView(match: MatchCard, market: MarketFilter): MarketConsensus | null {
-  if (market === 'all') return preferredBestMarket(match);
+  if (market === 'all') {
+    const capped = preferredCappedMarket(match);
+    return capped && allowsDisplayedPick(capped) ? capped : null;
+  }
   const ids = FILTER_MARKETS[market] || [market as MarketId];
   const ranked = ids
     .map((id) => match.markets[id])
     .filter((row) => row?.pick)
     .sort((a, b) => (b.sources || 0) - (a.sources || 0) || (b.agreement || 0) - (a.agreement || 0));
-  if (market === 'btts') return bttsYesMarket(match);
-  if (market === 'combos' || market === 'ht' || market === 'team') {
-    return ranked.find((row) => !isNgPick(row)) || null;
-  }
-  const picked = ranked[0] || match.markets[ids[0]] || null;
-  return picked && isNgPick(picked) ? null : picked;
+  const raw = market === 'btts'
+    ? bttsYesMarket(match)
+    : (market === 'combos' || market === 'ht' || market === 'team')
+      ? ranked.find((row) => !isNgPick(row)) || null
+      : ranked[0] || match.markets[ids[0]] || null;
+  if (!raw || isNgPick(raw)) return null;
+  return capMarketView(match, raw, { marketIds: ids });
 }
 
 export function streakMarketView(match: MatchCard) {
@@ -125,6 +133,8 @@ export function toTarget(match: MatchCard, market: MarketConsensus): ShootTarget
     investigationReasons: match.marketInvestigation?.reasons || [],
     investigationVerdict: match.marketInvestigation?.triggered ? match.marketInvestigation.verdict : null,
     booking: market.booking || match.markets[market.market]?.booking || null,
+    sitesAgree: sitesAgreeLabel(market.agreeing, market.sources),
+    oddsException: market.oddsException || match.oddsException || null,
   };
 }
 
@@ -148,6 +158,7 @@ export function targetToLeg(target: ShootTarget): SlipLeg {
     agreeing: target.sitesFor,
     booking: target.booking,
     badge: target.badge,
+    oddsException: target.oddsException || null,
   };
 }
 
@@ -170,6 +181,7 @@ export function poolTargets(matches: MatchCard[], pool: ShootPool, market: Marke
     if (isSrlMatch(match) || !upcoming(match, now)) continue;
     const focus = marketView(match, market);
     if (!usable(match, focus) || !focus) continue;
+    if (!isConsensusPick(focus) || !allowsDisplayedPick(focus)) continue;
     const downgraded = match.squadVerdict?.verdict === 'downgrade';
     const sources = focus.sources || 0;
     const agreement = focus.agreement || 0;
@@ -181,7 +193,7 @@ export function poolTargets(matches: MatchCard[], pool: ShootPool, market: Marke
       if (match.trap?.alert || match.chaos?.high || match.excludeFromLocks) continue;
     } else if (pool === 'balanced') {
       if (sources < 2 || agreement < 0.65) continue;
-      if (!(odds >= 1.2 && odds <= 2.6)) continue;
+      if (!(odds >= 1.2 && (odds <= MAX_ODDS_CAP || focus.oddsException?.isException))) continue;
     } else if (pool === 'value') {
       const verifiedValue = match.marketInvestigation?.verdict === 'value';
       if (!verifiedValue && (sources < 2 || !(edge != null && edge >= 0.01))) continue;
@@ -199,10 +211,10 @@ export function poolTargets(matches: MatchCard[], pool: ShootPool, market: Marke
 
 export function sampleTargets(): ShootTarget[] {
   return [
-    { id: 's1', matchId: 's1', pick: 'Aris', short: 'Aris', opponent: 'Niki Volou', home: 'Aris', away: 'Niki Volou', league: 'Sample', kickoff: '2026-12-23T08:00:00Z', time: '08:00', market: '1x2', marketLabel: 'Home Win', label: 'Home Win', odds: 1.11, chance: 75.6, need: 90.1, edge: -14.5, sitesFor: 6, sitesTotal: 6, agreement: 1, colour: '#F7C500', colour2: '#2458B5', badge: null, investigationHeadline: null, investigationReasons: [], investigationVerdict: null, booking: null },
-    { id: 's2', matchId: 's2', pick: 'Persita', short: 'Persita', opponent: 'Madura United', home: 'Madura United', away: 'Persita', league: 'Sample', kickoff: '2026-12-23T08:30:00Z', time: '08:30', market: '1x2', marketLabel: 'Away Win', label: 'Away Win', odds: 2.35, chance: 47.9, need: 42.6, edge: 5.3, sitesFor: 7, sitesTotal: 8, agreement: 0.88, colour: '#6A2C91', colour2: '#D0202E', badge: null, investigationHeadline: null, investigationReasons: [], investigationVerdict: null, booking: null },
-    { id: 's3', matchId: 's3', pick: 'Machida', short: 'Machida', opponent: 'Kashiwa Reysol', home: 'Machida Zelvia', away: 'Kashiwa Reysol', league: 'Sample', kickoff: '2026-12-23T09:30:00Z', time: '09:30', market: '1x2', marketLabel: 'Home Win', label: 'Home Win', odds: 2.4, chance: 53.1, need: 41.7, edge: 11.4, sitesFor: 9, sitesTotal: 9, agreement: 1, colour: '#1D3F9C', colour2: '#F9DC00', badge: null, investigationHeadline: null, investigationReasons: [], investigationVerdict: null, booking: null },
-    { id: 's4', matchId: 's4', pick: 'Sanfrecce', short: 'Sanfrecce', opponent: 'Gamba Osaka', home: 'Sanfrecce Hiroshima', away: 'Gamba Osaka', league: 'Sample', kickoff: '2026-12-23T09:30:00Z', time: '09:30', market: '1x2', marketLabel: 'Home Win', label: 'Home Win', odds: 1.75, chance: 56.6, need: 57.1, edge: -0.5, sitesFor: 9, sitesTotal: 10, agreement: 0.9, colour: '#5B2A8C', colour2: '#1450A8', badge: null, investigationHeadline: null, investigationReasons: [], investigationVerdict: null, booking: null },
-    { id: 's5', matchId: 's5', pick: 'Kashima', short: 'Kashima', opponent: 'Shimizu S-Pulse', home: 'Kashima Antlers', away: 'Shimizu S-Pulse', league: 'Sample', kickoff: '2026-12-23T10:00:00Z', time: '10:00', market: '1x2', marketLabel: 'Home Win', label: 'Home Win', odds: 1.72, chance: 56.5, need: 58.1, edge: -1.6, sitesFor: 14, sitesTotal: 15, agreement: 0.93, colour: '#B01235', colour2: '#F58220', badge: null, investigationHeadline: null, investigationReasons: [], investigationVerdict: null, booking: null },
+    { id: 's1', matchId: 's1', pick: 'Aris', short: 'Aris', opponent: 'Niki Volou', home: 'Aris', away: 'Niki Volou', league: 'Sample', kickoff: '2026-12-23T08:00:00Z', time: '08:00', market: '1x2', marketLabel: 'Home Win', label: 'Home Win', odds: 1.11, chance: 75.6, need: 90.1, edge: -14.5, sitesFor: 6, sitesTotal: 6, agreement: 1, colour: '#F7C500', colour2: '#2458B5', badge: null, investigationHeadline: null, investigationReasons: [], investigationVerdict: null, booking: null, sitesAgree: '6 sites agree' },
+    { id: 's2', matchId: 's2', pick: 'Persita DC', short: 'Persita', opponent: 'Madura United', home: 'Madura United', away: 'Persita', league: 'Sample', kickoff: '2026-12-23T08:30:00Z', time: '08:30', market: 'dc', marketLabel: 'X2', label: 'X2', odds: 1.35, chance: 67.9, need: 74.1, edge: -6.2, sitesFor: 7, sitesTotal: 8, agreement: 0.88, colour: '#6A2C91', colour2: '#D0202E', badge: null, investigationHeadline: null, investigationReasons: [], investigationVerdict: null, booking: null, sitesAgree: '7/8 sites agree' },
+    { id: 's3', matchId: 's3', pick: 'Machida DC', short: 'Machida', opponent: 'Kashiwa Reysol', home: 'Machida Zelvia', away: 'Kashiwa Reysol', league: 'Sample', kickoff: '2026-12-23T09:30:00Z', time: '09:30', market: 'dc', marketLabel: '1X', label: '1X', odds: 1.32, chance: 73.1, need: 75.8, edge: -2.7, sitesFor: 9, sitesTotal: 9, agreement: 1, colour: '#1D3F9C', colour2: '#F9DC00', badge: null, investigationHeadline: null, investigationReasons: [], investigationVerdict: null, booking: null, sitesAgree: '9 sites agree' },
+    { id: 's4', matchId: 's4', pick: 'Sanfrecce DC', short: 'Sanfrecce', opponent: 'Gamba Osaka', home: 'Sanfrecce Hiroshima', away: 'Gamba Osaka', league: 'Sample', kickoff: '2026-12-23T09:30:00Z', time: '09:30', market: 'dc', marketLabel: '1X', label: '1X', odds: 1.28, chance: 76.6, need: 78.1, edge: -1.5, sitesFor: 9, sitesTotal: 10, agreement: 0.9, colour: '#5B2A8C', colour2: '#1450A8', badge: null, investigationHeadline: null, investigationReasons: [], investigationVerdict: null, booking: null, sitesAgree: '9/10 sites agree' },
+    { id: 's5', matchId: 's5', pick: 'Kashima DC', short: 'Kashima', opponent: 'Shimizu S-Pulse', home: 'Kashima Antlers', away: 'Shimizu S-Pulse', league: 'Sample', kickoff: '2026-12-23T10:00:00Z', time: '10:00', market: 'dc', marketLabel: '1X', label: '1X', odds: 1.3, chance: 76.5, need: 76.9, edge: -0.4, sitesFor: 14, sitesTotal: 15, agreement: 0.93, colour: '#B01235', colour2: '#F58220', badge: null, investigationHeadline: null, investigationReasons: [], investigationVerdict: null, booking: null, sitesAgree: '14/15 sites agree' },
   ];
 }

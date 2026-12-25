@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { BookVariantId, ConsensusFeed } from '../types';
 import { CODE_FEEDS } from '../lib/markets';
 import BookingBar from '../components/BookingBar';
+import { sitesAgreeLabel } from '../lib/consensusDisplay';
 
 export default function CodesView({ feed, onCopy }: { feed: ConsensusFeed; onCopy: (text: string, ok: string) => void }) {
   const [feedId, setFeedId] = useState('full');
@@ -25,7 +26,8 @@ export default function CodesView({ feed, onCopy }: { feed: ConsensusFeed; onCop
         {(booked?.variants?.[variant]?.legs || booked?.legs || []).slice(0, 50).map((leg, index) => (
           <article className="code-leg" key={`${String(leg.eventId || leg.matchId || index)}-${index}`}>
             <b>{String(leg.home || '')} vs {String(leg.away || '')}</b>
-            <span>{String(leg.label || leg.selectionLabel || leg.pick || '')} · {leg.odds != null ? Number(leg.odds).toFixed(2) : '—'}</span>
+            <span>{String(leg.label || leg.selectionLabel || leg.pick || '')} · {leg.odds != null ? Number(leg.odds).toFixed(2) : '—'} · {sitesAgreeLabel(Number(leg.agreeing), Number(leg.sources))}</span>
+            {leg.oddsException && typeof leg.oddsException === 'object' && (leg.oddsException as { isException?: boolean }).isException ? <small>&gt;1.42 Exception</small> : null}
           </article>
         ))}
       </div>

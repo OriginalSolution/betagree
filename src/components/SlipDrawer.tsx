@@ -5,6 +5,7 @@ import { bookSportyBet, bookingFailureMessage, closestBookedCode, resolveBookedF
 import { slipShareText, slipTotals, sportyLegList, telegramShareUrl, whatsappShareUrl, type SlipLeg } from '../slip';
 import { feedback } from '../lib/feedback';
 import BookingBar from './BookingBar';
+import { sitesAgreeLabel } from '../lib/consensusDisplay';
 
 export default function SlipDrawer({
   open,
@@ -62,7 +63,8 @@ export default function SlipDrawer({
           <div className="leg" key={leg.id}>
             <div>
               <b>{leg.pick}</b>
-              <small>{leg.marketLabel} · {leg.home} vs {leg.away}{leg.kickoff ? ', ' + clock(leg.kickoff) + ' GMT' : ''}</small>
+              <small>{leg.marketLabel} · {leg.home} vs {leg.away}{leg.kickoff ? ', ' + clock(leg.kickoff) + ' GMT' : ''} · {sitesAgreeLabel(leg.agreeing, leg.sources)}</small>
+              {leg.oddsException?.isException && <small>&gt;1.42 Exception · {leg.oddsException.headline}</small>}
             </div>
             <strong>{leg.odds.toFixed(2)}</strong>
             <button className="text-button" type="button" aria-label={'Remove ' + leg.pick} onClick={() => onRemove(leg.id)}>Remove</button>

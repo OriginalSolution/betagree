@@ -2,6 +2,7 @@ import { isNgPick } from './avoid-ng.mjs';
 import { isSrlMatch } from './srl.mjs';
 import { MARKET_IDS } from './markets.mjs';
 import { MARKET_FEED_LABELS } from './sportybet-book.mjs';
+import { allowsDisplayedPick, FEED_RULES, isUndocumentedOverCap } from './standing-rules.mjs';
 
 export const FEEDS_LITE_MAX_BYTES = 250 * 1024;
 export const HIGH_ODDS_INTEL_MAX_BYTES = 150 * 1024;
@@ -20,12 +21,12 @@ export function buildLiteFeeds(consensus, { generatedAt = new Date().toISOString
   let caps = { full: 18, market: 10, pick: 12, streak: 12 };
 
   let feeds = assembleFeeds(consensus, booked, byId, generatedAt, caps);
-  while (byteSize(feeds) > FEEDS_LITE_MAX_BYTES && (caps.full > 6 || caps.market > 4)) {
+  while (byteSize(feeds) > FEEDS_LITE_MAX_BYTES && (caps.full > 3 || caps.market > 2)) {
     caps = {
-      full: Math.max(6, caps.full - 2),
-      market: Math.max(4, caps.market - 1),
-      pick: Math.max(6, caps.pick - 1),
-      streak: Math.max(6, caps.streak - 1),
+      full: Math.max(3, caps.full - 2),
+      market: Math.max(2, caps.market - 1),
+      pick: Math.max(3, caps.pick - 1),
+      streak: Math.max(3, caps.streak - 1),
     };
     feeds = assembleFeeds(consensus, booked, byId, generatedAt, caps);
   }
@@ -42,6 +43,7 @@ export function buildHighOddsIntel(matches, generatedAt = new Date().toISOString
     if (!investigation?.triggered) continue;
     const focus = match.top || {};
     if (isNgPick(focus)) continue;
+    if (isUndocumentedOverCap(focus) && !allowsDisplayedPick(focus)) continue;
     items.push({
       fixture: `${match.home} vs ${match.away}`,
       home: match.home,
@@ -103,7 +105,7 @@ function assembleFeeds(consensus, booked, byId, generatedAt, caps) {
     totalSources: consensus?.registeredSources || Object.keys(consensus?.sources || {}).length,
     liveSources: consensus?.liveSources || 0,
     totalMatches: (consensus?.matches || []).filter((match) => !isSrlMatch(match)).length,
-    rules: { noSrl: true, noNg: true },
+    rules: { ...FEED_RULES },
     fullModes: modeMap(booked.full, byId, caps.full),
     markets,
     betex: {
@@ -150,12 +152,16 @@ function slimLegs(legs, byId, cap) {
   for (const leg of legs || []) {
     if (rows.length >= cap) break;
     if (isSrlMatch(leg) || isNgPick(leg)) continue;
+    if (!allowsDisplayedPick({ ...leg, sportyOdds: leg.odds, pick: leg.pick || leg.label })) continue;
     const match = byId.get(leg.matchId || leg.eventId) || null;
     if (match && isSrlMatch(match)) continue;
+    const market = match?.markets?.[leg.market] || match?.top || null;
+    const agreeCount = numberOrNull(leg.agreeing ?? market?.agreeing ?? match?.top?.agreeing);
+    const totalSources = numberOrNull(leg.sources ?? market?.sources ?? match?.top?.sources);
     const verdict = match?.marketInvestigation?.triggered
       ? VERDICT_LABELS[match.marketInvestigation.verdict] || match.marketInvestigation.verdict
       : null;
-    rows.push({
+    const row = {
       fixture: `${leg.home || match?.home || ''} vs ${leg.away || match?.away || ''}`.trim(),
       home: leg.home || match?.home || null,
       away: leg.away || match?.away || null,
@@ -165,8 +171,13 @@ function slimLegs(legs, byId, cap) {
       pick: leg.label || leg.pick || null,
       odds: numberOrNull(leg.odds),
       confidence: numberOrNull(leg.blendedPick ?? leg.agreement),
-      verdict,
-    });
+      agreeCount,
+      totalSources,
+    };
+    if (verdict) row.verdict = verdict;
+    const exception = leg.oddsException || match?.oddsException || match?.top?.oddsException || null;
+    if (exception?.isException) row.oddsException = exception;
+    rows.push(row);
   }
   return rows;
 }

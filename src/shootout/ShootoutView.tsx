@@ -116,6 +116,15 @@ export default function ShootoutView({
         <div>
           <h1>{info.title}</h1>
           <p>{info.text}</p>
+          {selected?.sitesAgree && <p className="sites-agree shoot">{selected.sitesAgree}</p>}
+          {selected?.oddsException?.isException && (
+            <div className="why-odds shoot">
+              <span className="badge exception">&gt;1.42 Exception</span>
+              <ul className="why-odds-drawer shoot">
+                {selected.oddsException.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+              </ul>
+            </div>
+          )}
           {selected?.investigationHeadline && (
             <button className="why-odds-toggle shoot" type="button" onClick={() => setWhyOpen((value) => !value)}>
               {selected.investigationHeadline}

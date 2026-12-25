@@ -8,7 +8,11 @@ import type { SlipLeg } from '../slip';
 import BookingBar from '../components/BookingBar';
 import MarketInvestigationPanel from '../components/MarketInvestigation';
 import { selectTopLocks } from '../../scripts/lib/locks';
-import { bttsYesMarket, isNgPick, preferredBestMarket } from '../../scripts/lib/avoid-ng';
+import { bttsYesMarket, isNgPick } from '../../scripts/lib/avoid-ng';
+import { preferredCappedMarket } from '../../scripts/lib/standing-rules';
+import ConsensusMeta from '../components/ConsensusMeta';
+import DnaBreakdown from '../components/DnaBreakdown';
+import { sitesAgreeLabel } from '../lib/consensusDisplay';
 
 type DateFilter = 'today' | 'tomorrow' | 'all';
 type FeedChip = 'all' | 'safe' | 'value' | 'trap' | 'skip' | 'top' | 'squad' | 'hide-downgrade' | 'steam' | 'high-odds';
@@ -162,16 +166,18 @@ export default function BoardView({
 }
 
 function LockCard({ match, rank }: { match: MatchCard; rank: number }) {
-  const top = preferredBestMarket(match) || match.top;
+  const top = preferredCappedMarket(match);
   return (
     <article className="lock">
       <span className="rank">#{rank} LOCK</span>
       <div className="lk-teams">{match.home}<small>vs {match.away}</small></div>
       <div className="lk-pick">{match.squadVerdict?.recommended?.label || top?.label}</div>
+      <ConsensusMeta match={match} market={top} />
       <Badges match={match} />
+      {top?.oddsException?.isException && <DnaBreakdown match={match} market={top} />}
       <div className="lk-foot">
         <span>SportyBet <b>{top?.sportyOdds ? top.sportyOdds.toFixed(2) : '—'}</b></span>
-        <span>{top ? `${top.agreeing}/${top.sources}` : '—'} models</span>
+        <span>{sitesAgreeLabel(top?.agreeing, top?.sources)}</span>
         <span className="edge">{formatEdge(top?.valueEdge)} edge</span>
       </div>
     </article>
@@ -202,16 +208,18 @@ function FeedCard({ match, market, open, onToggle, onSlip, onSlipAlready }: {
         <div className="mt">{match.home} <em>vs</em> {match.away}</div>
         <Badges match={match} />
         <FormDnaLine match={match} />
+        <ConsensusMeta match={match} market={recommendedMarket || headline} />
+        <DnaBreakdown match={match} market={recommendedMarket || headline} />
         {match.squadVerdict?.detail && <p className="signal">{match.squadVerdict.detail}</p>}
         <div className="mr">
           <span className="mp">{recommended ? `${recommended.label}${recommended.odds ? ` @ ${recommended.odds.toFixed(2)}` : ''}` : headline?.label || 'No pick'}</span>
           <div className="dots">
             {dots.slice(0, 18).map((row) => <i key={row.source} className={row.pick === (recommended?.pick || headline?.pick) ? '' : 'n'} />)}
           </div>
-          <span className="ag">{((recommendedMarket || headline)?.sources || 0) < 2 ? '—' : `${Math.round(((recommendedMarket || headline)?.agreement || 0) * 100)}%`}</span>
+          <span className="ag">{sitesAgreeLabel((recommendedMarket || headline)?.agreeing, (recommendedMarket || headline)?.sources)}</span>
         </div>
         <div className="mf">
-          <span>{((recommendedMarket || headline)?.sources || 0) < 2 ? 'SportyBet only' : `${(recommendedMarket || headline)?.agreeing}/${(recommendedMarket || headline)?.sources} models`}</span>
+          <span>{sitesAgreeLabel((recommendedMarket || headline)?.agreeing, (recommendedMarket || headline)?.sources)}</span>
           <span>SportyBet <b>{(recommended?.odds || headline?.sportyOdds) ? Number(recommended?.odds || headline?.sportyOdds).toFixed(2) : '—'}</b></span>
           <span className="e">{formatEdge((recommendedMarket || headline)?.valueEdge)}</span>
           <ChevronDown size={16} className={open ? 'rot' : ''} />

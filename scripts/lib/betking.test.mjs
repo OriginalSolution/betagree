@@ -122,7 +122,7 @@ test('maps BetEX selections and registers booking feeds', async () => {
     league: 'Premier League',
     kickoff: '2099-12-26T12:30:00.000Z',
     odds: { homeWin: 2.2 },
-    markets: { dc: { market: 'dc', pick: 'dc1x', label: 'Home or Draw', sportyOdds: 1.35, booking: { eventId: 'sr:match:1', marketId: '10', specifier: null, outcomeId: '9' } } },
+    markets: { dc: { market: 'dc', pick: 'dc1x', label: 'Home or Draw', sportyOdds: 1.35, sources: 4, agreeing: 3, agreement: 0.8, booking: { eventId: 'sr:match:1', marketId: '10', specifier: null, outcomeId: '9' } } },
     selections: { dc: { marketId: '10', specifier: null, outcomes: { dc1x: { outcomeId: '9', odds: 1.35 } } } },
     top: { market: 'dc', pick: 'dc1x', label: 'Home or Draw', sportyOdds: 1.35, sources: 4, agreement: 0.8 },
     betexPick: { market: 'dc', pick: 'dc1x', label: 'Aston Villa 1X', odds: 1.35, agreement: 0.75, sources: 4 },

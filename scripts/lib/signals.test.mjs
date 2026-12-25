@@ -177,9 +177,9 @@ test('grades Double Chance covers from the final score', () => {
 test('builds a smart acca toward the target odds and supports swap or remove', () => {
   const matches = [
     lock('a', 'Alpha', 'Beta', 'League A', 1.4, 0.86, 0.04),
-    lock('b', 'Gamma', 'Delta', 'League B', 1.45, 0.84, 0.03),
-    lock('c', 'Epsilon', 'Zeta', 'League C', 1.5, 0.82, 0.02),
-    lock('d', 'Eta', 'Theta', 'League D', 2.2, 0.7, 0.05),
+    lock('b', 'Gamma', 'Delta', 'League B', 1.38, 0.84, 0.03),
+    lock('c', 'Epsilon', 'Zeta', 'League C', 1.4, 0.82, 0.02),
+    lock('d', 'Eta', 'Theta', 'League D', 1.36, 0.81, 0.05),
     { ...lock('trap', 'Trap', 'Home', 'League E', 1.35, 0.9, 0.02), trap: { alert: true } },
   ];
   const safe = candidateLegs(matches, 'safe');

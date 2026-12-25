@@ -173,8 +173,9 @@ test('excludes confirmed market traps from Safe, Confidence, locks, and SportyBe
   })));
   const clean = applyMarketInvestigation(card({
     id: 'sr:match:clean',
-    top: { ...card().top, booking: { eventId: 'sr:match:clean', marketId: '1', specifier: null, outcomeId: '1' } },
-    markets: { '1x2': { ...card().markets['1x2'], booking: { eventId: 'sr:match:clean', marketId: '1', specifier: null, outcomeId: '1' } } },
+    kickoff: '2099-12-26T18:00:00.000Z',
+    top: { ...card().top, sportyOdds: 1.35, booking: { eventId: 'sr:match:clean', marketId: '1', specifier: null, outcomeId: '1' } },
+    markets: { '1x2': { ...card().markets['1x2'], sportyOdds: 1.35, booking: { eventId: 'sr:match:clean', marketId: '1', specifier: null, outcomeId: '1' } } },
   }), investigateMatch(card({ id: 'sr:match:clean' })));
 
   assert.equal(isHighOddsTrap(trapMatch), true);

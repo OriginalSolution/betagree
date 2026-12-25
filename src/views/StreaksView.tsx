@@ -4,6 +4,10 @@ import { kickoffLabel } from '../lib/format';
 import { matchToLeg, streakMarketView } from '../lib/targets';
 import type { SlipLeg } from '../slip';
 import BookingBar from '../components/BookingBar';
+import ConsensusMeta from '../components/ConsensusMeta';
+import DnaBreakdown from '../components/DnaBreakdown';
+import { sitesAgreeLabel } from '../lib/consensusDisplay';
+import { allowsDisplayedPick, capMarketView } from '../../scripts/lib/standing-rules';
 
 type DateFilter = 'today' | 'longWeek' | 'all';
 type EligibilityFilter = 'eligible' | 'confirmed' | 'excluded';
@@ -65,7 +69,8 @@ export default function StreaksView({
       <section className="feed">
         {visible.map((row) => {
           const match = byId[row.id];
-          const focus = match ? streakMarketView(match) : (row.top as MarketConsensus | null);
+          const rawFocus = match ? streakMarketView(match) : (row.top as MarketConsensus | null);
+          const focus = match ? capMarketView(match, rawFocus) : rawFocus;
           const dateLabel = row.dateLabel || kickoffLabel(row.kickoff);
           return (
             <article className={`m streak-card ${row.eligibility}`} key={row.id}>
@@ -79,15 +84,17 @@ export default function StreaksView({
               {row.formSummary && <p className="form-dna">{row.formSummary}</p>}
               {row.ftsSummary && <p className="signal">{row.ftsSummary}</p>}
               {row.newsSummary && <p className="signal">{row.newsSummary}</p>}
+              {match && <ConsensusMeta match={match} market={focus} />}
+              {match && <DnaBreakdown match={match} market={focus} />}
               <div className="mr">
                 <span className="mp">{focus?.label || row.streakPick?.label || 'No pick'}{focus?.sportyOdds ? ` @ ${focus.sportyOdds.toFixed(2)}` : ''}</span>
-                <span className="ag">{focus?.sources ? `${Math.round((focus.agreement || 0) * 100)}%` : '—'}</span>
+                <span className="ag">{sitesAgreeLabel(focus?.agreeing, focus?.sources)}</span>
               </div>
               <div className="card-actions">
                 <button
                   className="chip on"
                   type="button"
-                  disabled={!match || !focus?.pick || row.eligibility === 'excluded'}
+                  disabled={!match || !focus?.pick || row.eligibility === 'excluded' || !allowsDisplayedPick(focus)}
                   onClick={() => {
                     if (!match || !focus) return;
                     const leg = matchToLeg(match, focus);

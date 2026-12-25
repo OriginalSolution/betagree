@@ -27,7 +27,7 @@ function leg(extra = {}) {
     market: extra.market || '1x2',
     marketLabel: extra.marketLabel || 'Home Win',
     label: extra.label || extra.pick || 'Home win',
-    odds: extra.odds || 1.7,
+    odds: extra.odds || 1.35,
     chance: 0.6,
     agreement: 0.8,
     sources: 6,

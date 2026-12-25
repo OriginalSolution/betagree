@@ -1,7 +1,8 @@
 import { findMatchForLeg } from './pricing-edge.mjs';
 import { isSrlMatch, rejectSrlLegs } from './srl.mjs';
 import { bookingSelection } from './markets.mjs';
-import { isNgPick, preferredBestMarket } from './avoid-ng.mjs';
+import { isNgPick } from './avoid-ng.mjs';
+import { preferredCappedMarket } from './standing-rules.mjs';
 
 const SELECTION_MAP = {
   1: { market: '1x2', pick: 'home' },
@@ -68,7 +69,7 @@ export function attachBetexPicks(matches, board) {
     const row = byId.get(match.id);
     if (!row) return match;
     const ng = isNgPick({ market: row.market, pick: row.pick, label: row.selectionLabel || row.selection });
-    const fallback = ng ? preferredBestMarket(match) : null;
+    const fallback = ng ? preferredCappedMarket(match) : null;
     return {
       ...match,
       betexPick: fallback?.pick ? {

@@ -55,6 +55,77 @@ export type BreakdownRow = {
   derived?: boolean;
 };
 
+export type OddsException = {
+  isException: true;
+  odds: number;
+  cap: 1.42;
+  headline: string;
+  reasons: string[];
+};
+
+export type LeagueBaseline = {
+  league: string;
+  sample: number;
+  sufficient: boolean;
+  avgXg: number | null;
+  avgGoals: number | null;
+  avgFormPpg: number | null;
+  avgFtsRate: number | null;
+  xgSample?: number;
+  goalsSample?: number;
+  formSample?: number;
+  ftsSample?: number;
+  note: string | null;
+};
+
+export type LeagueGoalBenchmark = {
+  league: string;
+  sample: number;
+  sufficient: boolean;
+  note: string | null;
+  matchXg: number | null;
+  leagueAvgXg: number | null;
+  xgDelta: number | null;
+  xgAvailable: boolean;
+  matchGoals: number | null;
+  leagueAvgGoals: number | null;
+  goalsDelta: number | null;
+  matchFts: number | null;
+  leagueAvgFts: number | null;
+  ftsDelta: number | null;
+  matchForm: number | null;
+  leagueAvgForm: number | null;
+  formDelta: number | null;
+  market: string | null;
+  pick: string | null;
+};
+
+export type MatchXg = {
+  available: boolean;
+  home: number | null;
+  away: number | null;
+  total: number | null;
+  source: string | null;
+  note: string | null;
+};
+
+export type DnaDecision = {
+  consensus: string;
+  agreeing: number;
+  sources: number;
+  agreement: number | null;
+  form: string;
+  xg: MatchXg;
+  fts: string;
+  reasons: string[];
+  aligned: boolean;
+  contradicts: boolean;
+  score: number;
+  chosenMarket: string | null;
+  chosenPick: string | null;
+  steppedDownFrom: { market: string | null; pick: string | null; label: string | null; odds: number | null } | null;
+};
+
 export type MarketConsensus = {
   market: MarketId;
   pick: string | null;
@@ -70,6 +141,10 @@ export type MarketConsensus = {
   positiveEdge: boolean;
   booking?: SportySelection | null;
   breakdown: BreakdownRow[];
+  oddsException?: OddsException | null;
+  dna?: { score: number; aligned: boolean; contradicts: boolean; reasons: string[] } | null;
+  leagueGoalBenchmark?: LeagueGoalBenchmark | null;
+  eligible?: boolean;
 };
 
 export type SportySelection = {
@@ -204,6 +279,13 @@ export type MatchCard = {
   teamNews?: TeamNewsMatch | null;
   squadVerdict?: SquadVerdict | null;
   marketInvestigation?: MarketInvestigation | null;
+  xg?: MatchXg | null;
+  dnaProfile?: Record<string, unknown> | null;
+  dnaDecision?: DnaDecision | null;
+  leagueBaseline?: LeagueBaseline | null;
+  leagueGoalBenchmark?: LeagueGoalBenchmark | null;
+  oddsException?: OddsException | null;
+  standingRulesApplied?: boolean;
   streaks?: Array<{ team: string; side: string; type: string; count: number; label: string }>;
   streakScore?: number;
   streakPick?: { market: string; pick: string; label: string } | null;
@@ -520,6 +602,16 @@ export type ConsensusFeed = {
   betexBoard?: BetexBoardRow[];
   betKingBoard?: BetkingBoardRow[];
   bookedFeeds?: Record<string, BookedFeed>;
+  leagueBaselines?: Record<string, LeagueBaseline>;
+  rules?: {
+    noSrl?: boolean;
+    noNg?: boolean;
+    maxOdds?: number;
+    exceptionsRequireReasons?: boolean;
+    formXgFtsCore?: boolean;
+    leagueGoalBenchmarks?: boolean;
+    consensusFirst?: boolean;
+  };
   marketCoverage?: { total: number; counts: Record<string, number> };
   matches: MatchCard[];
   trackRecord?: {

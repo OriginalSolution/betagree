@@ -188,6 +188,6 @@ function lockMatch(id, home, agreement, sources, valueEdge, kickoff) {
     home,
     away: 'Away',
     kickoff,
-    top: { market: '1x2', pick: 'home', agreement, sources, valueEdge, sportyOdds: 1.8 },
+    top: { market: '1x2', pick: 'home', agreement, sources, agreeing: Math.max(1, Math.round((agreement || 0) * (sources || 0))), valueEdge, sportyOdds: 1.35 },
   };
 }

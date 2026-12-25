@@ -26,6 +26,7 @@ import { collectSquadIntel } from './lib/squad-intel.mjs';
 import { applySquadVerdicts } from './lib/squad-verdict.mjs';
 import { attachInvestigationToBoard, investigateHighOddsMatches } from './lib/high-odds-investigator.mjs';
 import { applyPreferredTops } from './lib/avoid-ng.mjs';
+import { applyStandingRules, FEED_RULES } from './lib/standing-rules.mjs';
 import {
   applyStreakDna,
   buildStreakBoard,
@@ -240,7 +241,10 @@ const investigated = await investigateHighOddsMatches(judgedBase, { liveNews: tr
 const judgedIntel = investigated.matches;
 const betexBoard = attachInvestigationToBoard(buildBetexBoard(pricingEdgeFeed, judgedIntel), judgedIntel);
 const betKingBoard = attachInvestigationToBoard(buildBetkingBoard(betkingFixtures, judgedIntel), judgedIntel);
-const judged = applyPreferredTops(attachBetkingPicks(attachBetexPicks(judgedIntel, betexBoard), betKingBoard));
+const preferred = applyPreferredTops(attachBetkingPicks(attachBetexPicks(judgedIntel, betexBoard), betKingBoard));
+const ruled = applyStandingRules(preferred);
+const judged = ruled.matches;
+const leagueBaselines = ruled.leagueBaselines;
 const extraStreaks = applyStreakDna(
   judgedAll.filter((row) => row.streakOnly),
   { cache: squad.cache || null },
@@ -330,6 +334,8 @@ const feed = {
   independentVoices,
   registeredVoices,
   matchedFixtures: matches.length,
+  leagueBaselines,
+  rules: FEED_RULES,
   oddsCoverage: coverage,
   multiSourceMatches,
   highConsensusPicks,
@@ -506,6 +512,9 @@ function toPublicMatch(row, sourceWeights) {
     streaks: row.sources?.betexplorer_streaks?.streaks || [],
     streakScore: row.sources?.betexplorer_streaks?.streakScore || 0,
     streakPick: row.sources?.betexplorer_streaks?.streakPick || null,
+    xg: row.sources?.footystats?.xg
+      ? { ...row.sources.footystats.xg, source: 'footystats' }
+      : row.xg || null,
   });
 }
 
@@ -534,6 +543,11 @@ function slimPublicMatch(match) {
         positiveEdge: topMarket.positiveEdge,
         booking: topMarket.booking || null,
         breakdown: topMarket.breakdown || [],
+        oddsException: topMarket.oddsException || match.oddsException || null,
+        dna: topMarket.dna || null,
+        leagueGoalBenchmark: topMarket.leagueGoalBenchmark || match.leagueGoalBenchmark || null,
+        agreeing: topMarket.agreeing,
+        sources: topMarket.sources,
       }
     : null;
   const { selections, outcomeIds, oddsSources, fairImplied, implied, previousOdds, openingOdds, contributingSources, ...rest } = match;

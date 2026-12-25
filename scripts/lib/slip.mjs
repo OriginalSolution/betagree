@@ -1,9 +1,9 @@
-import { preferredBestMarket } from './avoid-ng.mjs';
+import { allowsDisplayedPick, isConsensusPick, MAX_ODDS_CAP, preferredCappedMarket } from './standing-rules.mjs';
 
 export const RISK_PROFILES = {
-  safe: { id: 'safe', label: 'Ultra-Safe 80%+', minAgreement: 0.8, minSources: 2, requireEdge: false, maxOdds: 1.75, minOdds: 1.12 },
-  balanced: { id: 'balanced', label: 'Balanced Value', minAgreement: 0.65, minSources: 2, requireEdge: true, maxOdds: 2.6, minOdds: 1.2 },
-  upside: { id: 'upside', label: 'High Upside', minAgreement: 0.55, minSources: 2, requireEdge: false, maxOdds: 6, minOdds: 1.7 },
+  safe: { id: 'safe', label: 'Ultra-Safe 80%+', minAgreement: 0.8, minSources: 2, requireEdge: false, maxOdds: MAX_ODDS_CAP, minOdds: 1.12 },
+  balanced: { id: 'balanced', label: 'Balanced Value', minAgreement: 0.65, minSources: 2, requireEdge: true, maxOdds: MAX_ODDS_CAP, minOdds: 1.2 },
+  upside: { id: 'upside', label: 'High Upside', minAgreement: 0.55, minSources: 2, requireEdge: false, maxOdds: MAX_ODDS_CAP, minOdds: 1.12 },
 };
 
 export function candidateLegs(matches, profileId = 'balanced') {
@@ -79,8 +79,9 @@ export function summarizeSlip(legs, { targetOdds = 2, profile = 'balanced' } = {
 }
 
 function legFromMatch(match, profile) {
-  const top = preferredBestMarket(match) || match?.top;
-  if (!top?.pick || (top.sources || 0) < profile.minSources) return null;
+  const top = preferredCappedMarket(match) || match?.top;
+  if (!top?.pick || !isConsensusPick(top) || (top.sources || 0) < profile.minSources) return null;
+  if (!allowsDisplayedPick(top)) return null;
   if ((top.agreement || 0) < profile.minAgreement) return null;
   if (profile.requireEdge && !(top.valueEdge >= 0.01)) return null;
   const odds = Number(top.sportyOdds);
@@ -112,6 +113,8 @@ function legFromMatch(match, profile) {
     agreeing: top.agreeing,
     blendedPick: useDc && dc.fair != null ? dc.fair : top.blendedPick,
     valueEdge: top.valueEdge,
+    oddsException: top.oddsException || null,
+    consensus: `${top.agreeing || 0}/${top.sources || 0}`,
     score: (top.agreement || 0) * 100 + (top.sources || 0) + edgeBoost * 40,
     booking: useDc
       ? (match.dcAlternative?.booking || match.markets?.dc?.booking || null)

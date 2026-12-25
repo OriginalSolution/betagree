@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { applyPricingEdge, normalizePricingEdgeFeed, type PricingEdgeFeed } from '../scripts/lib/pricing-edge';
 import { isSrlMatch } from '../scripts/lib/srl';
+import { applyStandingRulesToFeed } from '../scripts/lib/standing-rules';
 import type { ConsensusFeed, MarketFilter, MatchCard, TrackRecordFeed } from './types';
 import { poolTargets, sampleTargets, targetToLeg, type ShootPool, type ShootTarget } from './lib/targets';
 import { addLeg, loadSlip, removeLeg, saveSlip, slipTotals, type SlipLeg } from './slip';
@@ -55,7 +56,7 @@ export default function App() {
       })
       .then((data: ConsensusFeed) => {
         if (!Array.isArray(data.matches) || !data.matches.length) throw new Error('Consensus feed is empty');
-        setFeed(data);
+        setFeed(applyStandingRulesToFeed(data));
         setUsingSample(false);
       })
       .catch((err: Error) => {
