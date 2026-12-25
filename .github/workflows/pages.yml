@@ -70,6 +70,10 @@ jobs:
               curl --fail --retry 2 --retry-delay 2 https://betagree.com/data/track-record.json --output public/data/track-record.json || true
             fi
           }
+      - name: Publish slim frontend feeds and enforce payload budgets
+        run: |
+          node scripts/publish-frontend-feeds.mjs
+          node scripts/assert-payload-budgets.mjs
       - name: Preserve published BetEX Picks feed
         run: |
           mkdir -p public/data

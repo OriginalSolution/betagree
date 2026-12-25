@@ -219,13 +219,19 @@ export function buildTrackRecord({
   now = new Date(),
 } = {}) {
   const prior = previous && previous.schema === TRACK_RECORD_SCHEMA ? previous : emptyTrackRecord();
-  const settledIds = (prior.settled || []).map((row) => row.id);
+  const settledIds = [
+    ...(prior.settledIds || []),
+    ...(prior.settled || []).map((row) => row.id),
+  ];
   const pending = mergePendingPicks(prior.pending, pendingIncoming, settledIds);
   const graded = settlePendingPicks(pending, results, { settledAt: now.toISOString() });
   const settled = mergeSettled(
     (prior.settled || []).filter((row) => Number(row?.score?.home) >= 0 && Number(row?.score?.away) >= 0),
     graded.settled,
   );
+  if (isSlimTrackRecord(prior) && (prior.sources || []).length) {
+    return buildTrackRecordFromSlimPrior({ prior, pending: graded.pending, newlySettled: graded.settled, settled, registry, baseWeights, scoreboard, now, results });
+  }
   const consensus = settled.filter((row) => row.source === CONSENSUS_SOURCE);
   const sourceStats = summarizeSources(settled, registry, baseWeights);
   const weights = Object.fromEntries(sourceStats.map((row) => [row.id, row.weight]));
@@ -236,6 +242,7 @@ export function buildTrackRecord({
     settledCount: settled.length,
     pending: graded.pending,
     settled,
+    settledIds: [...new Set([...settledIds, ...settled.map((row) => row.id)])],
     kpis: {
       overall: summarizePicks(consensus, now),
       today: summarizePicks(consensus.filter((row) => inWindow(row, now, 0)), now),
@@ -252,15 +259,147 @@ export function buildTrackRecord({
   };
 }
 
+function buildTrackRecordFromSlimPrior({ prior, pending, newlySettled, settled, registry, baseWeights, scoreboard, now, results }) {
+  const consensusNew = (newlySettled || []).filter((row) => row.source === CONSENSUS_SOURCE);
+  const consensusPublic = settled.filter((row) => row.source === CONSENSUS_SOURCE);
+  const sourceStats = mergeSourceStats(prior.sources, newlySettled, registry, baseWeights);
+  const weights = Object.fromEntries(sourceStats.map((row) => [row.id, row.weight]));
+  const allTime = mergeKpis(prior.kpis?.allTime, consensusNew, now);
+  return {
+    schema: TRACK_RECORD_SCHEMA,
+    updatedAt: now.toISOString(),
+    pendingCount: pending.length,
+    settledCount: (prior.settledCount || 0) + (newlySettled || []).length,
+    pending,
+    settled,
+    settledIds: [...new Set([...(prior.settledIds || []), ...(prior.settled || []).map((row) => row.id), ...(newlySettled || []).map((row) => row.id)])],
+    kpis: {
+      overall: allTime,
+      today: summarizePicks(consensusPublic.filter((row) => inWindow(row, now, 0)), now),
+      week: summarizePicks(consensusPublic.filter((row) => inWindow(row, now, 7)), now),
+      allTime,
+      pendingConsensus: pending.filter((row) => row.source === CONSENSUS_SOURCE).length,
+      settledConsensus: (prior.kpis?.settledConsensus || 0) + consensusNew.length,
+    },
+    sources: sourceStats,
+    markets: mergeMarketStats(prior.markets, consensusNew, now),
+    verdicts: mergeVerdictStats(prior.verdicts, consensusNew, now),
+    weights,
+    scoreboard: scoreboard || prior.scoreboard || { source: 'espn', finished: results.length, verifiedAt: now.toISOString() },
+  };
+}
+
+function mergeKpis(previous, incoming, now) {
+  const base = previous || summarizePicks([], now);
+  const added = summarizePicks(incoming || [], now);
+  const won = (base.won || 0) + (added.won || 0);
+  const lost = (base.lost || 0) + (added.lost || 0);
+  const voids = (base.void || 0) + (added.void || 0);
+  const settled = (base.settled || 0) + (added.settled || 0);
+  const profit = round2((base.profit || 0) + (added.profit || 0));
+  const stake = (base.stake || 0) + (added.stake || 0);
+  const decided = won + lost;
+  return {
+    settled,
+    won,
+    lost,
+    void: voids,
+    winRate: settled ? won / settled : null,
+    hitRate: decided ? won / decided : null,
+    roi: stake ? profit / stake : null,
+    profit,
+    stake,
+    streak: incoming?.length ? currentStreak([...(incoming || [])]) : (base.streak || { type: null, count: 0, label: '—' }),
+    asOf: now.toISOString(),
+  };
+}
+
+function mergeSourceStats(previous, newlySettled, registry, baseWeights) {
+  const seeded = summarizeSources([], registry, baseWeights).map((row) => {
+    const prior = (previous || []).find((item) => item.id === row.id);
+    return prior ? { ...row, ...prior } : row;
+  });
+  const byId = new Map(seeded.map((row) => [row.id, { ...row }]));
+  for (const row of newlySettled || []) {
+    if (!row?.source || row.source === CONSENSUS_SOURCE) continue;
+    if (!byId.has(row.source)) {
+      byId.set(row.source, {
+        id: row.source,
+        name: row.sourceName || row.source,
+        baseWeight: Number(baseWeights[row.source] ?? 1) || 1,
+        graded: 0, wins: 0, losses: 0, voids: 0, profit: 0, stake: 0,
+      });
+    }
+    const bucket = byId.get(row.source);
+    if (row.outcome === 'VOID') bucket.voids = (bucket.voids || 0) + 1;
+    else {
+      bucket.graded = (bucket.graded || 0) + 1;
+      if (row.outcome === 'WON') bucket.wins = (bucket.wins || 0) + 1;
+      else bucket.losses = (bucket.losses || 0) + 1;
+    }
+    if (row.roiEligible) {
+      bucket.profit = (bucket.profit || 0) + Number(row.profit || 0);
+      bucket.stake = (bucket.stake || 0) + 1;
+    }
+  }
+  return [...byId.values()].map((row) => {
+    const hitRate = row.graded ? row.wins / row.graded : null;
+    const weight = autoWeight(row.baseWeight, { graded: row.graded, wins: row.wins, hitRate });
+    return {
+      ...row,
+      hitRate,
+      roi: row.stake ? row.profit / row.stake : null,
+      weight,
+      autoWeighted: row.graded >= 15,
+      weightBadge: row.graded >= 15 ? `Auto ${weight.toFixed(2)}` : `Base ${Number(row.baseWeight || 1).toFixed(2)}`,
+    };
+  }).sort((a, b) => (b.graded - a.graded) || ((b.hitRate || -1) - (a.hitRate || -1)) || a.name.localeCompare(b.name));
+}
+
+function mergeMarketStats(previous, incoming, now) {
+  const byMarket = new Map((previous || []).map((row) => [row.market, row]));
+  for (const row of incoming || []) {
+    const key = row.market || 'unknown';
+    const prior = byMarket.get(key) || { market: key, label: row.marketLabel || key, ...summarizePicks([], now) };
+    byMarket.set(key, { ...prior, ...mergeKpis(prior, [row], now), market: key, label: prior.label || row.marketLabel || key });
+  }
+  return [...byMarket.values()].sort((a, b) => b.settled - a.settled || String(a.label).localeCompare(String(b.label)));
+}
+
+function mergeVerdictStats(previous, incoming, now) {
+  const order = [
+    ['value', 'Verified Value'],
+    ['caution', 'High-Odds Caution'],
+    ['trap', 'Market Trap'],
+  ];
+  return order.map(([verdict, label]) => {
+    const prior = (previous || []).find((row) => row.verdict === verdict) || { verdict, label, ...summarizePicks([], now) };
+    const added = (incoming || []).filter((row) => row.verdict === verdict);
+    return { ...prior, ...mergeKpis(prior, added, now), verdict, label };
+  });
+}
+
 export function publicTrackRecord(record) {
   const next = record || emptyTrackRecord();
   const pending = (next.pending || []).filter((row) => row.source === CONSENSUS_SOURCE);
+  const settled = [...(next.settled || [])].sort((a, b) => String(b.kickoff || '').localeCompare(String(a.kickoff || '')));
+  const consensus = settled.filter((row) => row.source === CONSENSUS_SOURCE);
+  const others = settled.filter((row) => row.source !== CONSENSUS_SOURCE);
   return {
     ...next,
     pendingCount: next.kpis?.pendingConsensus ?? pending.length,
-    pending: pending.slice(0, 400),
-    settled: next.settled || [],
+    pending: pending.slice(0, 120),
+    settled: [...consensus, ...others].slice(0, 400),
+    settledIds: [...new Set([...(next.settledIds || []), ...settled.map((row) => row.id).filter(Boolean)])].slice(-25000),
+    slim: true,
   };
+}
+
+export function isSlimTrackRecord(record) {
+  if (!record) return false;
+  if (record.slim) return true;
+  const settledCount = Number(record.settledCount || 0);
+  return settledCount > 0 && Array.isArray(record.settled) && record.settled.length < settledCount;
 }
 
 export function summarizePicks(rows, now = new Date()) {

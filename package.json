@@ -4,15 +4,16 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 8080",
-    "build": "vite build",
+    "build": "node scripts/assert-payload-budgets.mjs && vite build",
     "start": "node server.mjs",
     "typecheck": "tsc --noEmit",
+    "slim": "node scripts/publish-frontend-feeds.mjs && node scripts/assert-payload-budgets.mjs",
     "refresh": "node scripts/refresh-consensus.mjs && node scripts/publish-lite-feeds.mjs && node scripts/grade-results.mjs",
     "lite": "node scripts/publish-lite-feeds.mjs",
     "refresh:pricing-edge": "python3 scripts/betex/publish.py --out public/data/pricing-edge.json --keep-existing",
     "grade": "node scripts/grade-results.mjs",
     "icons": "node scripts/generate-pwa-icons.mjs",
-    "test": "node --test scripts/lib/pipeline.test.mjs scripts/lib/signals.test.mjs scripts/lib/board.test.mjs scripts/lib/pricing-edge.test.mjs scripts/lib/markets.test.mjs scripts/lib/squad-verdict.test.mjs scripts/lib/betexplorer-streaks.test.mjs scripts/lib/betking.test.mjs scripts/lib/high-odds-investigator.test.mjs scripts/lib/avoid-ng.test.mjs scripts/lib/track-record.test.mjs scripts/lib/lite-feeds.test.mjs scripts/lib/booking.test.mjs scripts/lib/standing-rules.test.mjs && python3 scripts/betex/test_pipeline.py"
+    "test": "node --test scripts/lib/pipeline.test.mjs scripts/lib/signals.test.mjs scripts/lib/board.test.mjs scripts/lib/pricing-edge.test.mjs scripts/lib/markets.test.mjs scripts/lib/squad-verdict.test.mjs scripts/lib/betexplorer-streaks.test.mjs scripts/lib/betking.test.mjs scripts/lib/high-odds-investigator.test.mjs scripts/lib/avoid-ng.test.mjs scripts/lib/track-record.test.mjs scripts/lib/lite-feeds.test.mjs scripts/lib/booking.test.mjs scripts/lib/standing-rules.test.mjs scripts/lib/slim-feed.test.mjs scripts/lib/payload-budget.test.mjs && python3 scripts/betex/test_pipeline.py && node scripts/assert-payload-budgets.mjs"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^5.0.4",

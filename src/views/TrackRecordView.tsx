@@ -5,7 +5,17 @@ import { pctRate } from '../lib/format';
 type WindowId = 'today' | 'week' | 'allTime';
 type OutcomeFilter = 'all' | 'WON' | 'LOST' | 'VOID';
 
-export default function TrackRecordView({ record }: { record: TrackRecordFeed | null }) {
+export default function TrackRecordView({
+  record,
+  loading = false,
+  error = '',
+  onRetry,
+}: {
+  record: TrackRecordFeed | null;
+  loading?: boolean;
+  error?: string;
+  onRetry?: () => void;
+}) {
   const [windowId, setWindowId] = useState<WindowId>('allTime');
   const [outcome, setOutcome] = useState<OutcomeFilter>('all');
   const [market, setMarket] = useState('all');
@@ -29,7 +39,14 @@ export default function TrackRecordView({ record }: { record: TrackRecordFeed | 
     return (
       <section className="page">
         <div className="sec-h"><h2>Track <em>Record</em></h2></div>
-        <div className="empty">Track Record is loading verified settled picks…</div>
+        {error ? (
+          <div className="error">
+            Track Record: {error}
+            {onRetry && <div><button className="chip retry-button" type="button" onClick={onRetry}>Retry Track Record</button></div>}
+          </div>
+        ) : (
+          <div className="empty">{loading ? 'Track Record is loading verified settled picks…' : 'Track Record is waiting for verified settled picks…'}</div>
+        )}
       </section>
     );
   }

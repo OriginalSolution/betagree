@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { loadRegistry, registryWeights } from './adapters/registry.mjs';
 import {
   emptyAccuracy,
@@ -9,6 +9,12 @@ import {
 } from './lib/history.mjs';
 import { pullFinishedResults } from './lib/results.mjs';
 import { autoWeight } from './lib/signals.mjs';
+import {
+  PIPELINE_ACCURACY_PATH,
+  PIPELINE_CONSENSUS_PATH,
+  PIPELINE_TRACK_LEDGER_PATH,
+  slimAccuracyState,
+} from './lib/slim-feed.mjs';
 import {
   buildTrackRecord,
   loadHistoricalConsensus,
@@ -23,9 +29,9 @@ export async function gradeResults({ daysBack = DAYS_BACK } = {}) {
   const adapters = await loadRegistry();
   const baseWeights = registryWeights(adapters);
   const [previousTrack, previousAccuracy, consensus] = await Promise.all([
-    loadJsonState('public/data/track-record.json', 'track-record.json'),
-    loadJsonState('public/data/accuracy.json', 'accuracy.json'),
-    loadJsonState('public/data/consensus.json', 'consensus.json'),
+    loadPipelineOrPublic(PIPELINE_TRACK_LEDGER_PATH, 'public/data/track-record.json', 'track-record.json'),
+    loadPipelineOrPublic(PIPELINE_ACCURACY_PATH, 'public/data/accuracy.json', 'accuracy.json'),
+    loadPipelineOrPublic(PIPELINE_CONSENSUS_PATH, 'public/data/consensus.json', 'consensus.json'),
   ]);
 
   const finished = await pullFinishedResults({ daysBack });
@@ -79,9 +85,15 @@ export async function gradeResults({ daysBack = DAYS_BACK } = {}) {
   const patched = patchConsensusWeights(consensus, track, accuracy, adapters, baseWeights);
 
   await mkdir('public/data', { recursive: true });
+  await mkdir('data', { recursive: true });
+  await writeFile(PIPELINE_TRACK_LEDGER_PATH, JSON.stringify(track));
+  await writeFile(PIPELINE_ACCURACY_PATH, JSON.stringify(accuracy));
   await writeFile('public/data/track-record.json', JSON.stringify(publicTrackRecord(track)));
-  await writeFile('public/data/accuracy.json', JSON.stringify(accuracy));
-  if (patched) await writeFile('public/data/consensus.json', JSON.stringify(patched));
+  await writeFile('public/data/accuracy.json', JSON.stringify(slimAccuracyState(accuracy)));
+  if (patched) {
+    await writeFile(PIPELINE_CONSENSUS_PATH, JSON.stringify(patched));
+    await writeFile('public/data/consensus.json', JSON.stringify(patched));
+  }
 
   const kpis = track.kpis.allTime;
   console.log(
@@ -130,6 +142,14 @@ function patchConsensusWeights(consensus, track, accuracy, adapters, baseWeights
       roi: track.kpis.allTime.roi,
     },
   };
+}
+
+async function loadPipelineOrPublic(pipelinePath, publicPath, remoteName) {
+  try {
+    return JSON.parse(await readFile(pipelinePath, 'utf8'));
+  } catch {
+    return loadJsonState(publicPath, remoteName);
+  }
 }
 
 function fmtPct(value) {

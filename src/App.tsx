@@ -3,6 +3,7 @@ import { applyPricingEdge, normalizePricingEdgeFeed, type PricingEdgeFeed } from
 import { isSrlMatch } from '../scripts/lib/srl';
 import { applyStandingRulesToFeed } from '../scripts/lib/standing-rules';
 import type { ConsensusFeed, MarketFilter, MatchCard, TrackRecordFeed } from './types';
+import { fetchJson, loadConsensusExtras, loadConsensusFeed, loadTrackRecord, mergeConsensusExtras } from './lib/feed';
 import { poolTargets, sampleTargets, targetToLeg, type ShootPool, type ShootTarget } from './lib/targets';
 import { addLeg, loadSlip, removeLeg, saveSlip, slipTotals, type SlipLeg } from './slip';
 import { feedback, isMuted, setMuted, subscribeMute, unlockAudio } from './lib/feedback';
@@ -34,7 +35,10 @@ export default function App() {
   const [feed, setFeed] = useState<ConsensusFeed | null>(null);
   const [record, setRecord] = useState<TrackRecordFeed | null>(null);
   const [error, setError] = useState('');
+  const [recordError, setRecordError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [recordLoading, setRecordLoading] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [edgeFeed, setEdgeFeed] = useState<PricingEdgeFeed | null>(null);
   const [view, setView] = useState<View>('shootout');
   const [pool, setPool] = useState<ShootPool>('safe');
@@ -49,32 +53,46 @@ export default function App() {
   const [iosTip, setIosTip] = useState(false);
 
   useEffect(() => {
-    fetch('/data/consensus.json', { cache: 'no-store' })
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json();
-      })
-      .then((data: ConsensusFeed) => {
-        if (!Array.isArray(data.matches) || !data.matches.length) throw new Error('Consensus feed is empty');
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    loadConsensusFeed()
+      .then((data) => {
+        if (cancelled) return;
         setFeed(applyStandingRulesToFeed(data));
         setUsingSample(false);
+        return loadConsensusExtras().then((extras) => {
+          if (cancelled) return;
+          setFeed((current) => current ? applyStandingRulesToFeed(mergeConsensusExtras(current, extras)) : current);
+        });
       })
       .catch((err: Error) => {
-        setError(err.message);
+        if (cancelled) return;
+        setError(err.message || 'Consensus feed failed to load');
         setUsingSample(true);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
 
-    fetch('/data/pricing-edge.json', { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: unknown) => setEdgeFeed(normalizePricingEdgeFeed(data)))
-      .catch(() => setEdgeFeed(null));
+    fetchJson('/data/pricing-edge.json')
+      .then((data: unknown) => { if (!cancelled) setEdgeFeed(normalizePricingEdgeFeed(data)); })
+      .catch(() => { if (!cancelled) setEdgeFeed(null); });
 
-    fetch('/data/track-record.json', { cache: 'no-store' })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data: TrackRecordFeed | null) => setRecord(data && Array.isArray(data.settled) ? data : null))
-      .catch(() => setRecord(null));
-  }, []);
+    return () => { cancelled = true; };
+  }, [reloadKey]);
+
+  useEffect(() => {
+    if (view !== 'track' || record) return;
+    let cancelled = false;
+    setRecordLoading(true);
+    setRecordError('');
+    loadTrackRecord()
+      .then((data) => { if (!cancelled) setRecord(data); })
+      .catch((err: Error) => { if (!cancelled) setRecordError(err.message || 'Track Record failed to load'); })
+      .finally(() => { if (!cancelled) setRecordLoading(false); });
+    return () => { cancelled = true; };
+  }, [view, record, reloadKey]);
 
   useEffect(() => { saveSlip(legs); }, [legs]);
   useEffect(() => {
@@ -166,9 +184,16 @@ export default function App() {
         </header>
 
         {notice && <div className="notice">{notice}</div>}
-        {loading && view !== 'shootout' && <div className="empty">Loading consensus feed…</div>}
-        {error && usingSample && view === 'shootout' && <p className="baseline sample-note">Live consensus did not load, so sample picks are on the goal.</p>}
-        {error && view !== 'shootout' && view !== 'track' && <div className="error">Consensus feed: {error}</div>}
+        {loading && <div className="empty">Loading consensus feed…</div>}
+        {error && (
+          <div className="error">
+            Consensus feed: {error}
+            <div>
+              <button className="chip retry-button" type="button" onClick={() => { setFeed(null); setRecord(null); setReloadKey((value) => value + 1); }}>Retry live feed</button>
+            </div>
+            {usingSample && view === 'shootout' && <p className="baseline sample-note">Live consensus did not load, so sample picks are on the goal.</p>}
+          </div>
+        )}
 
         {view === 'shootout' && (
           <ShootoutView
@@ -190,7 +215,7 @@ export default function App() {
         {view === 'streaks' && feed && <StreaksView feed={feed} matches={matches} onAdd={add} onCopy={copyText} />}
         {view === 'betex' && feed && <BetExView feed={feed} matches={matches} edgeFeed={edgeFeed} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
         {view === 'betking' && feed && <BetKingView feed={feed} matches={matches} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
-        {view === 'track' && <TrackRecordView record={record} />}
+        {view === 'track' && <TrackRecordView record={record} loading={recordLoading} error={recordError} onRetry={() => { setRecord(null); setRecordError(''); setReloadKey((value) => value + 1); }} />}
         {view === 'sources' && feed && <SourcesView feed={feed} />}
 
         {view !== 'shootout' && <p className="disclaimer">Predictions are model-consensus analytics for informational purposes. They are not betting advice.</p>}

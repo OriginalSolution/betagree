@@ -1,0 +1,728 @@
+import { MARKETS, bookingSelection } from './markets.mjs';
+import { hydrateBookedFeeds, hydrateConsensusFeed } from './hydrate-feed.mjs';
+import { isSrlMatch } from './srl.mjs';
+
+export { hydrateBookedFeeds, hydrateConsensusFeed };
+import {
+  ACCURACY_MAX_BYTES,
+  BOOKED_FEEDS_MAX_BYTES,
+  CONSENSUS_BOOT_MAX_BYTES,
+  CONSENSUS_BOOT_MAX_GZIP_BYTES,
+  CONSENSUS_DETAIL_MAX_BYTES,
+  TRACK_RECORD_MAX_BYTES,
+  assertPayloadSize,
+} from './payload-budget.mjs';
+
+export const PIPELINE_CONSENSUS_PATH = 'data/consensus-pipeline.json';
+export const PIPELINE_TRACK_LEDGER_PATH = 'data/track-record-ledger.json';
+export const PIPELINE_ACCURACY_PATH = 'data/accuracy-pipeline.json';
+export const CORE_BOOT_MARKETS = ['1x2', 'dc', 'dnb', 'ou15', 'ou25', 'ou35', 'btts'];
+export const DETAIL_BREAKDOWN_MARKETS = ['1x2', 'dc', 'ou25', 'btts'];
+export const TRACK_RECORD_PUBLIC_SETTLED_LIMIT = 400;
+export const TRACK_RECORD_PUBLIC_PENDING_LIMIT = 120;
+export const TRACK_RECORD_SETTLED_ID_LIMIT = 25000;
+export const UPCOMING_GRACE_MS = 3 * 60 * 60 * 1000;
+
+const KEEP_ODDS_KEYS = [
+  'homeWin', 'draw', 'awayWin', 'dc1x', 'dc12', 'dcX2', 'dnbHome', 'dnbAway',
+  'over15', 'under15', 'over25', 'under25', 'over35', 'under35', 'bttsYes', 'bttsNo',
+];
+
+export function pruneUpcomingMatches(matches, { now = Date.now(), graceMs = UPCOMING_GRACE_MS } = {}) {
+  return (matches || []).filter((match) => {
+    if (!match || isSrlMatch(match)) return false;
+    const kickoff = Date.parse(match.kickoff || '');
+    if (!Number.isFinite(kickoff)) return true;
+    return kickoff >= now - graceMs;
+  });
+}
+
+export function slimConsensusFeed(feed, { now = Date.now() } = {}) {
+  const matches = pruneUpcomingMatches(feed?.matches || [], { now }).map(slimBootMatch);
+  const bookedFeeds = slimBookedFeedIndex(feed?.bookedFeeds);
+  const slim = {
+    product: feed?.product || 'betagree',
+    title: feed?.title,
+    fetchedAt: feed?.fetchedAt || null,
+    anchor: feed?.anchor || null,
+    sources: slimSources(feed?.sources),
+    topModelIds: feed?.topModelIds || [],
+    registeredSources: feed?.registeredSources ?? Object.keys(feed?.sources || {}).length,
+    liveSources: feed?.liveSources ?? null,
+    independentVoices: feed?.independentVoices ?? null,
+    registeredVoices: feed?.registeredVoices ?? null,
+    matchedFixtures: matches.length,
+    oddsCoverage: feed?.oddsCoverage || null,
+    multiSourceMatches: feed?.multiSourceMatches ?? null,
+    highConsensusPicks: feed?.highConsensusPicks ?? null,
+    trapAlerts: feed?.trapAlerts ?? null,
+    chaosMatches: feed?.chaosMatches ?? null,
+    steamConfirmed: feed?.steamConfirmed ?? null,
+    topValueEdge: feed?.topValueEdge ?? null,
+    squadVerdicts: feed?.squadVerdicts || null,
+    highOddsIntel: feed?.highOddsIntel || null,
+    streakStats: feed?.streakStats || null,
+    streakBoard: (feed?.streakBoard || []).filter((row) => !isSrlMatch(row)).map(slimStreakCard),
+    betexBoard: feed?.betexBoard || [],
+    betKingBoard: feed?.betKingBoard || [],
+    marketCoverage: feed?.marketCoverage || null,
+    bookedFeeds,
+    matches,
+    trackRecord: feed?.trackRecord || null,
+    leagueBaselines: feed?.leagueBaselines || null,
+    rules: feed?.rules || null,
+    slim: true,
+    detailPath: '/data/consensus-detail.json',
+    marketsPath: '/data/consensus-markets.json',
+    bookedFeedsPath: '/data/booked-feeds.json',
+  };
+  return dropEmpty(slim);
+}
+
+export function buildConsensusDetail(feed, { now = Date.now() } = {}) {
+  const matches = {};
+  for (const match of pruneUpcomingMatches(feed?.matches || [], { now })) {
+    const markets = {};
+    for (const [marketId, market] of Object.entries(match.markets || {})) {
+      if (!market?.pick) continue;
+      const keepBreakdown = DETAIL_BREAKDOWN_MARKETS.includes(marketId) || marketId === match.top?.market;
+      markets[marketId] = dropEmpty({
+        booking: slimBooking(market.booking) || bookingSelection(match, marketId, market.pick),
+        breakdown: keepBreakdown ? slimBreakdown(market.breakdown) : undefined,
+      });
+    }
+    matches[match.id] = {
+      markets,
+      teamNews: slimTeamNews(match.teamNews),
+    };
+  }
+  return {
+    fetchedAt: feed?.fetchedAt || null,
+    matches,
+  };
+}
+
+export function buildConsensusMarkets(feed, { now = Date.now() } = {}) {
+  const matches = {};
+  for (const match of pruneUpcomingMatches(feed?.matches || [], { now })) {
+    const markets = {};
+    for (const [marketId, market] of Object.entries(match.markets || {})) {
+      if (!market?.pick || CORE_BOOT_MARKETS.includes(marketId)) continue;
+      markets[marketId] = slimMarket(market, match, marketId);
+    }
+    if (Object.keys(markets).length) matches[match.id] = markets;
+  }
+  return {
+    fetchedAt: feed?.fetchedAt || null,
+    matches,
+  };
+}
+
+export function slimBookedFeedsPayload(bookedFeeds) {
+  const legs = {};
+  const feeds = {};
+  for (const [id, feed] of Object.entries(bookedFeeds || {})) {
+    feeds[id] = packBookedFeed(feed, legs);
+  }
+  return { legs, feeds };
+}
+
+export function slimTrackRecordFeed(record) {
+  const settled = [...(record?.settled || [])].sort((a, b) => String(b.kickoff || '').localeCompare(String(a.kickoff || '')));
+  const consensus = settled.filter((row) => row.source === 'betagree').map(slimTrackPick);
+  const others = settled.filter((row) => row.source !== 'betagree').map(slimTrackPick);
+  const publicSettled = [...consensus, ...others].slice(0, TRACK_RECORD_PUBLIC_SETTLED_LIMIT);
+  const pending = (record?.pending || [])
+    .filter((row) => row.source === 'betagree')
+    .slice(0, TRACK_RECORD_PUBLIC_PENDING_LIMIT)
+    .map(slimTrackPick);
+  const settledIds = [...new Set([
+    ...(record?.settledIds || []),
+    ...settled.map((row) => row.id).filter(Boolean),
+  ])].slice(-TRACK_RECORD_SETTLED_ID_LIMIT);
+
+  return {
+    schema: record?.schema || 'betagree.track-record.v1',
+    updatedAt: record?.updatedAt || null,
+    pendingCount: record?.kpis?.pendingConsensus ?? pending.length,
+    settledCount: record?.settledCount ?? settled.length,
+    pending,
+    settled: publicSettled,
+    settledIds,
+    slim: true,
+    kpis: record?.kpis || null,
+    sources: (record?.sources || []).map(slimTrackSource),
+    markets: record?.markets || [],
+    verdicts: record?.verdicts || [],
+    weights: record?.weights || {},
+    scoreboard: record?.scoreboard || null,
+  };
+}
+
+export function slimAccuracyState(accuracy) {
+  const pending = (accuracy?.pending || []).slice(-400).map((row) => ({
+    id: row.id,
+    home: row.home,
+    away: row.away,
+    kickoff: row.kickoff,
+    league: row.league,
+    picks: (row.picks || []).map((pick) => ({
+      source: pick.source,
+      market: pick.market,
+      pick: pick.pick,
+      probability: pick.probability ?? null,
+    })),
+  }));
+  return {
+    updatedAt: accuracy?.updatedAt || null,
+    status: accuracy?.status || 'tracking',
+    gradedMatches: accuracy?.gradedMatches || 0,
+    sources: accuracy?.sources || {},
+    pending,
+    gradedIds: (accuracy?.gradedIds || []).slice(-2000),
+    recent: (accuracy?.recent || []).slice(0, 40),
+  };
+}
+
+export function assertSlimPayloads({ consensus, detail, markets, bookedFeeds, trackRecord, accuracy } = {}) {
+  if (consensus) {
+    assertPayloadSize('consensus.json', consensus, {
+      maxBytes: CONSENSUS_BOOT_MAX_BYTES,
+      maxGzipBytes: CONSENSUS_BOOT_MAX_GZIP_BYTES,
+    });
+  }
+  if (detail) assertPayloadSize('consensus-detail.json', detail, { maxBytes: CONSENSUS_DETAIL_MAX_BYTES });
+  if (markets) assertPayloadSize('consensus-markets.json', markets, { maxBytes: CONSENSUS_DETAIL_MAX_BYTES });
+  if (bookedFeeds) assertPayloadSize('booked-feeds.json', bookedFeeds, { maxBytes: BOOKED_FEEDS_MAX_BYTES });
+  if (trackRecord) assertPayloadSize('track-record.json', trackRecord, { maxBytes: TRACK_RECORD_MAX_BYTES });
+  if (accuracy) assertPayloadSize('accuracy.json', accuracy, { maxBytes: ACCURACY_MAX_BYTES });
+}
+
+function slimBootMatch(match) {
+  const markets = {};
+  for (const marketId of CORE_BOOT_MARKETS) {
+    const market = match.markets?.[marketId];
+    if (market?.pick) markets[marketId] = slimMarket(market, match, marketId);
+  }
+  if (match.top?.market && match.markets?.[match.top.market]?.pick && !markets[match.top.market]) {
+    markets[match.top.market] = slimMarket(match.markets[match.top.market], match, match.top.market);
+  }
+  const topMarket = match.top?.market && markets[match.top.market] ? markets[match.top.market] : slimMarket(match.top, match, match.top?.market);
+  return dropEmpty({
+    id: match.id,
+    home: match.home,
+    away: match.away,
+    kickoff: match.kickoff,
+    league: match.league,
+    homeLogo: match.homeLogo || undefined,
+    awayLogo: match.awayLogo || undefined,
+    odds: slimOdds(match.odds),
+    sourceCount: match.sourceCount || 0,
+    markets,
+    top: topMarket,
+    streaks: match.streaks?.length ? match.streaks : undefined,
+    streakScore: match.streakScore || undefined,
+    streakPick: match.streakPick || undefined,
+    dcAlternative: match.dcAlternative || undefined,
+    trap: match.trap?.alert ? match.trap : undefined,
+    chaos: match.chaos?.high ? match.chaos : undefined,
+    steam: match.steam?.confirmed ? match.steam : undefined,
+    vig1x2Pct: match.vig1x2Pct ?? undefined,
+    highVig: match.highVig || undefined,
+    pricingEdge: match.pricingEdge?.joined ? match.pricingEdge : undefined,
+    excludeFromLocks: match.excludeFromLocks || undefined,
+    excludeFromSlips: match.excludeFromSlips || undefined,
+    betKings: match.betKings || undefined,
+    formDna: slimFormDna(match.formDna),
+    squadVerdict: slimSquadVerdict(match.squadVerdict),
+    marketInvestigation: match.marketInvestigation?.triggered ? slimInvestigation(match.marketInvestigation) : undefined,
+    xg: match.xg?.available ? { available: true, home: match.xg.home, away: match.xg.away, total: match.xg.total, source: match.xg.source } : undefined,
+    dnaDecision: slimDnaDecision(match.dnaDecision),
+    leagueGoalBenchmark: slimBenchmark(match.leagueGoalBenchmark),
+    betexPick: match.betexPick || undefined,
+    betkingPick: match.betkingPick || undefined,
+    standingRulesApplied: true,
+    oddsException: match.oddsException || match.top?.oddsException || undefined,
+  });
+}
+
+function hydrateMatch(match, detail, extraMarkets, sources) {
+  const markets = { ...(match.markets || {}) };
+  for (const [marketId, market] of Object.entries(extraMarkets || {})) {
+    markets[marketId] = { ...(markets[marketId] || {}), ...market, market: marketId };
+  }
+  for (const [marketId, market] of Object.entries(markets)) {
+    markets[marketId] = hydrateMarket(match, marketId, market, detail?.markets?.[marketId], sources);
+  }
+  const top = match.top?.market && markets[match.top.market]
+    ? { ...markets[match.top.market], ...pickTop(match.top) }
+    : hydrateMarket(match, match.top?.market, match.top, detail?.markets?.[match.top?.market], sources);
+  return {
+    ...match,
+    markets,
+    top,
+    teamNews: detail?.teamNews || match.teamNews || null,
+  };
+}
+
+function hydrateMarket(match, marketId, market, detail, sources) {
+  if (!market?.pick && !detail) {
+    return { market: marketId, pick: null, sources: 0, breakdown: [] };
+  }
+  const pick = market?.pick || null;
+  const spec = MARKETS[marketId];
+  return {
+    market: marketId,
+    pick,
+    label: market?.label || spec?.labels?.[pick] || pick,
+    agreement: market?.agreement ?? null,
+    agreeing: market?.agreeing ?? 0,
+    sources: market?.sources ?? 0,
+    blendedPick: market?.blendedPick ?? null,
+    sportyOdds: market?.sportyOdds ?? null,
+    valueEdge: market?.valueEdge ?? null,
+    positiveEdge: Boolean(market?.positiveEdge ?? (market?.valueEdge || 0) > 0),
+    booking: market?.booking || detail?.booking || bookingSelection(match, marketId, pick),
+    breakdown: hydrateBreakdown(detail?.breakdown || market?.breakdown, sources),
+    oddsException: market?.oddsException || null,
+    dna: detail?.dna || market?.dna || null,
+    leagueGoalBenchmark: detail?.leagueGoalBenchmark || market?.leagueGoalBenchmark || null,
+    eligible: market?.eligible,
+  };
+}
+
+function slimMarket(market, match, marketId) {
+  if (!market?.pick) return null;
+  return dropEmpty({
+    market: marketId || market.market,
+    pick: market.pick,
+    label: market.label || MARKETS[marketId]?.labels?.[market.pick] || market.pick,
+    agreement: round(market.agreement, 3),
+    agreeing: market.agreeing ?? 0,
+    sources: market.sources ?? 0,
+    blendedPick: round(market.blendedPick, 4),
+    sportyOdds: round(market.sportyOdds, 2),
+    valueEdge: round(market.valueEdge, 4),
+    positiveEdge: Boolean(market.positiveEdge),
+    oddsException: market.oddsException?.isException ? market.oddsException : undefined,
+    eligible: market.eligible || undefined,
+  });
+}
+
+function slimBreakdown(rows) {
+  return (rows || []).slice(0, 24).map((row) => dropEmpty({
+    source: row.source,
+    name: row.name || row.source,
+    pick: row.pick,
+    label: row.label || row.pick,
+    probability: round(row.probability, 3),
+    predictedScore: row.predictedScore || undefined,
+  }));
+}
+
+function hydrateBreakdown(rows, sources) {
+  return (rows || []).map((row) => ({
+    source: row.source,
+    name: row.name || sources?.[row.source]?.name || row.source,
+    pick: row.pick,
+    label: row.label || row.pick,
+    probability: row.probability ?? null,
+    probs: null,
+    predictedScore: row.predictedScore || null,
+  }));
+}
+
+function slimBookedFeedIndex(bookedFeeds) {
+  const next = {};
+  for (const [id, feed] of Object.entries(bookedFeeds || {})) {
+    next[id] = slimBookedFeed(feed, { includeLegs: false });
+  }
+  return next;
+}
+
+function packBookedFeed(feed, legs) {
+  if (!feed) return feed;
+  const variants = {};
+  for (const [id, variant] of Object.entries(feed.variants || {})) {
+    variants[id] = {
+      ...slimBookedVariant(variant, false),
+      legs: (variant.legs || []).map((leg) => rememberBookedLeg(legs, leg)),
+    };
+  }
+  return dropEmpty({
+    ...slimBookedFeed(feed, { includeLegs: false }),
+    legs: (feed.legs || []).map((leg) => rememberBookedLeg(legs, leg)),
+    variants: Object.keys(variants).length ? variants : undefined,
+  });
+}
+
+function rememberBookedLeg(legs, leg) {
+  const key = `${leg.matchId || leg.eventId}|${leg.market}|${leg.pick}`;
+  if (!legs[key]) legs[key] = slimBookedLeg(leg);
+  return key;
+}
+
+export function hydrateBookedFeeds(payload) {
+  if (!payload) return payload;
+  if (!payload.legs || !payload.feeds) return payload;
+  const feeds = {};
+  for (const [id, feed] of Object.entries(payload.feeds || {})) {
+    const variants = {};
+    for (const [variantId, variant] of Object.entries(feed.variants || {})) {
+      variants[variantId] = {
+        ...variant,
+        legs: (variant.legs || []).map((key) => payload.legs[key]).filter(Boolean),
+      };
+    }
+    feeds[id] = {
+      ...feed,
+      legs: (feed.legs || []).map((key) => payload.legs[key]).filter(Boolean),
+      variants: Object.keys(variants).length ? variants : undefined,
+    };
+  }
+  return feeds;
+}
+
+function slimBookedFeed(feed, { includeLegs }) {
+  if (!feed) return feed;
+  const variants = {};
+  for (const [id, variant] of Object.entries(feed.variants || {})) {
+    variants[id] = slimBookedVariant(variant, includeLegs);
+  }
+  return dropEmpty({
+    id: feed.id,
+    label: feed.label,
+    sortLabel: feed.sortLabel,
+    code: feed.code,
+    loadUrl: feed.loadUrl,
+    region: feed.region,
+    legCount: feed.legCount,
+    combinedOdds: feed.combinedOdds,
+    totalOdds: feed.totalOdds,
+    oddsMin: feed.oddsMin,
+    oddsMax: feed.oddsMax,
+    bookedAt: feed.bookedAt,
+    error: feed.error,
+    stale: feed.stale,
+    reused: feed.reused,
+    legs: includeLegs ? (feed.legs || []).map(slimBookedLeg) : [],
+    variants: Object.keys(variants).length ? variants : undefined,
+  });
+}
+
+function slimBookedVariant(variant, includeLegs) {
+  return dropEmpty({
+    id: variant.id,
+    variant: variant.variant,
+    label: variant.label,
+    sortLabel: variant.sortLabel,
+    code: variant.code,
+    loadUrl: variant.loadUrl,
+    region: variant.region,
+    legCount: variant.legCount,
+    combinedOdds: variant.combinedOdds,
+    totalOdds: variant.totalOdds,
+    oddsMin: variant.oddsMin,
+    oddsMax: variant.oddsMax,
+    bookedAt: variant.bookedAt,
+    error: variant.error,
+    stale: variant.stale,
+    legs: includeLegs ? (variant.legs || []).map(slimBookedLeg) : [],
+  });
+}
+
+function slimBookedLeg(leg) {
+  return dropEmpty({
+    matchId: leg.matchId,
+    home: leg.home,
+    away: leg.away,
+    league: leg.league,
+    kickoff: leg.kickoff,
+    market: leg.market,
+    pick: leg.pick,
+    label: leg.label,
+    odds: leg.odds,
+    agreeing: leg.agreeing,
+    sources: leg.sources,
+    oddsException: leg.oddsException?.isException ? leg.oddsException : undefined,
+    eventId: leg.eventId,
+    marketId: leg.marketId,
+    specifier: leg.specifier ?? null,
+    outcomeId: leg.outcomeId,
+  });
+}
+
+function mergeBookedFeeds(index, payload) {
+  const next = { ...(index || {}) };
+  for (const [id, feed] of Object.entries(payload || {})) {
+    next[id] = {
+      ...(next[id] || {}),
+      ...feed,
+      variants: {
+        ...((next[id] && next[id].variants) || {}),
+        ...(feed.variants || {}),
+      },
+    };
+  }
+  return next;
+}
+
+function slimStreakCard(row) {
+  return dropEmpty({
+    id: row.id,
+    home: row.home,
+    away: row.away,
+    league: row.league,
+    kickoff: row.kickoff,
+    dateKey: row.dateKey,
+    kickoffIso: row.kickoffIso,
+    dateLabel: row.dateLabel,
+    dateBucket: row.dateBucket,
+    streaks: row.streaks || [],
+    streakScore: row.streakScore || 0,
+    streakPick: row.streakPick || null,
+    eligibility: row.eligibility,
+    dnaReasons: row.dnaReasons || [],
+    formSummary: row.formSummary || null,
+    ftsSummary: row.ftsSummary || null,
+    newsSummary: row.newsSummary || null,
+    streakOnly: row.streakOnly || undefined,
+    top: row.top || null,
+  });
+}
+
+function slimSources(sources) {
+  const next = {};
+  for (const [id, source] of Object.entries(sources || {})) {
+    next[id] = dropEmpty({
+      name: source.name,
+      category: source.category,
+      weight: source.weight,
+      baseWeight: source.baseWeight,
+      sisterGroup: source.sisterGroup,
+      ok: Boolean(source.ok),
+      count: source.count || 0,
+      ms: source.ms || 0,
+      error: source.error || null,
+      cached: source.cached || undefined,
+      fallback: source.fallback || undefined,
+      graded: source.graded || 0,
+      hitRate: source.hitRate ?? null,
+    });
+  }
+  return next;
+}
+
+function slimOdds(odds) {
+  const next = {};
+  for (const key of KEEP_ODDS_KEYS) {
+    if (odds?.[key] != null) next[key] = round(odds[key], 2);
+  }
+  return next;
+}
+
+function slimFormDna(dna) {
+  if (!dna?.available) return undefined;
+  return {
+    available: true,
+    cup: Boolean(dna.cup),
+    home: slimFormSide(dna.home),
+    away: slimFormSide(dna.away),
+  };
+}
+
+function slimFormSide(side) {
+  if (!side) return null;
+  return {
+    played: side.played || 0,
+    last5: side.last5 || '',
+    last10: side.last10 || '',
+    ppg: side.ppg ?? null,
+    gfPg: side.gfPg ?? null,
+    gaPg: side.gaPg ?? null,
+    ftsRate: side.ftsRate ?? null,
+    csRate: side.csRate ?? null,
+  };
+}
+
+function slimTeamNews(news) {
+  if (!news?.available) return undefined;
+  const side = (row) => row ? {
+    team: row.team,
+    missingDefenders: row.missingDefenders || 0,
+    missingAttackers: row.missingAttackers || 0,
+    topScorerOut: Boolean(row.topScorerOut),
+    xiStatus: row.xiStatus || null,
+    out: (row.out || []).slice(0, 5).map((player) => ({ name: player.name, reason: player.reason || null })),
+  } : null;
+  return { available: true, cup: Boolean(news.cup), home: side(news.home), away: side(news.away) };
+}
+
+function slimSquadVerdict(verdict) {
+  if (!verdict) return undefined;
+  return dropEmpty({
+    available: verdict.available,
+    verdict: verdict.verdict,
+    badge: verdict.badge,
+    detail: verdict.detail,
+    reasons: (verdict.reasons || []).slice(0, 4),
+    recommended: verdict.recommended || undefined,
+    excludeFromLocks: verdict.excludeFromLocks || undefined,
+    excludeFromSlips: verdict.excludeFromSlips || undefined,
+    formLine: verdict.formLine || undefined,
+  });
+}
+
+function slimInvestigation(investigation) {
+  return {
+    triggered: true,
+    verdict: investigation.verdict,
+    driver: investigation.driver,
+    headline: investigation.headline,
+    oddsSummary: investigation.oddsSummary,
+    reasons: (investigation.reasons || []).slice(0, 4),
+    sourcesChecked: investigation.sourcesChecked || [],
+  };
+}
+
+function slimDnaDecision(decision) {
+  if (!decision) return undefined;
+  return dropEmpty({
+    consensus: decision.consensus,
+    agreeing: decision.agreeing,
+    sources: decision.sources,
+    agreement: decision.agreement,
+    form: decision.form,
+    xg: decision.xg?.available ? decision.xg : { available: false },
+    fts: decision.fts,
+    reasons: (decision.reasons || []).slice(0, 6),
+    aligned: decision.aligned,
+    contradicts: decision.contradicts,
+    score: decision.score,
+    chosenMarket: decision.chosenMarket,
+    chosenPick: decision.chosenPick,
+    steppedDownFrom: decision.steppedDownFrom || undefined,
+  });
+}
+
+function slimBenchmark(benchmark) {
+  if (!benchmark) return undefined;
+  return dropEmpty({
+    league: benchmark.league,
+    sample: benchmark.sample,
+    sufficient: benchmark.sufficient,
+    note: benchmark.note || undefined,
+    matchXg: benchmark.matchXg,
+    leagueAvgXg: benchmark.leagueAvgXg,
+    xgAvailable: benchmark.xgAvailable,
+    matchGoals: benchmark.matchGoals,
+    leagueAvgGoals: benchmark.leagueAvgGoals,
+    matchFts: benchmark.matchFts,
+    leagueAvgFts: benchmark.leagueAvgFts,
+    matchForm: benchmark.matchForm,
+    leagueAvgForm: benchmark.leagueAvgForm,
+    market: benchmark.market,
+    pick: benchmark.pick,
+  });
+}
+
+function slimMarketDna(dna) {
+  if (!dna) return undefined;
+  return {
+    score: dna.score,
+    aligned: dna.aligned,
+    contradicts: dna.contradicts,
+    reasons: (dna.reasons || []).slice(0, 4),
+  };
+}
+
+function slimBooking(booking) {
+  if (!booking?.eventId || !booking?.marketId || !booking?.outcomeId) return null;
+  return {
+    eventId: booking.eventId,
+    marketId: String(booking.marketId),
+    specifier: booking.specifier ?? null,
+    outcomeId: String(booking.outcomeId),
+  };
+}
+
+function slimTrackPick(row) {
+  return dropEmpty({
+    id: row.id,
+    matchId: row.matchId,
+    date: row.date,
+    kickoff: row.kickoff,
+    home: row.home,
+    away: row.away,
+    fixture: row.fixture || `${row.home} vs ${row.away}`,
+    league: row.league,
+    market: row.market,
+    marketLabel: row.marketLabel,
+    pick: row.pick,
+    label: row.label,
+    odds: row.odds ?? null,
+    source: row.source,
+    sourceName: row.sourceName,
+    verdict: row.verdict || undefined,
+    verdictLabel: row.verdictLabel || undefined,
+    investigationHeadline: row.investigationHeadline || undefined,
+    score: row.score,
+    finalScore: row.finalScore,
+    outcome: row.outcome,
+    profit: row.profit,
+    scoreSource: row.scoreSource,
+    settledAt: row.settledAt,
+  });
+}
+
+function slimTrackSource(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    graded: row.graded || 0,
+    wins: row.wins || 0,
+    losses: row.losses || 0,
+    voids: row.voids || 0,
+    profit: row.profit || 0,
+    stake: row.stake || 0,
+    hitRate: row.hitRate ?? null,
+    roi: row.roi ?? null,
+    weight: row.weight ?? 1,
+    baseWeight: row.baseWeight ?? 1,
+    autoWeighted: Boolean(row.autoWeighted),
+    weightBadge: row.weightBadge || `Base ${(row.baseWeight ?? 1).toFixed(2)}`,
+  };
+}
+
+function pickTop(top) {
+  return dropEmpty({
+    market: top.market,
+    pick: top.pick,
+    label: top.label,
+    agreement: top.agreement,
+    agreeing: top.agreeing,
+    sources: top.sources,
+    blendedPick: top.blendedPick,
+    sportyOdds: top.sportyOdds,
+    valueEdge: top.valueEdge,
+    booking: top.booking,
+    oddsException: top.oddsException,
+  });
+}
+
+function dropEmpty(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const next = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (entry === undefined) continue;
+    next[key] = entry;
+  }
+  return next;
+}
+
+function round(value, digits) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) return value ?? null;
+  const factor = 10 ** digits;
+  return Math.round(number * factor) / factor;
+}
