@@ -28,7 +28,7 @@ function ngMatch() {
     away: 'Beta',
     league: 'Premier League',
     kickoff: '2099-12-26T18:00:00.000Z',
-    odds: { homeWin: 1.72, draw: 3.6, awayWin: 4.8, bttsYes: 1.9, bttsNo: 1.85, over25: 1.95, dc1x: 1.28 },
+    odds: { homeWin: 1.72, draw: 3.6, awayWin: 4.8, bttsYes: 1.38, bttsNo: 1.85, over25: 1.95, dc1x: 1.28 },
     top: market('btts', 'no', { label: 'BTTS No', sportyOdds: 1.85, marketId: '29', outcomeId: '76', agreement: 0.92, sources: 8 }),
     markets: {
       '1x2': market('1x2', 'home', { label: 'Home win', sportyOdds: 1.72 }),

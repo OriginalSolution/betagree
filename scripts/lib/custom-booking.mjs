@@ -1,5 +1,6 @@
 import { isSrlMatch } from './srl.mjs';
 import { isNgPick } from './avoid-ng.mjs';
+import { allowsDisplayedPick, MAX_ODDS_CAP } from './standing-rules.mjs';
 
 export const DEFAULT_SPORTYBET_SHARE_URL = 'https://p2u-relay-c0mn.onrender.com/sportybet/share';
 export const BOOKING_TIMEOUT_MS = 25_000;
@@ -37,6 +38,9 @@ export function customSlipSelections(legs) {
   if (clean.some((leg) => isNgPick(leg) || isNgPick({ market: leg.market, pick: leg.pick, label: leg.label || leg.marketLabel }))) {
     throw new Error('BTTS No / NG picks cannot be booked.');
   }
+  if (clean.some((leg) => !allowsDisplayedPick({ ...leg, sportyOdds: leg.odds, pick: leg.pick || leg.label }))) {
+    throw new Error(`Picks above ${MAX_ODDS_CAP} need a documented >1.42 Exception with consensus and Form/xG/FTS reasons.`);
+  }
   const selections = clean
     .map((leg) => leg.booking)
     .filter((row) => Boolean(row?.eventId && row.marketId && row.outcomeId))
@@ -68,7 +72,7 @@ export function parseSharePayload(payload) {
 
 export function bookingFailureMessage(error) {
   const message = error instanceof Error ? error.message : String(error || '');
-  if (/Simulated Reality|BTTS No|NG picks|at most \d+ legs|no SportyBet selection/i.test(message)) return message;
+  if (/Simulated Reality|BTTS No|NG picks|1\.42|at most \d+ legs|no SportyBet selection/i.test(message)) return message;
   if (!message || /failed to fetch|network|timeout|aborted|abort|load failed|waking|cors|502|503|504|not found|unexpected token|json|unavailable/i.test(message)) {
     return BOOKING_WAKE_MESSAGE;
   }

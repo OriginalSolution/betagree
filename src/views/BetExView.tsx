@@ -7,6 +7,10 @@ import BookingBar from '../components/BookingBar';
 import MarketInvestigationPanel from '../components/MarketInvestigation';
 import { feedNotice, gmtDate, type PricingEdgeFeed } from '../../scripts/lib/pricing-edge';
 import { isSrlMatch } from '../../scripts/lib/srl';
+import ConsensusMeta from '../components/ConsensusMeta';
+import DnaBreakdown from '../components/DnaBreakdown';
+import { sitesAgreeLabel } from '../lib/consensusDisplay';
+import { allowsDisplayedPick, capMarketView, preferredCappedMarket } from '../../scripts/lib/standing-rules';
 
 export default function BetExView({
   feed,
@@ -78,9 +82,10 @@ function LegGroup({
         {rows.map((row) => {
           const match = row.matchId ? byId[row.matchId] : null;
           const investigation = row.marketInvestigation || match?.marketInvestigation || null;
-          const market = row.market && match?.markets?.[row.market as keyof MatchCard['markets']]
+          const rawMarket = row.market && match?.markets?.[row.market as keyof MatchCard['markets']]
             ? match.markets[row.market as keyof MatchCard['markets']]
             : match?.top;
+          const market = match ? (capMarketView(match, rawMarket || null) || preferredCappedMarket(match)) : rawMarket;
           const onSlip = Boolean(row.matchId && (slipIds.includes(row.matchId) || slipIds.some((id) => id.startsWith(`${row.matchId}:`))));
           return (
             <article className={row.cupRotation ? 'm pe-leg pivot' : 'm pe-leg'} key={`${row.eventId}-${row.selection}-${row.status}`}>
@@ -96,9 +101,11 @@ function LegGroup({
                 {row.tier && <span className="badge confirm">{row.tier}</span>}
                 {(row.rules || []).map((rule) => <span className="badge confirm" key={rule}>{rule}</span>)}
               </div>
+              {match && <ConsensusMeta match={match} market={market} />}
+              {match && <DnaBreakdown match={match} market={market} />}
               <div className="mr">
-                <span className="mp">{row.selectionLabel}{row.odds != null ? ` @ ${row.odds.toFixed(2)}` : ''}</span>
-                <span className="ag">{row.sources >= 2 ? `${Math.round((row.agreement || 0) * 100)}%` : '—'}</span>
+                <span className="mp">{market?.label || row.selectionLabel}{(market?.sportyOdds ?? row.odds) != null ? ` @ ${Number(market?.sportyOdds ?? row.odds).toFixed(2)}` : ''}</span>
+                <span className="ag">{sitesAgreeLabel(market?.agreeing ?? row.sources, market?.sources ?? row.sources)}</span>
               </div>
               <div className="pe-meta">
                 <span>SportyBet <b>{row.sportyOdds != null ? Number(row.sportyOdds).toFixed(2) : '—'}</b></span>
@@ -120,7 +127,7 @@ function LegGroup({
                 <button
                   className="chip on"
                   type="button"
-                  disabled={!match || !market?.pick || row.status === 'VETOED'}
+                  disabled={!match || !market?.pick || row.status === 'VETOED' || !allowsDisplayedPick(market)}
                   onClick={() => {
                     if (!match || !market) return;
                     const focus = row.pick && market.pick !== row.pick ? { ...market, pick: row.pick, label: row.selectionLabel } : market;

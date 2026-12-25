@@ -5,7 +5,7 @@ import { fixturesFromPinnacle } from '../adapters/pinnacle.mjs';
 import { buildBoardAnchors, fillMatchOdds, oddsCoverage } from './board.mjs';
 import { applyMatchSignals } from './signals.mjs';
 
-const kickoff = '2026-12-23T18:00:00.000Z';
+const kickoff = '2099-12-23T18:00:00.000Z';
 
 test('parses SportyBet 1X2, O/U 2.5, BTTS, and Double Chance markets', () => {
   const row = { odds: {}, markets: {}, implied: {} };

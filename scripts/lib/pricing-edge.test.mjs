@@ -143,7 +143,7 @@ test('excludes high-vig, Counter-Edge, Vetoed, and cup-rotation side picks from 
     lock('veto', 'E', 'F', 1.5),
     lock('cup', 'G', 'H', 1.55),
     { ...lock('vig', 'I', 'J', 1.42), odds: { homeWin: 1.55, draw: 3.2, awayWin: 4.1 }, highVig: true, vig1x2Pct: 12.1 },
-    lock('plain', 'K', 'L', 1.48),
+    lock('plain', 'K', 'L', 1.38),
   ], feed, { today: '2026-12-22' });
 
   const legs = candidateLegs(matches, 'safe');
@@ -164,6 +164,10 @@ test('safe slips can take the Double Chance alternative when 1X2 odds are too lo
     ...lock('dcsafe', 'Home', 'Away', 2.1),
     odds: { homeWin: 2.1, draw: 3.6, awayWin: 3.4, dc1x: 1.32 },
     dcAlternative: { market: 'dc', pick: 'dc1x', selection: '1X', label: 'Home 1X', odds: 1.32, fair: 0.72, reason: 'draw risk' },
+    markets: {
+      '1x2': { market: '1x2', pick: 'home', label: 'Home win', sportyOdds: 2.1, sources: 5, agreeing: 4, agreement: 0.86, valueEdge: 0.04 },
+      dc: { market: 'dc', pick: 'dc1x', label: 'Home 1X', sportyOdds: 1.32, sources: 5, agreeing: 4, agreement: 0.86, valueEdge: 0.03 },
+    },
   }];
   const legs = candidateLegs(matches, 'safe');
   assert.equal(legs.length, 1);

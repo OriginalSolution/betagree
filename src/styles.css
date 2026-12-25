@@ -117,6 +117,15 @@ header { flex: none; padding: 8px 14px 10px; color: #fff; }
 .badge.market-trap { background: #F7D3D7; color: var(--bright); }
 .badge.market-caution { background: var(--yellow); color: var(--ink); }
 .badge.market-value { background: #E8F8D8; color: #1F6B12; }
+.badge.exception { background: var(--yellow); color: var(--ink); }
+.consensus-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.sites-agree { font-weight: 800; color: var(--red); }
+.sites-agree.shoot { margin: 4px 0 0; color: var(--red); font-size: 14px; }
+.dna-breakdown { margin-top: 8px; }
+.dna-reasons { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+.lock .consensus-meta, .lock .dna-breakdown { color: var(--ink); }
+.lock .dna-reasons { display: none; }
+.lock .dna-breakdown { font-size: 12px; }
 .why-odds { margin-top: 10px; display: grid; gap: 8px; }
 .why-odds .badge { justify-self: start; border: 0; }
 .why-odds-toggle { justify-self: start; min-height: 36px; border: 0; padding: 0; background: transparent; color: var(--red); font-weight: 800; }

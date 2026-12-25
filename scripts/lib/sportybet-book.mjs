@@ -6,7 +6,14 @@ import { isLockCandidate } from './locks.mjs';
 import { inStreakDateWindow, isEligibleStreak, streakFocus as streakDnaFocus } from './streak-dna.mjs';
 import { isSrlMatch, rejectSrlLegs, rejectSrlMatches } from './srl.mjs';
 import { isHighOddsTrap, isVerifiedHighOddsValue } from './high-odds-investigator.mjs';
-import { bttsYesMarket, filterNgCandidates, isNgPick, preferredBestMarket } from './avoid-ng.mjs';
+import { bttsYesMarket, filterNgCandidates, isNgPick } from './avoid-ng.mjs';
+import {
+  allowsDisplayedPick,
+  capMarketView,
+  isConsensusPick,
+  MAX_ODDS_CAP,
+  preferredCappedMarket,
+} from './standing-rules.mjs';
 
 export const BOOK_REGION = 'gh';
 export const MAX_LEGS = 40;
@@ -171,7 +178,7 @@ export function selectFeedLegs(matches, def, { today, now } = {}) {
     if (isHighOddsTrap(match)) continue;
     if (def.id === 'locks') {
       if (!isLockCandidate(match, { today: slateDay(match, today), localDay })) continue;
-      const focus = preferredBestMarket(match) || match.top;
+      const focus = preferredCappedMarket(match) || match.top;
       const leg = legFromMarket(match, focus?.market, focus);
       if (leg) rows.push(leg);
       continue;
@@ -180,8 +187,8 @@ export function selectFeedLegs(matches, def, { today, now } = {}) {
       if (!match.streaks?.length) continue;
       if (!isEligibleStreak(match)) continue;
       if (!inStreakDateWindow(match, def.streakWindow || 'all', now || new Date())) continue;
-      const focus = streakFocus(match);
-      if (isNgPick(focus)) continue;
+      const focus = capMarketView(match, streakFocus(match)) || preferredCappedMarket(match);
+      if (isNgPick(focus) || !allowsDisplayedPick(focus) || !isConsensusPick(focus)) continue;
       const leg = legFromMarket(match, focus?.market, focus);
       if (leg && !isNgPick(leg)) rows.push({ ...leg, streakScore: match.streakScore || 0 });
       continue;
@@ -189,9 +196,10 @@ export function selectFeedLegs(matches, def, { today, now } = {}) {
     if (def.id === 'steam' && !match.steam?.confirmed) continue;
 
     const marketIds = def.market ? [def.market] : def.markets || null;
-    const focus = marketIds ? bestMarket(match, marketIds) : preferredBestMarket(match) || match.top;
+    const rawFocus = marketIds ? bestMarket(match, marketIds) : preferredCappedMarket(match) || match.top;
+    const focus = capMarketView(match, rawFocus, { marketIds }) || preferredCappedMarket(match);
     if (!focus?.pick) continue;
-    if ((focus.sources || 0) < 2) continue;
+    if ((focus.sources || 0) < 2 || !isConsensusPick(focus) || !allowsDisplayedPick(focus)) continue;
     if (def.id === 'value' && !((focus.valueEdge || 0) >= 0.01) && !isVerifiedHighOddsValue(match)) continue;
     if (isHighOddsTrap(match) || match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
     const leg = legFromMarket(match, focus.market, focus);
@@ -219,11 +227,22 @@ export function selectPickVariantLegs(matches, def, variant = 'market') {
     if (isSrlMatch(match)) continue;
     if (def.slipOnly && !match.betexSlip) continue;
     if (isHighOddsTrap(match) || match.squadVerdict?.excludeFromSlips || match.excludeFromSlips) continue;
-    const focus = match?.[def.pickKey];
+    const rawPick = match?.[def.pickKey];
+    const focus = capMarketView(match, rawPick ? {
+      market: rawPick.market,
+      pick: rawPick.pick,
+      label: rawPick.label,
+      sportyOdds: rawPick.odds,
+      agreement: rawPick.agreement,
+      sources: rawPick.sources,
+      booking: rawPick.booking,
+      oddsException: rawPick.oddsException || null,
+    } : null) || preferredCappedMarket(match);
     if (!focus?.pick && !focus?.booking) continue;
+    if (!allowsDisplayedPick(focus) || !isConsensusPick(focus)) continue;
     const market = focus.market && match.markets?.[focus.market] ? match.markets[focus.market] : null;
     const leg = market
-      ? legFromMarket(match, focus.market, { ...market, pick: focus.pick || market.pick, label: focus.label || market.label, sportyOdds: focus.odds || market.sportyOdds, booking: focus.booking || market.booking })
+      ? legFromMarket(match, focus.market, { ...market, pick: focus.pick || market.pick, label: focus.label || market.label, sportyOdds: focus.sportyOdds || focus.odds || market.sportyOdds, booking: focus.booking || market.booking, oddsException: focus.oddsException || market.oddsException || null })
       : (focus.booking ? {
           matchId: match.id,
           home: match.home,
@@ -552,14 +571,24 @@ function collectMarketPool(matches, def, variant) {
 
 function marketCandidates(match, def) {
   if (def.id === 'full') {
-    const focus = preferredBestMarket(match) || (match.top?.market && match.markets?.[match.top.market] ? match.markets[match.top.market] : match.top);
+    const focus = preferredCappedMarket(match) || (match.top?.market && match.markets?.[match.top.market] ? match.markets[match.top.market] : match.top);
     const leg = legFromMarket(match, focus?.market || match.top?.market, focus);
     return leg ? [leg] : [];
   }
   const marketIds = def.market ? [def.market] : def.markets || [];
   return marketIds
-    .map((marketId) => legFromMarket(match, marketId, marketId === 'btts' ? bttsYesMarket(match) : match.markets?.[marketId]))
+    .map((marketId) => {
+      const raw = marketId === 'btts' ? bttsYesMarket(match) : match.markets?.[marketId];
+      const capped = capMarketView(match, raw, { marketIds: [marketId, ...relatedStepDown(marketId)] });
+      return legFromMarket(match, capped?.market || marketId, capped);
+    })
     .filter(Boolean);
+}
+
+function relatedStepDown(marketId) {
+  if (marketId === '1x2' || marketId === 'dnb') return ['dc', 'dnb', 'homeOu05', 'awayOu05', 'ou15'];
+  if (['ou25', 'ou35', 'btts', 'ou15'].includes(marketId)) return ['ou15', 'ou35', 'homeOu05', 'awayOu05', 'dc'];
+  return ['dc', 'ou15', 'homeOu05', 'awayOu05'];
 }
 
 function pickCandidate(candidates, variant) {
@@ -596,7 +625,7 @@ function isSafeLeg(leg) {
     && (leg.sources || 0) >= 2
     && (leg.agreement || 0) >= 0.8
     && odds > 1
-    && odds <= 1.9;
+    && odds <= MAX_ODDS_CAP;
 }
 
 function isBalancedLeg(leg) {
@@ -604,7 +633,7 @@ function isBalancedLeg(leg) {
   return (leg.sources || 0) >= 2
     && (leg.agreement || 0) >= 0.65
     && odds >= 1.2
-    && odds <= 2.6;
+    && odds <= MAX_ODDS_CAP;
 }
 
 function isValueLeg(leg) {
@@ -697,6 +726,7 @@ function legFromMarket(match, marketId, market) {
     ? Boolean(stored?.odds > 1)
     : Boolean(odds > 1);
   if (!live) return null;
+  if (!isConsensusPick(market) || !allowsDisplayedPick({ ...market, sportyOdds: odds })) return null;
   return {
     matchId: match.id,
     home: match.home,
@@ -707,6 +737,9 @@ function legFromMarket(match, marketId, market) {
     pick: market.pick,
     label: market.label || MARKETS[marketId]?.labels?.[market.pick] || market.pick,
     odds: Number.isFinite(odds) && odds > 1 ? Math.round(odds * 100) / 100 : null,
+    oddsException: market.oddsException || null,
+    consensus: `${market.agreeing || 0}/${market.sources || 0}`,
+    agreeing: market.agreeing,
     agreement: market.agreement,
     sources: market.sources,
     blendedPick: market.blendedPick,

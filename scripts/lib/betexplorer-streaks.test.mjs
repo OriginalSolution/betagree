@@ -107,7 +107,7 @@ test('registers BetExplorer Streaks and books a dedicated streaks feed', async (
   const adapters = await loadRegistry();
   assert.ok(adapters.some((adapter) => adapter.id === 'betexplorer_streaks'));
   const match = streakMatch();
-  const legs = selectFeedLegs([match], { id: 'streaks' });
+  const legs = selectFeedLegs([match], { id: 'streaks' }, { now: new Date('2026-12-23T12:00:00.000Z') });
   assert.equal(legs.length, 1);
   assert.equal(legs[0].pick, 'away');
   const catalog = buildFeedCatalog([match], { now: new Date('2026-12-23T12:00:00.000Z') });
@@ -138,9 +138,9 @@ test('excludes streaks that fail Form, News, or FTS DNA and keeps flagged streak
     },
     teamNews: { available: true, home: emptyNews(), away: emptyNews() },
     markets: {
-      '1x2': { market: '1x2', pick: 'away', label: 'Away win', sportyOdds: 1.53, sources: 4, agreement: 0.8 },
+      '1x2': { market: '1x2', pick: 'away', label: 'Away win', sportyOdds: 1.35, sources: 4, agreeing: 3, agreement: 0.8 },
     },
-    odds: { awayWin: 1.53 },
+    odds: { awayWin: 1.35 },
   }], { now })[0];
   assert.equal(cold.streakDna.eligibility, 'excluded');
   assert.ok(cold.streakDna.dnaReasons.some((row) => /FTS|Cold/i.test(row)));
@@ -234,7 +234,8 @@ function streakMatch() {
       label: 'Away win',
       agreement: 0.8,
       sources: 4,
-      sportyOdds: 1.53,
+      sportyOdds: 1.35,
+      agreeing: 3,
       booking: { eventId: 'sr:match:99', marketId: '1', specifier: null, outcomeId: '3' },
     },
     markets: {
@@ -244,11 +245,25 @@ function streakMatch() {
         label: 'Away win',
         agreement: 0.8,
         sources: 4,
-        sportyOdds: 1.53,
+        agreeing: 3,
+        sportyOdds: 1.35,
         booking: { eventId: 'sr:match:99', marketId: '1', specifier: null, outcomeId: '3' },
       },
+      dc: {
+        market: 'dc',
+        pick: 'dcX2',
+        label: 'Draw or Away',
+        agreement: 0.8,
+        sources: 4,
+        agreeing: 3,
+        sportyOdds: 1.28,
+        booking: { eventId: 'sr:match:99', marketId: '10', specifier: null, outcomeId: '11' },
+      },
     },
-    odds: { awayWin: 1.53 },
-    selections: { '1x2': { outcomes: { away: { odds: 1.53, outcomeId: '3' } } } },
+    odds: { awayWin: 1.35, dcX2: 1.28 },
+    selections: {
+      '1x2': { outcomes: { away: { odds: 1.35, outcomeId: '3' } } },
+      dc: { marketId: '10', specifier: null, outcomes: { dcX2: { odds: 1.28, outcomeId: '11' } } },
+    },
   };
 }

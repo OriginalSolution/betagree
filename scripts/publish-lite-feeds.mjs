@@ -37,6 +37,9 @@ function assertClean(feeds, intel) {
     if (isNgPick({ market: leg.market, pick: leg.pick, label: leg.pick })) {
       throw new Error(`NG leg leaked into feeds-lite.json: ${leg.fixture} ${leg.pick}`);
     }
+    if (Number(leg.odds) > 1.42 && !leg.oddsException?.isException) {
+      throw new Error(`Undocumented >1.42 leg leaked into feeds-lite.json: ${leg.fixture} ${leg.odds}`);
+    }
   }
   for (const item of intel.items || []) {
     if (isSrlMatch(item)) throw new Error(`SRL item leaked into high-odds-intel.json: ${item.fixture}`);

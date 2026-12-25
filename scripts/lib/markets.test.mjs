@@ -120,7 +120,7 @@ test('caps market slips at 50 unique events and sorts the eight groupings', () =
     0.02,
     {
       kickoff: `2026-12-22T${String(10 + (index % 12)).padStart(2, '0')}:${String(index % 60).padStart(2, '0')}:00.000Z`,
-      odds: 1.1 + (index % 20) * 0.35,
+      odds: 1.12 + (index % 15) * 0.02,
     },
   ));
   const catalog = buildFeedCatalog(matches, { now: new Date('2026-12-22T08:00:00.000Z') });
@@ -179,7 +179,7 @@ test('rejects Simulated Reality League matches from SportyBet booking', () => {
             eventId: 'sr:match:live',
             homeTeamName: 'Arsenal',
             awayTeamName: 'Chelsea',
-            estimateStartTime: Date.parse('2026-12-23T18:00:00.000Z'),
+            estimateStartTime: Date.parse('2099-12-23T18:00:00.000Z'),
             markets: [{ id: '1', outcomes: [{ desc: 'Home', odds: '1.90' }, { desc: 'Draw', odds: '3.50' }, { desc: 'Away', odds: '4.10' }] }],
           }],
         },
@@ -189,7 +189,7 @@ test('rejects Simulated Reality League matches from SportyBet booking', () => {
             eventId: 'sr:match:srl-page',
             homeTeamName: 'Arsenal SRL',
             awayTeamName: 'Chelsea SRL',
-            estimateStartTime: Date.parse('2026-12-23T18:00:00.000Z'),
+            estimateStartTime: Date.parse('2099-12-23T18:00:00.000Z'),
             markets: [{ id: '1', outcomes: [{ desc: 'Home', odds: '1.90' }, { desc: 'Draw', odds: '3.50' }, { desc: 'Away', odds: '4.10' }] }],
           }],
         },
@@ -200,7 +200,7 @@ test('rejects Simulated Reality League matches from SportyBet booking', () => {
 });
 
 function bookedMatch(id, home, agreement, sources, edge, extra = {}) {
-  const odds = extra.odds ?? 1.7;
+  const odds = extra.odds ?? 1.35;
   const kickoff = extra.kickoff || '2026-12-22T18:00:00.000Z';
   return {
     id,

@@ -1,6 +1,6 @@
 import { impliedFromOdds } from './odds.mjs';
 import { isSrlMatch, rejectSrlMatches } from './srl.mjs';
-import { preferredBestMarket } from './avoid-ng.mjs';
+import { preferredCappedMarket } from './standing-rules.mjs';
 import { fixtureSimilarity } from './normalize.mjs';
 import { matchFixture } from './match.mjs';
 
@@ -102,7 +102,7 @@ export function buildBetkingBoard(fixtures, matches) {
     const match = hit?.candidate || null;
     if (match && isSrlMatch(match)) continue;
     const favorite = impliedFavorite(fixture.odds);
-    const consensus = preferredBestMarket(match) || match?.top || null;
+    const consensus = preferredCappedMarket(match) || match?.top || null;
     const sportyOdds = consensus?.sportyOdds ?? sportyOddsForFavorite(match, favorite);
     const betkingOdds = favorite ? oddsForPick(fixture.odds, favorite.pick) : null;
     const valueEdge = consensus?.blendedPick != null && sportyOdds
@@ -146,7 +146,7 @@ export function attachBetkingPicks(matches, board) {
   return (matches || []).map((match) => {
     const row = byId.get(match.id);
     if (!row) return match;
-    const market = preferredBestMarket(match)
+    const market = preferredCappedMarket(match)
       || (row.consensusMarket && match.markets?.[row.consensusMarket]
         ? match.markets[row.consensusMarket]
         : match.top);

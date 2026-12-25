@@ -20,6 +20,7 @@ export type SlipLeg = {
   agreeing: number;
   booking?: SportySelection | null;
   badge?: string | null;
+  oddsException?: { isException: true; odds: number; cap: 1.42; headline: string; reasons: string[] } | null;
 };
 
 const KEY = 'betagree-slip-v1';
@@ -62,7 +63,7 @@ export function slipShareText(legs: SlipLeg[], extra?: string | null) {
   const { total } = slipTotals(legs);
   return [
     'BetAgree custom slip',
-    ...legs.map((row) => `${row.home} vs ${row.away} · ${row.marketLabel} · ${row.pick} @ ${row.odds.toFixed(2)}`),
+    ...legs.map((row) => `${row.home} vs ${row.away} · ${row.marketLabel} · ${row.pick} @ ${row.odds.toFixed(2)} · ${row.agreeing}/${row.sources} sites agree`),
     `Total odds ${legs.length ? total.toFixed(2) : '0.00'}`,
     extra || null,
     'https://betagree.com',
@@ -78,5 +79,5 @@ export function whatsappShareUrl(text: string) {
 }
 
 export function sportyLegList(legs: SlipLeg[]) {
-  return legs.map((row, i) => `${i + 1}. ${row.home} vs ${row.away} — ${row.label} @ ${row.odds.toFixed(2)}`).join('\n');
+  return legs.map((row, i) => `${i + 1}. ${row.home} vs ${row.away} — ${row.label} @ ${row.odds.toFixed(2)} · ${row.agreeing}/${row.sources} sites agree`).join('\n');
 }

@@ -6,7 +6,11 @@ import type { SlipLeg } from '../slip';
 import BookingBar from '../components/BookingBar';
 import MarketInvestigationPanel from '../components/MarketInvestigation';
 import { isSrlMatch } from '../../scripts/lib/srl';
-import { preferredBestMarket } from '../../scripts/lib/avoid-ng';
+import { preferredCappedMarket } from '../../scripts/lib/standing-rules';
+import ConsensusMeta from '../components/ConsensusMeta';
+import DnaBreakdown from '../components/DnaBreakdown';
+import { sitesAgreeLabel } from '../lib/consensusDisplay';
+import { allowsDisplayedPick } from '../../scripts/lib/standing-rules';
 
 export default function BetKingView({
   feed,
@@ -56,9 +60,11 @@ export default function BetKingView({
               {row.ftsSummary && <p className="signal">{row.ftsSummary}</p>}
               {row.newsSummary && <p className="signal">{row.newsSummary}</p>}
               {investigation?.triggered && <MarketInvestigationPanel investigation={investigation} />}
+              {match && <ConsensusMeta match={match} market={focus} />}
+              {match && <DnaBreakdown match={match} market={focus} />}
               <div className="mr">
-                <span className="mp">{row.consensusLabel || favorite || 'BetKing favorite'}{row.sportyOdds ? ` @ ${row.sportyOdds.toFixed(2)}` : ''}</span>
-                <span className="ag">{row.sources >= 2 ? `${Math.round((row.agreement || 0) * 100)}%` : '—'}</span>
+                <span className="mp">{focus?.label || row.consensusLabel || favorite || 'BetKing favorite'}{(focus?.sportyOdds ?? row.sportyOdds) ? ` @ ${Number(focus?.sportyOdds ?? row.sportyOdds).toFixed(2)}` : ''}</span>
+                <span className="ag">{sitesAgreeLabel(focus?.agreeing ?? row.agreeing, focus?.sources ?? row.sources)}</span>
               </div>
               <div className="pe-meta">
                 <span>BetKing <b>{row.betkingFavoriteOdds != null ? row.betkingFavoriteOdds.toFixed(2) : '—'}</b></span>
@@ -71,7 +77,7 @@ export default function BetKingView({
                 <button
                   className="chip on"
                   type="button"
-                  disabled={!match || !focus?.pick || row.excludeFromSlips}
+                  disabled={!match || !focus?.pick || row.excludeFromSlips || !allowsDisplayedPick(focus)}
                   onClick={() => {
                     if (!match || !focus) return;
                     const leg = matchToLeg(match, focus);
@@ -130,7 +136,7 @@ function fallbackRow(match: MatchCard): BetkingBoardRow {
 
 function focusMarket(match: MatchCard | undefined, row: BetkingBoardRow): MarketConsensus | null {
   if (!match) return null;
-  return preferredBestMarket(match)
+  return preferredCappedMarket(match)
     || (row.consensusMarket && match.markets[row.consensusMarket as keyof MatchCard['markets']]?.pick
       ? match.markets[row.consensusMarket as keyof MatchCard['markets']]
       : match.top);

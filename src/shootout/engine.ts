@@ -132,7 +132,7 @@ export function mountShootout(opts: Options): ShootoutEngine {
     targets.forEach((b, i) => {
       const m = slots[i] ? byId[slots[i] as string] : null;
       b.hidden = !m;
-      if (m) b.setAttribute('aria-label', `Shoot at ${m.short} ${m.marketLabel}, ${m.home} vs ${m.away}, odds ${m.odds.toFixed(2)}`);
+      if (m) b.setAttribute('aria-label', `Shoot at ${m.short} ${m.marketLabel}, ${m.home} vs ${m.away}, odds ${m.odds.toFixed(2)}, ${m.sitesAgree || `${m.sitesFor}/${m.sitesTotal} sites agree`}`);
     });
     const last = opts.getLastId();
     const m = last && slipIds().includes(last) ? byId[last] : ranked.find((row) => row.id === last) || null;
@@ -140,7 +140,7 @@ export function mountShootout(opts: Options): ShootoutEngine {
     else if (m && last && slipIds().includes(last)) {
       opts.onInfo({
         title: `${m.pick} is on`,
-        text: `${m.marketLabel} · ${m.home} vs ${m.away}${m.time ? ', ' + m.time : ''}. Sites say ${Math.round(m.chance)}%, odds need ${Math.round(m.need)}%.${m.badge && !m.investigationHeadline ? ' ' + m.badge : ''}`,
+        text: `${m.marketLabel} · ${m.home} vs ${m.away}${m.time ? ', ' + m.time : ''}. ${m.sitesAgree || `${m.sitesFor}/${m.sitesTotal} sites agree`}. Sites say ${Math.round(m.chance)}%, odds need ${Math.round(m.need)}%.${m.badge && !m.investigationHeadline ? ' ' + m.badge : ''}`,
         canUndo: true,
       });
     } else if (!matches.length) opts.onInfo({ title: 'No matches to show', text: 'New picks appear here when the next matches are in.', canUndo: false });
@@ -308,10 +308,11 @@ export function mountShootout(opts: Options): ShootoutEngine {
     c.fillStyle = m.colour || SPARE[i % SPARE.length]; c.beginPath(); c.roundRect(-w / 2, -h / 2, w, h, 7); c.fill(); c.strokeStyle = hot ? '#FFD60A' : '#FFFFFF'; c.lineWidth = hot ? 5 : 2.5; c.stroke();
     c.fillStyle = inkOn(m.colour); c.textAlign = 'center';
     c.font = '700 13px Kanit, sans-serif'; c.fillText(m.short, 0, big ? -24 : -12, w - 10);
-    c.font = 'italic 800 ' + (big ? 28 : 24) + 'px Kanit, sans-serif'; c.fillText(m.odds.toFixed(2), 0, big ? 6 : 14);
+    c.font = 'italic 800 ' + (big ? 28 : 24) + 'px Kanit, sans-serif'; c.fillText(m.odds.toFixed(2), 0, big ? 4 : 12);
+    c.font = '700 10px Kanit, sans-serif'; c.fillText(m.sitesAgree || `${m.sitesFor}/${m.sitesTotal} sites agree`, 0, big ? 20 : 24, w - 8);
     if (big) {
-      c.font = '700 11px Kanit, sans-serif'; c.fillText(m.marketLabel, 0, 22, w - 8);
-      c.font = '500 11px Kanit, sans-serif'; c.fillText(Math.round(m.chance) + '% vs ' + Math.round(m.need) + '%' + (m.time ? ', ' + m.time : ''), 0, 34, w - 8);
+      c.font = '700 11px Kanit, sans-serif'; c.fillText(m.marketLabel, 0, 32, w - 8);
+      c.font = '500 11px Kanit, sans-serif'; c.fillText(Math.round(m.chance) + '% vs ' + Math.round(m.need) + '%' + (m.time ? ', ' + m.time : ''), 0, 44, w - 8);
     }
     c.restore();
   }
