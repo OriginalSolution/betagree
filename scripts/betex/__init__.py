@@ -1,1 +1,1 @@
-"""Vendored BetEX Pricing Edge v1.1 engine for BetAgree."""
+"""Vendored BetEX Pricing Edge v1.2 engine for BetAgree."""

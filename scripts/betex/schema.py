@@ -73,7 +73,7 @@ def emit_feed(legs, pivots, slip, *, date, source, share=None, stage="STAGE_2"):
     slip_legs = [clean_leg(leg) for leg in (slip or {}).get("legs") or approved]
     return {
         "schema": "betagree.pricing-edge.v1",
-        "model": "pricing_edge_v1.1",
+        "model": "pricing_edge_v1.2",
         "date": date,
         "publishedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "stage": stage,

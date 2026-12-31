@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-BetEX Pricing Edge v1.1  --  SportyBet GH odds-pricing investigation + pre-kickoff team-news veto.
+BetEX Pricing Edge v1.2  --  SportyBet GH odds-pricing investigation + pre-kickoff team-news veto.
 
 Formalises the 22 Dec 2026 two-stage workflow:
   Stage 1  Vig engine + 5 generalisable pricing-edge detectors (A-E).
@@ -12,6 +12,9 @@ Principle (Joe, 22 Dec): marry the data, team news and bookmaker pricing to back
 actually screaming will happen -- never chase a contrarian / underdog price just because it is big.
 v1.1 adds the Stage 2 CUP ROTATION GOALS PIVOT (RULE_CUP_ROTATION_GOALS): in cup ties with confirmed
 heavy rotation, veto Under 2.5 and fragile side picks and pivot to Over 2.5 / GG.
+v1.2 (23 Dec 2026 post-mortem) gates H2H Double Chance on current form, tightens cup GG pivots,
+adds a DC recent-form gate, vetoes fragile favourite DC on conceding / losing / congestion, and
+stops morning runs from re-adding previously vetoed traps or downgrading a safer market to chase odds.
 
 Joe's standing FTS rule: a high failed-to-score rate is translated into the team NOT winning
 (opponent Double Chance 1X / X2), never into NG.
@@ -39,7 +42,7 @@ REPO_ROOT = os.path.abspath(os.path.join(HERE, "..", ".."))
 RUNS = os.path.join(HERE, "model_runs")
 GHANA = timezone(timedelta(0))  # Africa/Accra == UTC
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
-MODEL_VERSION = "pricing_edge_v1.1"
+MODEL_VERSION = "pricing_edge_v1.2"
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
@@ -87,6 +90,22 @@ T = {
     "P_o25_min_odds": 1.35,
     "P_gg_min_odds": 1.45,
     "P_max_1x2_vig_pct": 9.5,
+    # v1.2 H2H / DC recent-form discipline (DC v4)
+    "B_form_unbeaten_min": 0.70,     # H2H DC requires current last-10 unbeaten to match the H2H bar
+    "B_form_last5_unbeaten_min": 0.60,
+    "DC_form_unbeaten_min": 0.60,    # any DC leg: backed side last-10 unbeaten
+    "DC_form_last5_unbeaten_min": 0.60,
+    "DC_cold_wins5_max": 1,
+    "DC_cold_ppg_max": 0.60,
+    # v1.2 favourite fragility
+    "F_conceded_streak_min": 5,
+    "F_losing_streak_min": 3,
+    "F_congestion_matches_7d": 2,
+    "F_congestion_days": 3.5,
+    # v1.2 cup GG trap
+    "P_gg_underdog_odds_min": 4.00,
+    "P_gg_underdog_fts_min": 50.0,
+    "P_bottom_table_frac": 0.80,     # pos/n >= 0.80 counts as bottom-table
 }
 
 CUP_ROTATION_FLAGS = {"YOUTH_OR_HEAVY_ROTATION", "CUP_TOTALS_MISMATCH"}
@@ -102,6 +121,18 @@ HARD_VETO_FLAGS = {
     "KEY_INJURY_CRISIS": "2+ starting centre-backs (or key unit) out on a side we need to be solid.",
     "UNEXPLAINED_REVERSE_STEAM": "Selection drifted >= 0.15 against us with no supporting news.",
     "LINEUP_REVERSE_STEAM": "Selection drifted sharply at lineup release (likely rotation).",
+    "H2H_FORM_DISAGREE": "H2H Double Chance fired without current recent form agreeing with the backed side.",
+    "DC_RECENT_FORM_GATE": "Double Chance recent form does not support the backed side (DC v4 discipline).",
+    "FAVOURITE_CONCEDING_STREAK": "Favourite DC side has conceded in 5+ consecutive matches.",
+    "FAVOURITE_LOSING_STREAK": "Favourite DC side is on a losing run.",
+    "FAVOURITE_CONGESTION": "Favourite DC side is congested (recent midweek / short-turnaround fixture).",
+    "CUP_GG_UNDERDOG_TRAP": "Rotated cup GG relies on a lower-tier, bottom-table, high-FTS, or heavy underdog scoring.",
+    "PREVIOUSLY_VETOED_TRAP": "Morning/hourly run re-surfaced a trap that was already vetoed.",
+    "MARKET_DOWNGRADE_CHASE": "Safer approved market would be replaced by a longer-odds chase on the same match.",
+}
+IGNORED_BOOSTER_FLAGS = {
+    "OPPONENT_INJURY_HEADLINE": "Opponent injury lists are not a boost on their own.",
+    "OPPONENT_ABSENTEE_COUNT": "A long opponent absentee list is not confirmation.",
 }
 BOOSTER_FLAGS = {
     "NEUTRAL_VENUE_FAV_PENALTY": 1,   # favourite loses home advantage
@@ -216,10 +247,263 @@ def is_cup(league: str, country: str = "") -> bool:
     return any(k in s for k in CUP_KEYWORDS)
 
 
+def _letter(gf, ga):
+    if gf > ga:
+        return "W"
+    if gf < ga:
+        return "L"
+    return "D"
+
+
+def form_from_rows(rows, kickoff_uts=None):
+    """Build a recent-form profile from completed_rows tuples (uts, is_home, gf, ga, opp)."""
+    if not rows:
+        return None
+    last5 = rows[:5]
+    last10 = rows[:10]
+    n5, n10 = len(last5), len(last10)
+
+    def unbeaten(chunk):
+        return (sum(1 for r in chunk if r[2] >= r[3]) / len(chunk)) if chunk else None
+
+    conceded = 0
+    for row in rows:
+        if row[3] > 0:
+            conceded += 1
+        else:
+            break
+    losing = 0
+    for row in rows:
+        if row[2] < row[3]:
+            losing += 1
+        else:
+            break
+    matches_7d = 0
+    days_since = None
+    if kickoff_uts:
+        matches_7d = sum(1 for r in rows if 0 < (kickoff_uts - r[0]) <= 7 * 86400)
+        if rows[0][0]:
+            days_since = round((kickoff_uts - rows[0][0]) / 86400.0, 2)
+    wins5 = sum(1 for r in last5 if r[2] > r[3])
+    pts10 = sum(3 if r[2] > r[3] else 1 if r[2] == r[3] else 0 for r in last10)
+    fts = round(100.0 * sum(1 for r in last10 if r[2] == 0) / n10, 1) if n10 else None
+    return {
+        "n": n10,
+        "last5": "".join(_letter(r[2], r[3]) for r in last5),
+        "last10": "".join(_letter(r[2], r[3]) for r in last10),
+        "unbeaten5": unbeaten(last5),
+        "unbeaten10": unbeaten(last10),
+        "wins5": wins5,
+        "ppg10": round(pts10 / n10, 2) if n10 else None,
+        "fts": fts,
+        "conceded_streak": conceded,
+        "losing_streak": losing,
+        "matches_last_7d": matches_7d,
+        "days_since_last": days_since,
+        "n5": n5,
+    }
+
+
+def form_from_record(rec, extra=None):
+    """Fallback form profile from a last-10 stats block when last-5 strings are missing."""
+    extra = extra or {}
+    if extra.get("unbeaten10") is not None or extra.get("last5"):
+        out = dict(extra)
+        if rec:
+            out.setdefault("unbeaten10", rec.get("unbeaten"))
+            out.setdefault("n", rec.get("n"))
+            out.setdefault("fts", rec.get("fts"))
+        return out
+    if not rec:
+        return extra or None
+    n = rec.get("n") or 0
+    wins = rec.get("w") or 0
+    draws = rec.get("d") or 0
+    losses = rec.get("l") or 0
+    ppg = ((3 * wins) + draws) / n if n else None
+    return {
+        "n": n,
+        "last5": extra.get("last5") or "",
+        "last10": rec.get("record") or "",
+        "unbeaten5": extra.get("unbeaten5"),
+        "unbeaten10": rec.get("unbeaten"),
+        "wins5": extra.get("wins5"),
+        "ppg10": round(ppg, 2) if ppg is not None else None,
+        "fts": rec.get("fts"),
+        "conceded_streak": extra.get("conceded_streak"),
+        "losing_streak": extra.get("losing_streak", losses if n and losses == n else extra.get("losing_streak")),
+        "matches_last_7d": extra.get("matches_last_7d"),
+        "days_since_last": extra.get("days_since_last"),
+        "n5": extra.get("n5") or 0,
+    }
+
+
+def _form_of(mv, side):
+    rec = mv["home_overall"] if side == "home" else mv["away_overall"]
+    extra = mv.get("home_form") if side == "home" else mv.get("away_form")
+    return form_from_record(rec, extra)
+
+
+def _is_cold_form(form):
+    if not form:
+        return False
+    last5 = str(form.get("last5") or "")
+    wins5 = form.get("wins5")
+    if wins5 is None and last5:
+        wins5 = last5.count("W")
+    ppg = form.get("ppg10")
+    n5 = form.get("n5") or len(last5)
+    if n5 >= 4 and wins5 is not None and wins5 <= T["DC_cold_wins5_max"] and (ppg is None or ppg <= T["DC_cold_ppg_max"]):
+        return True
+    if last5 and last5.count("L") >= 3 and (wins5 or 0) <= 1:
+        return True
+    return False
+
+
+def dc_backed_side(sel):
+    if sel == "1X":
+        return "home"
+    if sel == "X2":
+        return "away"
+    return None
+
+
+def dc_form_agrees(mv, sel, *, strict=False):
+    """Return (ok, reason). strict=True is the H2H bar (never fire on H2H alone)."""
+    side = dc_backed_side(sel)
+    if sel == "12":
+        home_ok, home_why = dc_form_agrees(mv, "1X", strict=strict)
+        away_ok, away_why = dc_form_agrees(mv, "X2", strict=strict)
+        if home_ok or away_ok:
+            return True, "at least one 12 side has supporting recent form"
+        return False, f"12 form disagree ({home_why}; {away_why})"
+    if not side:
+        return True, "not a Double Chance selection"
+    form = _form_of(mv, side)
+    name = mv["home"] if side == "home" else mv["away"]
+    if not form or form.get("unbeaten10") is None:
+        return False, f"{name} recent form unavailable; Double Chance cannot fire on H2H or prices alone"
+    unbeaten_min = T["B_form_unbeaten_min"] if strict else T["DC_form_unbeaten_min"]
+    last5_min = T["B_form_last5_unbeaten_min"] if strict else T["DC_form_last5_unbeaten_min"]
+    if form["unbeaten10"] < unbeaten_min:
+        return False, (f"{name} last-10 unbeaten {form['unbeaten10']*100:.0f}% < {unbeaten_min*100:.0f}% "
+                       f"({form.get('last10') or 'n/a'})")
+    if form.get("unbeaten5") is not None and form["unbeaten5"] < last5_min:
+        return False, (f"{name} last-5 unbeaten {form['unbeaten5']*100:.0f}% < {last5_min*100:.0f}% "
+                       f"({form.get('last5') or 'n/a'})")
+    if _is_cold_form(form):
+        return False, f"{name} cold recent form ({form.get('last5') or form.get('last10') or 'n/a'})"
+    return True, (f"{name} recent form agrees ({form.get('last5') or ''} / last-10 unbeaten "
+                  f"{form['unbeaten10']*100:.0f}%)").strip()
+
+
+def favourite_side(mv):
+    x = (mv.get("odds") or {}).get("1x2") or {}
+    if not (_ok(x.get("H")) and _ok(x.get("A"))) or x["H"] == x["A"]:
+        return None
+    return "home" if x["H"] < x["A"] else "away"
+
+
+def favourite_dc_risks(mv, sel):
+    """Veto reasons when a DC pick covers a fragile favourite."""
+    fav = favourite_side(mv)
+    side = dc_backed_side(sel)
+    if not fav or side != fav:
+        return []
+    form = _form_of(mv, fav) or {}
+    name = mv["home"] if fav == "home" else mv["away"]
+    reasons = []
+    conceded = form.get("conceded_streak")
+    if conceded is not None and conceded >= T["F_conceded_streak_min"]:
+        reasons.append(f"FAVOURITE_CONCEDING_STREAK: {name} conceded in {conceded} consecutive matches")
+    losing = form.get("losing_streak")
+    if losing is not None and losing >= T["F_losing_streak_min"]:
+        reasons.append(f"FAVOURITE_LOSING_STREAK: {name} lost {losing} consecutive matches")
+    congested = False
+    matches_7d = form.get("matches_last_7d")
+    days_since = form.get("days_since_last")
+    if matches_7d is not None and matches_7d >= T["F_congestion_matches_7d"]:
+        congested = True
+    if days_since is not None and 0 < days_since <= T["F_congestion_days"]:
+        congested = True
+    if congested:
+        reasons.append(
+            f"FAVOURITE_CONGESTION: {name} played {matches_7d if matches_7d is not None else '?'} "
+            f"match(es) in 7 days (last {days_since if days_since is not None else '?'} days ago)"
+        )
+    return reasons
+
+
+def underdog_side(mv):
+    fav = favourite_side(mv)
+    if fav == "home":
+        return "away"
+    if fav == "away":
+        return "home"
+    return None
+
+
+def _table_of(mv, side):
+    return (mv.get("home_table") if side == "home" else mv.get("away_table")) or {}
+
+
+def underdog_gg_trap(mv_or_ctx):
+    """True when a rotated cup GG would rely on a weak underdog scoring."""
+    ctx = mv_or_ctx or {}
+    odds = ctx.get("odds") or {}
+    x = odds.get("1x2") or {"H": ctx.get("H"), "A": ctx.get("A")}
+    if not (_ok(x.get("H")) and _ok(x.get("A"))):
+        # still allow FTS / table / tier flags stored on context
+        dog = ctx.get("underdog")
+    else:
+        dog = "home" if float(x["H"]) > float(x["A"]) else "away"
+        dog_odds = float(x["H"] if dog == "home" else x["A"])
+        if dog_odds >= T["P_gg_underdog_odds_min"]:
+            return True, f"heavy underdog 1X2 @ {dog_odds} >= {T['P_gg_underdog_odds_min']}"
+    dog = dog or underdog_side({"odds": {"1x2": x}})
+    if not dog:
+        dog_fts = ctx.get("underdog_fts")
+        if dog_fts is not None and float(dog_fts) >= T["P_gg_underdog_fts_min"]:
+            return True, f"underdog FTS {dog_fts}% >= {T['P_gg_underdog_fts_min']}%"
+        return False, None
+    form = None
+    rec = None
+    if "home_overall" in ctx:
+        form = _form_of(ctx, dog)
+        rec = ctx["home_overall"] if dog == "home" else ctx["away_overall"]
+        table = _table_of(ctx, dog)
+        primary = ctx.get("home_utid") if dog == "home" else ctx.get("away_utid")
+        opp_primary = ctx.get("away_utid") if dog == "home" else ctx.get("home_utid")
+        lower_tier = bool(ctx.get("home_lower_tier") if dog == "home" else ctx.get("away_lower_tier"))
+    else:
+        form = ctx.get("home_form") if dog == "home" else ctx.get("away_form")
+        rec_fts = ctx.get("home_fts") if dog == "home" else ctx.get("away_fts")
+        table = (ctx.get("home_table") if dog == "home" else ctx.get("away_table")) or {}
+        primary = ctx.get("home_utid") if dog == "home" else ctx.get("away_utid")
+        opp_primary = ctx.get("away_utid") if dog == "home" else ctx.get("home_utid")
+        lower_tier = bool(ctx.get("home_lower_tier") if dog == "home" else ctx.get("away_lower_tier"))
+        rec = {"fts": rec_fts} if rec_fts is not None else None
+    fts = None
+    if form and form.get("fts") is not None:
+        fts = form.get("fts")
+    elif rec and rec.get("fts") is not None:
+        fts = rec.get("fts")
+    if fts is not None and float(fts) >= T["P_gg_underdog_fts_min"]:
+        return True, f"underdog FTS {fts}% >= {T['P_gg_underdog_fts_min']}%"
+    pos, n = table.get("pos"), table.get("n")
+    if table.get("bottom") or (pos and n and (pos / n) >= T["P_bottom_table_frac"]):
+        return True, f"underdog bottom-table ({pos}/{n})"
+    if lower_tier or (primary and opp_primary and primary != opp_primary):
+        return True, "underdog is lower-tier / different primary competition"
+    return False, None
+
+
 def normalise(m: dict) -> dict:
     st = m.get("stats") or {}
     h2h = st.get("h2h") or {}
     o = m.get("odds") or {}
+    home_overall = _rec(st.get("home_overall"))
+    away_overall = _rec(st.get("away_overall"))
     return {
         "event_id": m.get("event_id"),
         "kickoff_gmt": m.get("kickoff_gmt"),
@@ -229,13 +513,21 @@ def normalise(m: dict) -> dict:
         "match": f"{m.get('home')} v {m.get('away')}",
         "odds": o,
         "baseline_odds": m.get("baseline_odds") or {},
-        "home_overall": _rec(st.get("home_overall")),
-        "away_overall": _rec(st.get("away_overall")),
+        "home_overall": home_overall,
+        "away_overall": away_overall,
         "home_venue": _rec(st.get("home_at_home")),
         "away_venue": _rec(st.get("away_at_away")),
+        "home_form": form_from_record(home_overall, st.get("home_form")),
+        "away_form": form_from_record(away_overall, st.get("away_form")),
+        "home_table": st.get("home_table") or {},
+        "away_table": st.get("away_table") or {},
+        "home_utid": st.get("home_utid"),
+        "away_utid": st.get("away_utid"),
+        "home_lower_tier": bool(st.get("home_lower_tier")),
+        "away_lower_tier": bool(st.get("away_lower_tier")),
         "h2h": h2h if h2h.get("n") else {"n": 0},
         "cup": is_cup(m.get("league", ""), m.get("country", "")),
-        "has_stats": bool(_rec(st.get("home_overall")) and _rec(st.get("away_overall"))),
+        "has_stats": bool(home_overall and away_overall),
     }
 
 
@@ -333,6 +625,9 @@ def rule_b_h2h_dc(mv, vig):
     short_fav = fav_odds <= T["B_short_fav_max"]
     if collapse and not short_fav:
         return []
+    form_ok, form_why = dc_form_agrees(mv, sel, strict=True)
+    if not form_ok:
+        return []
     dog_name = mv["home"] if dog == "home" else mv["away"]
     h = mv["h2h"]
     rec = (f"{h.get('away_w',0)}W-{h.get('draws',0)}D-{h.get('home_w',0)}L" if dog == "away"
@@ -346,7 +641,7 @@ def rule_b_h2h_dc(mv, vig):
         "rule": "H2H_DC_MISMATCH", "selection": sel,
         "model_prob": unb,
         "detail": (f"underdog {dog_name} unbeaten in {unb*100:.0f}% of last {n} H2H ({rec}); "
-                   f"{sel} @ {dc_odds} (vig-free {fair*100:.1f}%); " + "; ".join(why)),
+                   f"{sel} @ {dc_odds} (vig-free {fair*100:.1f}%); {form_why}; " + "; ".join(why)),
     }]
 
 
@@ -466,13 +761,27 @@ def selection_label(mv, sel):
 
 def _market_ctx(mv, vig):
     o = mv["odds"]
+    x = o.get("1x2") or {}
+    dog = underdog_side(mv)
+    dog_form = _form_of(mv, dog) if dog else None
     return {"cup": mv["cup"], "vig_1x2_pct": vig["markets"]["1x2"]["vig_pct"],
             "O2.5": (o.get("ou") or {}).get("O2.5"), "U2.5": (o.get("ou") or {}).get("U2.5"),
             "GG": (o.get("btts") or {}).get("GG"),
+            "H": x.get("H"), "D": x.get("D"), "A": x.get("A"),
             "fair_O2.5": vig["markets"]["ou25"]["fair"].get("O2.5"),
             "fair_GG": vig["markets"]["btts"]["fair"].get("GG"),
             "kickoff_gmt": mv["kickoff_gmt"], "match": mv["match"],
-            "league": f"{mv['country']} | {mv['league']}", "home": mv["home"], "away": mv["away"]}
+            "league": f"{mv['country']} | {mv['league']}", "home": mv["home"], "away": mv["away"],
+            "home_form": mv.get("home_form"), "away_form": mv.get("away_form"),
+            "home_fts": (mv.get("home_overall") or {}).get("fts"),
+            "away_fts": (mv.get("away_overall") or {}).get("fts"),
+            "home_table": mv.get("home_table") or {}, "away_table": mv.get("away_table") or {},
+            "home_utid": mv.get("home_utid"), "away_utid": mv.get("away_utid"),
+            "home_lower_tier": mv.get("home_lower_tier"), "away_lower_tier": mv.get("away_lower_tier"),
+            "underdog": dog, "underdog_fts": (dog_form or {}).get("fts") if dog_form else (
+                (mv.get("home_overall") or {}).get("fts") if dog == "home" else (mv.get("away_overall") or {}).get("fts")
+            ),
+            "odds": o}
 
 
 def market_index(matches: list) -> dict:
@@ -533,6 +842,7 @@ def stage1_scan(matches: list) -> dict:
                 "sporty": {"eventId": mv["event_id"], **sid},
                 "status": "PENDING_TEAM_NEWS",
                 "match_markets": _market_ctx(mv, vig),
+                "home_form": mv.get("home_form"), "away_form": mv.get("away_form"),
             })
     # conflict detection within a match (kept, but flagged)
     for c in candidates:
@@ -601,9 +911,34 @@ def apply_veto_gate(candidates: list, dossier: dict | None) -> list:
             sels = b.get("selections")
             if sels and c["selection"] not in sels:
                 continue
+            if b.get("flag") in IGNORED_BOOSTER_FLAGS:
+                c.setdefault("warnings", [])
+                c["warnings"].append(
+                    f"{b['flag']}: opponent injury headlines are ignored and do not boost confidence"
+                )
+                continue
             if b.get("flag") in BOOSTER_FLAGS:
                 c["boosters"].append(f"{b['flag']}: {b.get('note', '')}".rstrip(": "))
                 c["confidence"] += BOOSTER_FLAGS[b["flag"]]
+        # v1.2 structural gates: DC form + favourite conceding / losing / congestion
+        ctx = c.get("match_markets") or {}
+        mv_gate = {
+            "home": ctx.get("home") or (c.get("match") or " v ").split(" v ")[0],
+            "away": ctx.get("away") or "",
+            "odds": ctx.get("odds") or {"1x2": {"H": ctx.get("H"), "A": ctx.get("A")}},
+            "home_overall": {"unbeaten": None, "fts": ctx.get("home_fts"), "n": 10,
+                             "w": 0, "d": 0, "l": 0, "record": None, "loss_rate": None},
+            "away_overall": {"unbeaten": None, "fts": ctx.get("away_fts"), "n": 10,
+                             "w": 0, "d": 0, "l": 0, "record": None, "loss_rate": None},
+            "home_form": c.get("home_form") or ctx.get("home_form"),
+            "away_form": c.get("away_form") or ctx.get("away_form"),
+        }
+        if c.get("selection") in ("1X", "X2", "12"):
+            form_ok, form_why = dc_form_agrees(mv_gate, c["selection"], strict=False)
+            if not form_ok:
+                c["veto_reasons"].append(f"DC_RECENT_FORM_GATE: {form_why}")
+            for reason in favourite_dc_risks(mv_gate, c["selection"]):
+                c["veto_reasons"].append(reason)
         # cup totals picks must have an explicit cup-profile clearance
         if "NEEDS_CUP_PROFILE_CHECK" in c.get("tags", []) and not entry.get("cup_profile_checked"):
             c["status"] = "PENDING_TEAM_NEWS"
@@ -630,12 +965,14 @@ def _dossier_entries(dossier):
 
 
 def cup_rotation_pivot(legs: list, dossier: dict | None, matches: dict | None) -> tuple[list, list]:
-    """v1.1 Stage 2 CUP ROTATION GOALS PIVOT (Joe, 22 Dec 2026).
+    """v1.2 Stage 2 CUP ROTATION GOALS PIVOT (Joe, 22 Dec 2026; GG trap tightened 23 Dec).
 
     In a cup match (competition name keyword, or `is_cup: true` on the match / dossier entry) where the
     team-news dossier confirms heavy rotation (YOUTH_OR_HEAVY_ROTATION or CUP_TOTALS_MISMATCH):
       1. VETO Under 2.5 and any fragile side pick (1X2 1/X/2, Double Chance 1X/X2/12) on that match.
       2. PIVOT to goals: Over 2.5 if O2.5 >= 1.35; otherwise GG if O2.5 < 1.35 and GG >= 1.45.
+         v1.2: never pivot to GG when the underdog is lower-tier, bottom-table, high-FTS, or a heavy
+         underdog (1X2 >= 4.00). In that case take Over 2.5 if it is still >= 1.35, otherwise pass.
          Requires 1X2 vig <= 9.5%. Pivot leg: rules [RULE_CUP_ROTATION_GOALS], status APPROVED,
          tier CORE if both teams rotate or the cup totals history confirms overs, else VALUE.
     Returns (updated legs, pivot legs).
@@ -677,7 +1014,13 @@ def cup_rotation_pivot(legs: list, dossier: dict | None, matches: dict | None) -
         elif _ok(o25) and float(o25) >= T["P_o25_min_odds"]:
             pick = "O2.5"
         elif _ok(o25) and float(o25) < T["P_o25_min_odds"] and _ok(gg) and float(gg) >= T["P_gg_min_odds"]:
-            pick = "GG"
+            trap, trap_why = underdog_gg_trap(ctx)
+            if trap:
+                pick = None
+                why = (f"no GG pivot: {trap_why}; O2.5 {o25} < {T['P_o25_min_odds']}, "
+                       f"pass rather than rely on the underdog scoring")
+            else:
+                pick = "GG"
         else:
             why = f"no pivot: O2.5 {o25} < {T['P_o25_min_odds']} and GG {gg} < {T['P_gg_min_odds']} (or missing)"
         both_rotating = bool(e.get("both_teams_rotating")) or any(
@@ -743,6 +1086,60 @@ def build_slip(legs: list) -> dict:
     for l in chosen:
         total *= l["odds"]
     return {"legs": chosen, "n_legs": len(chosen), "total_odds": round(total, 2)}
+
+
+SAFE_MARKETS = {"1X", "X2", "12"}
+CHASE_MARKETS = {"1", "X", "2", "GG", "O2.5", "U2.5", "NG"}
+
+
+def apply_previous_run_guards(legs: list, previous_feed: dict | None) -> list:
+    """Keep morning/hourly runs from re-adding vetoed traps or chasing odds off a safer market."""
+    if not previous_feed:
+        return legs
+    prev_legs = previous_feed.get("legs") or []
+    vetoed = {
+        (leg.get("eventId") or leg.get("event_id"), leg.get("selection"))
+        for leg in prev_legs
+        if (leg.get("status") == "VETOED") and (leg.get("eventId") or leg.get("event_id")) and leg.get("selection")
+    }
+    approved_safe = {}
+    for leg in prev_legs:
+        eid = leg.get("eventId") or leg.get("event_id")
+        sel = leg.get("selection")
+        if leg.get("status") == "APPROVED" and eid and sel in SAFE_MARKETS:
+            approved_safe[eid] = leg
+    out = []
+    for leg in legs:
+        leg = dict(leg)
+        key = (leg.get("event_id"), leg.get("selection"))
+        if key in vetoed and leg.get("status") == "APPROVED":
+            if "RULE_CUP_ROTATION_GOALS" not in (leg.get("rules") or []):
+                leg.setdefault("veto_reasons", [])
+                leg["veto_reasons"].append(
+                    "PREVIOUSLY_VETOED_TRAP: this selection was already vetoed on an earlier run today"
+                )
+                leg["status"] = "VETOED"
+        safe = approved_safe.get(leg.get("event_id"))
+        if (
+            safe
+            and leg.get("status") == "APPROVED"
+            and leg.get("selection") != safe.get("selection")
+            and leg.get("selection") in CHASE_MARKETS
+            and "RULE_CUP_ROTATION_GOALS" not in (leg.get("rules") or [])
+        ):
+            try:
+                chasing = float(leg.get("odds") or 0) > float(safe.get("odds") or safe.get("sportyOdds") or 0)
+            except (TypeError, ValueError):
+                chasing = True
+            if chasing:
+                leg.setdefault("veto_reasons", [])
+                leg["veto_reasons"].append(
+                    f"MARKET_DOWNGRADE_CHASE: earlier run approved safer {safe.get('selection')} "
+                    f"@ {safe.get('odds')}; refusing {leg.get('selection')} @ {leg.get('odds')}"
+                )
+                leg["status"] = "VETOED"
+        out.append(leg)
+    return out
 
 
 # ----------------------------------------------------------------------------------------------
@@ -814,6 +1211,22 @@ def live_matches(after_hhmm: str | None = None) -> tuple[list, dict]:
             stats["away_overall"] = _block([[r[2], r[3]] for r in ar[:10]])
             stats["home_at_home"] = _block([[r[2], r[3]] for r in hr if r[1]][:10])
             stats["away_at_away"] = _block([[r[2], r[3]] for r in ar if not r[1]][:10])
+            stats["home_form"] = form_from_rows(hr, ko)
+            stats["away_form"] = form_from_rows(ar, ko)
+            stats["home_utid"], home_season = bt.primary_competition(bt.lastx(hu), hu, ko)
+            stats["away_utid"], away_season = bt.primary_competition(bt.lastx(au), au, ko)
+            cup_fixture = is_cup(t.get("name", ""), t.get("categoryName", ""))
+            if cup_fixture:
+                stats["home_table"] = bt.table_position(home_season, hu)
+                stats["away_table"] = bt.table_position(away_season, au)
+                if stats["home_utid"] and stats["away_utid"] and stats["home_utid"] != stats["away_utid"]:
+                    # Cross-competition cup tie: the longer 1X2 price is treated as the lower-tier side.
+                    hx = odds.get("1x2") or {}
+                    if _ok(hx.get("H")) and _ok(hx.get("A")):
+                        if float(hx["H"]) > float(hx["A"]):
+                            stats["home_lower_tier"] = True
+                        elif float(hx["A"]) > float(hx["H"]):
+                            stats["away_lower_tier"] = True
             h2h = []
             for mm in bt.versus(hu, au):
                 if mm.get("canceled") or mm.get("postponed") or mm.get("walkover"):
@@ -1065,8 +1478,8 @@ def backtest_dec22():
     for l in slip["legs"]:
         print(f"  {l['kickoff_gmt']}  {l['match']} -- {l['selection_label']} @ {l['odds']}  [{l['tier']}]  -> {l.get('result')}")
 
-    # v1.1 cup-rotation goals pivot
-    print("\nCUP-ROTATION GOALS PIVOT (v1.1, RULE_CUP_ROTATION_GOALS)")
+    # v1.2 cup-rotation goals pivot
+    print("\nCUP-ROTATION GOALS PIVOT (v1.2, RULE_CUP_ROTATION_GOALS)")
     print("----------------------------------------------------")
     if not pivots:
         print("  no cup matches with confirmed rotation in the dossier")
