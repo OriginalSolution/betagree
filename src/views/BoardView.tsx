@@ -55,6 +55,7 @@ export default function BoardView({
       if (!ignoreDate && !inDayScope(match.kickoff, dayScope, now)) return false;
       const focus = marketView(match, market);
       if (!focus?.pick) return false;
+      if (market === 'betmines' && !match.betminesPick && !(feed.betminesBoards?.consensusMarket?.week || []).some((row) => row.matchId === match.id)) return false;
       if (chip === 'safe' && ((focus.sources || 0) < 2 || (focus.agreement || 0) < 0.8 || match.squadVerdict?.verdict === 'downgrade')) return false;
       if (chip === 'value' && match.marketInvestigation?.verdict !== 'value' && !((focus.sources || 0) >= 2 && (focus.valueEdge || 0) >= 0.01)) return false;
       if (chip === 'skip' && !match.chaos?.high) return false;

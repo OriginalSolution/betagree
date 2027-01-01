@@ -47,6 +47,15 @@ export function marketView(match: MatchCard, market: MarketFilter): MarketConsen
     const capped = preferredCappedMarket(match);
     return capped && allowsDisplayedPick(capped) ? capped : null;
   }
+  if (market === 'betmines') {
+    const pick = match.betminesPick;
+    const marketId = (pick?.market || null) as MarketId | null;
+    if (marketId && pick?.pick) {
+      const row = match.markets[marketId];
+      if (row?.pick === pick.pick) return row;
+    }
+    return null;
+  }
   const ids = FILTER_MARKETS[market] || [market as MarketId];
   const ranked = ids
     .map((id) => match.markets[id])

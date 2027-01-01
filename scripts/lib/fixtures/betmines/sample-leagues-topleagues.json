@@ -1,0 +1,56 @@
+[
+ {
+  "countryCode": "GH",
+  "id": 111,
+  "league": {
+   "country": {
+    "cloudFlagUrl": "https://cdn.sportmonks.com/images/countries/png/short/en.png",
+    "fifaCode": "ENG,NIR,SCO,WAL",
+    "id": 462,
+    "leagues": [],
+    "name": "England",
+    "updateDateTime": "2023-07-11T12:06:19"
+   },
+   "currentSeasonId": 28083,
+   "currentSeasonName": "2026/2027",
+   "currentStageId": 77482558,
+   "id": 8,
+   "isActive": true,
+   "isCup": false,
+   "isImportant": true,
+   "logoUrl": "https://cdn.sportmonks.com/images/soccer/leagues/8/8.png",
+   "momentum": true,
+   "name": "Premier League",
+   "priority": 1,
+   "updatedDateTime": "2027-01-01T00:45:17Z"
+  },
+  "priority": 1
+ },
+ {
+  "countryCode": "GH",
+  "id": 112,
+  "league": {
+   "country": {
+    "cloudFlagUrl": "https://bm-assets.ams3.digitaloceanspaces.com/countries/europe1.png",
+    "id": 41,
+    "leagues": [],
+    "name": "Europe",
+    "updateDateTime": "2023-07-11T12:05:49"
+   },
+   "currentSeasonId": 28155,
+   "currentSeasonName": "2026/2027",
+   "currentStageId": 77484090,
+   "id": 2,
+   "isActive": true,
+   "isCup": true,
+   "isImportant": true,
+   "logoUrl": "https://cdn.sportmonks.com/images/soccer/leagues/2/2.png",
+   "momentum": true,
+   "name": "Champions League",
+   "priority": 1,
+   "updatedDateTime": "2027-01-01T00:45:17Z"
+  },
+  "priority": 2
+ },
+ "…[9 more of 11]"
+]

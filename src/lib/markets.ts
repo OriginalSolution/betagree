@@ -12,6 +12,7 @@ export const MARKET_FILTERS: { id: MarketFilter; label: string }[] = [
   { id: 'ht', label: '1st Half' },
   { id: 'team', label: 'Team Goals' },
   { id: 'combos', label: 'Combos' },
+  { id: 'betmines', label: 'BetMines × Consensus' },
 ];
 
 export const FILTER_MARKETS: Record<MarketFilter, MarketId[]> = {
@@ -26,6 +27,7 @@ export const FILTER_MARKETS: Record<MarketFilter, MarketId[]> = {
   ht: ['ht1x2', 'htdc', 'htou05', 'htou15'],
   team: ['homeOu05', 'homeOu15', 'awayOu05', 'awayOu15'],
   combos: ['combo1x2Btts', 'comboOu25Btts', 'combo1x2Ou25', 'comboDcBtts', 'comboDcOu15', 'comboDcOu25'],
+  betmines: ['1x2', 'dc', 'dnb', 'ou15', 'ou25', 'ou35', 'btts'],
 };
 
 export const CARD_MARKETS: { id: MarketId; label: string }[] = [
@@ -125,9 +127,14 @@ export const CODE_FEEDS: { id: string; label: string; variants: boolean }[] = [
   { id: 'betex', label: 'BetEX', variants: true },
   { id: 'betex-slip', label: 'BetEX 8-leg', variants: false },
   { id: 'betking', label: 'BetKing', variants: true },
+  { id: 'betmines-consensus-today', label: 'BetMines × Consensus Today', variants: false },
+  { id: 'betmines-consensus-week', label: 'BetMines × Consensus Week', variants: false },
+  { id: 'betmines-best-leagues-today', label: 'Best leagues Today', variants: false },
+  { id: 'betmines-best-leagues-week', label: 'Best leagues Week', variants: false },
 ];
 
 export function marketFeedId(market: MarketFilter) {
+  if (market === 'betmines') return 'betmines-consensus-today';
   return market === 'all' ? 'full' : `market-${market}`;
 }
 

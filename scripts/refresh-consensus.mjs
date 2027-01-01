@@ -19,6 +19,8 @@ import { pullFinishedResults } from './lib/results.mjs';
 import { applyPricingEdge, normalizePricingEdgeFeed } from './lib/pricing-edge.mjs';
 import { attachBetexPicks, buildBetexBoard } from './lib/betex-board.mjs';
 import { attachBetkingPicks, buildBetkingBoard } from './lib/betking.mjs';
+import { attachBetminesPicks, buildBetminesBoards, readBetminesSnapshot } from './lib/betmines.mjs';
+import { bookBetminesFeeds } from './lib/betmines-book.mjs';
 import { isSrlMatch, rejectSrlMatches } from './lib/srl.mjs';
 import { bookFeeds } from './lib/sportybet-book.mjs';
 import { buildAutomationMeta } from './lib/automation.mjs';
@@ -56,7 +58,7 @@ const SOURCE_CONCURRENCY = 16;
 const SOURCE_TIMEOUT_MS = 35000;
 const SOURCE_BUDGET_MS = 55000;
 const RETRY_DELAYS_MS = [1500, 3500];
-const SLOW_SOURCES = new Set(['sportybet', 'espn', 'pinnacle', 'statarea', 'footystats', 'betexplorer_streaks', 'betking']);
+const SLOW_SOURCES = new Set(['sportybet', 'espn', 'pinnacle', 'statarea', 'footystats', 'betexplorer_streaks', 'betking', 'betmines']);
 const PRIORITY_SOURCES = ['sportybet'];
 
 function isTransientFailure(error) {
@@ -244,7 +246,11 @@ const betexBoard = attachInvestigationToBoard(buildBetexBoard(pricingEdgeFeed, j
 const betKingBoard = attachInvestigationToBoard(buildBetkingBoard(betkingFixtures, judgedIntel), judgedIntel);
 const preferred = applyPreferredTops(attachBetkingPicks(attachBetexPicks(judgedIntel, betexBoard), betKingBoard));
 const ruled = applyStandingRules(preferred);
-const judged = ruled.matches;
+const betminesSnapshot = await readBetminesSnapshot();
+const betminesBoards = buildBetminesBoards(betminesSnapshot, ruled.matches, {
+  sourceWeight: results.betmines?.ok ? (adapters.find((adapter) => adapter.id === 'betmines')?.weight || 1.15) : 1.15,
+});
+const judged = attachBetminesPicks(ruled.matches, betminesBoards);
 const leagueBaselines = ruled.leagueBaselines;
 const extraStreaks = applyStreakDna(
   judgedAll.filter((row) => row.streakOnly),
@@ -259,6 +265,14 @@ const bookedFeeds = await bookFeeds(judged, {
   console.warn(`SportyBet feed booking skipped: ${error.message}`);
   return previousConsensus?.bookedFeeds || {};
 });
+const betminesBooked = await bookBetminesFeeds(betminesBoards, judged, {
+  region: results.sportybet?.region || 'gh',
+  previous: previousConsensus?.bookedFeeds || null,
+}).catch((error) => {
+  console.warn(`BetMines SportyBet booking skipped: ${error.message}`);
+  return {};
+});
+Object.assign(bookedFeeds, betminesBooked);
 const matches = judged;
 
 accuracy.pending = mergePending(accuracy.pending, pendingFromMatches(matches), accuracy.gradedIds);
@@ -361,6 +375,7 @@ const feed = {
   streakBoard: streakBoard.map(slimStreakCard),
   betexBoard,
   betKingBoard,
+  betminesBoards,
   marketCoverage: marketCoverage(matches),
   bookedFeeds,
   matches: matches.map(slimPublicMatch),
@@ -406,7 +421,7 @@ console.log(
   `Streaks: ${streakStats.total} total, ${streakStats.eligible} eligible, ${streakStats.flagged} flagged, ${streakStats.excluded} excluded, today ${streakStats.today}, long week ${streakStats.longWeek}`,
 );
 console.log(
-  `BetEX board ${betexBoard.length} legs · BetKing board ${betKingBoard.length} picks · SRL excluded`,
+  `BetEX board ${betexBoard.length} legs · BetKing board ${betKingBoard.length} picks · BetMines × Consensus ${betminesBoards.consensusMarket?.today?.length || 0} today · SRL excluded`,
 );
 console.log(
   `High-odds intel: ${feed.highOddsIntel?.investigated || 0} investigated, ${feed.highOddsIntel?.trap || 0} traps, ${feed.highOddsIntel?.caution || 0} caution, ${feed.highOddsIntel?.value || 0} value`,

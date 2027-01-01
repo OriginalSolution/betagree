@@ -20,7 +20,7 @@ export type MarketId =
   | 'comboDcBtts'
   | 'comboDcOu15'
   | 'comboDcOu25';
-export type MarketFilter = 'all' | '1x2' | 'dc' | 'dnb' | 'ou15' | 'ou25' | 'ou35' | 'btts' | 'ht' | 'team' | 'combos';
+export type MarketFilter = 'all' | '1x2' | 'dc' | 'dnb' | 'ou15' | 'ou25' | 'ou35' | 'btts' | 'ht' | 'team' | 'combos' | 'betmines';
 export type SourceCategory = 'bookmaker' | 'statistical model' | 'community' | 'editorial' | string;
 
 export type SourceHealth = {
@@ -177,6 +177,8 @@ export type BookedFeed = {
   reused?: boolean;
   stale?: boolean;
   variants?: Partial<Record<BookVariantId, BookedFeed>>;
+  slips?: BookedFeed[];
+  dateKey?: string | null;
 };
 
 export type TrapSignal = {
@@ -300,6 +302,7 @@ export type MatchCard = {
   streakOnly?: boolean;
   betexPick?: { market: string | null; pick: string | null; label: string | null; odds: number | null; agreement: number | null; sources: number; booking?: SportySelection | null } | null;
   betkingPick?: { market: string | null; pick: string | null; label: string | null; odds: number | null; agreement: number | null; sources: number; booking?: SportySelection | null } | null;
+  betminesPick?: { market: string | null; pick: string | null; label: string | null; odds: number | null; agreement: number | null; sources: number; agreeing?: number; booking?: SportySelection | null; score?: number | null } | null;
   betexSlip?: boolean;
   betking?: BetkingBoardRow | null;
 }
@@ -343,6 +346,59 @@ export type BetexBoardRow = {
   pricingEdgeNote: string | null;
   marketInvestigation?: MarketInvestigation | null;
   matched: boolean;
+};
+
+export type BetminesBoardRow = {
+  id: string;
+  matchId: string | null;
+  home: string;
+  away: string;
+  league: string | null;
+  kickoff: string;
+  dateKey: string | null;
+  tab?: string | null;
+  market: string;
+  pick: string;
+  label: string | null;
+  odds: number | null;
+  score: number | null;
+  trendPct: number | null;
+  homeForm: string | null;
+  awayForm: string | null;
+  homeFts: number | null;
+  awayFts: number | null;
+  advancedFreq: number | null;
+  leagueAlign: number | null;
+  leagueAvgGoals: number | null;
+  consensus: boolean;
+  agreement: number | null;
+  agreeing: number;
+  sources: number;
+  passesStatsFilter: boolean;
+  booking: SportySelection | null;
+};
+
+export type BetminesDayGroup = {
+  dateKey: string;
+  rows: BetminesBoardRow[];
+  slips: BetminesBoardRow[][];
+};
+
+export type BetminesTabBoard = {
+  rows: BetminesBoardRow[];
+  today: BetminesBoardRow[];
+  week: BetminesBoardRow[];
+  days: BetminesDayGroup[];
+};
+
+export type BetminesBoards = {
+  generatedAt?: string;
+  premium?: boolean;
+  reachable?: boolean;
+  transport?: string | null;
+  xgAvailable?: boolean;
+  consensusMarket: BetminesTabBoard;
+  tabs: Record<string, BetminesTabBoard>;
 };
 
 export type BetkingBoardRow = {
@@ -604,6 +660,7 @@ export type ConsensusFeed = {
   streakBoard?: StreakCard[];
   betexBoard?: BetexBoardRow[];
   betKingBoard?: BetkingBoardRow[];
+  betminesBoards?: BetminesBoards;
   bookedFeeds?: Record<string, BookedFeed>;
   automation?: {
     mode?: string;

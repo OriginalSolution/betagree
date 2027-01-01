@@ -1,0 +1,26 @@
+name: BetMines reachability
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install curl_cffi || echo "curl_cffi unavailable"
+      - name: Probe BetMines from Actions
+        env:
+          BETMINES_USERNAME: ${{ secrets.BETMINES_USERNAME }}
+          BETMINES_PASSWORD: ${{ secrets.BETMINES_PASSWORD }}
+        run: |
+          node scripts/probe-betmines.mjs
+          echo "BetMines reachable from GitHub Actions"

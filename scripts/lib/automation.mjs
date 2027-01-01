@@ -9,9 +9,10 @@ export function flattenBookedSlips(bookedFeeds) {
     if (!feed || typeof feed !== 'object') continue;
     if (feed.variants && typeof feed.variants === 'object') {
       for (const variant of Object.values(feed.variants)) rows.push(variant);
-      continue;
+    } else {
+      rows.push(feed);
     }
-    rows.push(feed);
+    if (Array.isArray(feed.slips)) rows.push(...feed.slips);
   }
   return rows;
 }

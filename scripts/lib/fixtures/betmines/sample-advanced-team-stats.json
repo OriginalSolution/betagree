@@ -1,0 +1,66 @@
+[
+ {
+  "cloudFlagUrl": "https://cdn.sportmonks.com/images/countries/png/short/en.png",
+  "countryFifaCode": "ENG,NIR,SCO,WAL",
+  "countryName": "England",
+  "frequency": 1,
+  "league": {
+   "id": 39,
+   "name": "EFL Trophy"
+  },
+  "nbMatches": 4,
+  "occurrences": 4,
+  "season": {
+   "id": 28046,
+   "name": "2026/2027"
+  },
+  "team": {
+   "id": 226634,
+   "logoPath": "https://cdn.sportmonks.com/images/soccer/teams/10/226634.png",
+   "name": "Arsenal U21"
+  }
+ },
+ {
+  "cloudFlagUrl": "https://cdn.sportmonks.com/images/countries/png/short/en.png",
+  "countryFifaCode": "ENG,NIR,SCO,WAL",
+  "countryName": "England",
+  "frequency": 1,
+  "league": {
+   "id": 39,
+   "name": "EFL Trophy"
+  },
+  "nbMatches": 4,
+  "occurrences": 4,
+  "season": {
+   "id": 28046,
+   "name": "2026/2027"
+  },
+  "team": {
+   "id": 251,
+   "logoPath": "https://cdn.sportmonks.com/images/soccer/teams/27/251.png",
+   "name": "Huddersfield Town"
+  }
+ },
+ {
+  "cloudFlagUrl": "https://cdn.sportmonks.com/images/countries/png/short/en.png",
+  "countryFifaCode": "ENG,NIR,SCO,WAL",
+  "countryName": "England",
+  "frequency": 1,
+  "league": {
+   "id": 39,
+   "name": "EFL Trophy"
+  },
+  "nbMatches": 4,
+  "occurrences": 4,
+  "season": {
+   "id": 28046,
+   "name": "2026/2027"
+  },
+  "team": {
+   "id": 256975,
+   "logoPath": "https://cdn.sportmonks.com/images/soccer/teams/15/256975.png",
+   "name": "Crystal Palace U21"
+  }
+ },
+ "…[2 more of 5]"
+]
