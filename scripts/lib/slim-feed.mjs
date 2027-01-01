@@ -121,7 +121,15 @@ export function buildConsensusBootFeed(feed, { now = Date.now() } = {}) {
     boot = packInstantBootFeed(slim, ranked, Math.min(matchCount, ranked.length), {
       includeStreakBoard: false,
       dropOptionalBoards: true,
+      tight: true,
     });
+  }
+  while (
+    (byteLength(boot) > CONSENSUS_INSTANT_BOOT_MAX_BYTES || gzipLength(boot) > CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES)
+    && matchCount > Math.min(24, ranked.length)
+  ) {
+    matchCount -= 1;
+    boot = packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard: false, dropOptionalBoards: true, tight: true });
   }
 
   assertPayloadSize('consensus-boot.json', boot, {
@@ -131,8 +139,8 @@ export function buildConsensusBootFeed(feed, { now = Date.now() } = {}) {
   return boot;
 }
 
-function packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard, dropOptionalBoards = false }) {
-  const matches = ranked.slice(0, matchCount).map(slimInstantBootMatch);
+function packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard, dropOptionalBoards = false, tight = false }) {
+  const matches = ranked.slice(0, matchCount).map((match) => slimInstantBootMatch(match, { tight }));
   const ids = new Set(matches.map((match) => match.id));
   const boot = {
     product: slim.product || 'betagree',
@@ -164,7 +172,7 @@ function packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard, dro
     betminesBoards: slimBetminesBoards(slim.betminesBoards, { todayOnly: true, limit: 4, compact: true, includeTabs: true }),
     consensusTiers: slimConsensusTiers(slim.matches || matches),
     marketCoverage: slim.marketCoverage || null,
-    bookedFeeds: slimBootBookedFeeds(slim.bookedFeeds),
+    bookedFeeds: slimBootBookedFeeds(slim.bookedFeeds, { codesOnly: tight }),
     matches,
     rules: slim.rules || null,
     automation: slim.automation || buildAutomationMeta(slim),
@@ -184,7 +192,7 @@ function instantBootOverTarget(boot) {
     || gzipLength(boot) > CONSENSUS_INSTANT_BOOT_TARGET_GZIP_BYTES;
 }
 
-function slimInstantBootMatch(match) {
+function slimInstantBootMatch(match, { tight = false } = {}) {
   const slim = slimBootMatch(match);
   const markets = {};
   for (const [marketId, market] of Object.entries(slim.markets || {})) {
@@ -240,6 +248,14 @@ function slimInstantBootMatch(match) {
   delete slim.awayLogo;
   delete slim.pricingEdge;
   delete slim.vig1x2Pct;
+  if (tight) {
+    delete slim.formDna;
+    delete slim.squadVerdict;
+    delete slim.marketInvestigation;
+    delete slim.dnaDecision;
+    delete slim.leagueGoalBenchmark;
+    delete slim.streaks;
+  }
   return dropEmpty(slim);
 }
 
@@ -290,9 +306,10 @@ function slimBootSources(sources) {
   return next;
 }
 
-function slimBootBookedFeeds(bookedFeeds) {
+function slimBootBookedFeeds(bookedFeeds, { codesOnly = false } = {}) {
   const next = {};
   for (const [id, feed] of Object.entries(bookedFeeds || {})) {
+    if (codesOnly && !feed?.code && !feed?.variants) continue;
     next[id] = slimBootBookedFeed(feed);
   }
   return next;

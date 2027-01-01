@@ -132,9 +132,11 @@ export async function betminesRequest(path, {
         return accepted.body;
       }
       lastError = accepted.error;
+      console.warn(`BetMines ${name} ${method} ${path.split('?')[0]} failed: ${accepted.error?.message || 'rejected'}`);
       if (accepted.stop) break;
     } catch (error) {
       lastError = error;
+      console.warn(`BetMines ${name} ${method} ${path.split('?')[0]} error: ${safeError(error)}`);
     }
   }
   throw lastError || new Error('BetMines request failed');
@@ -202,8 +204,12 @@ async function fetchTransport({ url, method, body, headers, timeoutMs }) {
   return { status: response.status, body: await response.text() };
 }
 
-function curlTransport({ url, method, body, headers, timeoutMs }) {
-  return spawnCurl('curl', buildCurlArgs({ url, method, headers, timeoutMs }), body, timeoutMs + 2000);
+async function curlTransport({ url, method, body, headers, timeoutMs }) {
+  try {
+    return await spawnCurl('curl', buildCurlArgs({ url, method, headers, timeoutMs, compressed: true }), body, timeoutMs + 2000);
+  } catch (error) {
+    return spawnCurl('curl', buildCurlArgs({ url, method, headers, timeoutMs, compressed: false }), body, timeoutMs + 2000);
+  }
 }
 
 function curlCffiTransport({ url, method, body, headers, timeoutMs }) {
@@ -232,8 +238,9 @@ function curlCffiTransport({ url, method, body, headers, timeoutMs }) {
   });
 }
 
-function buildCurlArgs({ url, method, headers, timeoutMs }) {
-  const args = ['-sS', '-L', '--compressed', '-X', method, '-m', String(Math.ceil(timeoutMs / 1000)), '-w', '\n__HTTP_STATUS__:%{http_code}'];
+function buildCurlArgs({ url, method, headers, timeoutMs, compressed = true }) {
+  const args = ['-sS', '-L', '-X', method, '-m', String(Math.ceil(timeoutMs / 1000)), '-w', '\n__HTTP_STATUS__:%{http_code}'];
+  if (compressed) args.splice(2, 0, '--compressed');
   for (const [key, value] of Object.entries(headers || {})) {
     if (value == null || value === '') continue;
     args.push('-H', `${key}: ${value}`);
