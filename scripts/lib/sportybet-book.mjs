@@ -605,7 +605,8 @@ async function postShare(region, selections) {
       lastError = error;
       if (isRejectedSelectionError(error)) throw error;
       if (attempt < BOOK_RETRY_ATTEMPTS) {
-        const delay = error.rateLimited ? 1800 * (2 ** (attempt - 1)) : 700 * (2 ** (attempt - 1));
+        const parseFailed = /unexpected end of json|invalid json/i.test(error.message || '');
+        const delay = error.rateLimited || parseFailed ? 1800 * (2 ** (attempt - 1)) : 700 * (2 ** (attempt - 1));
         await sleep(delay);
       }
     }
