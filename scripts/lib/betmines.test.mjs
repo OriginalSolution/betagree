@@ -234,6 +234,12 @@ test('splits ranked day slips at 10 legs and books only consensus-capped selecti
   ], matches);
   assert.equal(legs.length, 1);
   assert.equal(legs[0].pick, 'over');
+  const trendLegs = bookableLegs([
+    { matchId: 'sr:match:1', home: 'Alpha', away: 'Beta', market: '1x2', pick: 'home', consensus: false, odds: 1.76 },
+  ], matches);
+  assert.equal(trendLegs.length, 1);
+  assert.equal(trendLegs[0].market, 'ou15');
+  assert.ok(trendLegs[0].odds <= 1.42);
 
   const jobs = catalogBetminesJobs({
     consensusMarket: { week: [{ dateKey: '2099-01-01', matchId: 'sr:match:1', home: 'Alpha', away: 'Beta', market: 'ou15', pick: 'over', consensus: true, odds: 1.28, kickoff: '2099-01-01T15:00:00.000Z' }] },
