@@ -5,7 +5,7 @@ import BookingBar from '../components/BookingBar';
 import AutomationStatus from '../components/AutomationStatus';
 import { sitesAgreeLabel } from '../lib/consensusDisplay';
 import { resolveScopedBookedFeed } from '../lib/booking';
-import { dayScopeLabel, emptyDayScopeMessage, filterByDayScope, type DayScope } from '../lib/dayScope';
+import { dayScopeLabel, emptyDayScopeMessage, filterByDayScope, groupRowsByAccraDay, type DayScope } from '../lib/dayScope';
 
 export default function CodesView({
   feed,
@@ -24,6 +24,11 @@ export default function CodesView({
     || (feedId === 'full' ? resolveScopedBookedFeed(feed.bookedFeeds, 'full', dayScope) : null);
   const legs = (booked?.variants?.[variant]?.legs || booked?.legs || []).slice(0, 50);
   const scopedCount = filterByDayScope(feed.matches || [], dayScope).length;
+  const dayGroups = groupRowsByAccraDay(legs.map((leg) => ({ ...leg, kickoff: String(leg.kickoff || '') }))) as Array<{
+    dateKey: string;
+    label: string;
+    rows: Array<Record<string, unknown> & { kickoff: string }>;
+  }>;
   return (
     <section className="page">
       <div className="sec-h">
@@ -44,15 +49,23 @@ export default function CodesView({
             : emptyDayScopeMessage(dayScope, 0)}
         </div>
       )}
-      <div className="code-legs">
-        {legs.map((leg, index) => (
-          <article className="code-leg" key={`${String(leg.eventId || leg.matchId || index)}-${index}`}>
-            <b>{String(leg.home || '')} vs {String(leg.away || '')}</b>
-            <span>{String(leg.label || leg.selectionLabel || leg.pick || '')} · {leg.odds != null ? Number(leg.odds).toFixed(2) : '—'} · {sitesAgreeLabel(Number(leg.agreeing), Number(leg.sources))}{leg.day ? ` · ${String(leg.day)}` : ''}</span>
-            {leg.oddsException && typeof leg.oddsException === 'object' && (leg.oddsException as { isException?: boolean }).isException ? <small>&gt;1.42 Exception</small> : null}
-          </article>
-        ))}
-      </div>
+      {dayGroups.map((group) => (
+        <section className="day-group" key={group.dateKey}>
+          <div className="day-group-h">
+            <h3>{group.label}</h3>
+            <span>{group.rows.length} {group.rows.length === 1 ? 'leg' : 'legs'} · Accra</span>
+          </div>
+          <div className="code-legs">
+            {group.rows.map((leg, index) => (
+              <article className="code-leg" key={`${String(leg.eventId || leg.matchId || index)}-${index}`}>
+                <b>{String(leg.home || '')} vs {String(leg.away || '')}</b>
+                <span>{String(leg.label || leg.selectionLabel || leg.pick || '')} · {leg.odds != null ? Number(leg.odds).toFixed(2) : '—'} · {sitesAgreeLabel(Number(leg.agreeing), Number(leg.sources))}{leg.day ? ` · ${String(leg.day)}` : ''}</span>
+                {leg.oddsException && typeof leg.oddsException === 'object' && (leg.oddsException as { isException?: boolean }).isException ? <small>&gt;1.42 Exception</small> : null}
+              </article>
+            ))}
+          </div>
+        </section>
+      ))}
     </section>
   );
 }

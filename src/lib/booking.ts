@@ -35,6 +35,14 @@ export function resolveBookedFeed(feed: BookedFeed | null | undefined, variant: 
 
 export { resolveScopedBookedFeed } from '../../scripts/lib/day-scope';
 
+export async function bookSportyBetChunks(legs: SlipLeg[]) {
+  const chunks: SlipLeg[][] = [];
+  for (let i = 0; i < legs.length; i += MAX_CUSTOM_SLIP_LEGS) chunks.push(legs.slice(i, i + MAX_CUSTOM_SLIP_LEGS));
+  const booked = [];
+  for (const chunk of chunks) booked.push(await bookSportyBet(chunk));
+  return booked;
+}
+
 export function bookedOddsRange(feed?: BookedFeed | null) {
   if (feed?.oddsMin != null && feed?.oddsMax != null) return `${feed.oddsMin.toFixed(2)}–${feed.oddsMax.toFixed(2)}`;
   const odds = (feed?.legs || []).map((leg) => Number(leg.odds)).filter((value) => Number.isFinite(value) && value > 1);
