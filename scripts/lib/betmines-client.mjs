@@ -95,7 +95,8 @@ export function resetBetminesSession() {
 
 export async function betminesGet(path, options = {}) {
   await ensureBetminesSession();
-  return betminesRequest(path, options);
+  const publicPath = /^\/(fixtures\/web|leagues\/|countries\/|bets|trends)/.test(path);
+  return betminesRequest(path, publicPath ? { ...options, skipAuth: true } : options);
 }
 
 export async function betminesJson(path, options = {}) {
@@ -142,6 +143,7 @@ export async function betminesRequest(path, {
           if (cache && method === 'GET') await writeCache(cacheKey, anonAccepted.body);
           return anonAccepted.body;
         }
+        console.warn(`BetMines ${name} ${method} ${path.split('?')[0]} anonymous retry failed: ${anonAccepted.error?.message || 'rejected'}`);
       }
     } catch (error) {
       lastError = error;
