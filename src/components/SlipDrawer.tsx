@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import type { BookedFeed, BookVariantId } from '../types';
 import { clock } from '../lib/format';
-import { bookSportyBet, bookingFailureMessage, closestBookedCode, resolveBookedFeed, sportyShareUrl } from '../lib/booking';
+import { bookSportyBet, bookingFailureMessage, closestBookedCode, resolveBookedFeed, resolveScopedBookedFeed, sportyShareUrl } from '../lib/booking';
+import { dayScopeLabel, emptyDayScopeMessage, filterByDayScope, inDayScope, type DayScope } from '../lib/dayScope';
 import { slipShareText, slipTotals, sportyLegList, telegramShareUrl, whatsappShareUrl, type SlipLeg } from '../slip';
 import { feedback } from '../lib/feedback';
 import BookingBar from './BookingBar';
@@ -12,6 +13,7 @@ export default function SlipDrawer({
   legs,
   bookedFeeds,
   marketFeedId,
+  dayScope = 'today',
   onClose,
   onRemove,
   onCopy,
@@ -20,6 +22,7 @@ export default function SlipDrawer({
   legs: SlipLeg[];
   bookedFeeds?: Record<string, BookedFeed>;
   marketFeedId: string;
+  dayScope?: DayScope;
   onClose: () => void;
   onRemove: (id: string) => void;
   onCopy: (text: string, ok: string) => void;
@@ -32,16 +35,21 @@ export default function SlipDrawer({
   const totals = slipTotals(legs);
   const money = legs.length ? totals.total.toFixed(2) : '0.00';
   const pays = (parseFloat(stake) || 0) * (legs.length ? totals.total : 0);
-  const matched = useMemo(() => closestBookedCode(bookedFeeds, legs), [bookedFeeds, legs]);
-  const fallbackFeed = bookedFeeds?.[marketFeedId] || bookedFeeds?.full;
+  const scopedLegs = useMemo(() => filterByDayScope(legs, dayScope), [legs, dayScope]);
+  const outOfScope = legs.filter((leg) => !inDayScope(leg.kickoff, dayScope));
+  const matched = useMemo(() => closestBookedCode(bookedFeeds, scopedLegs), [bookedFeeds, scopedLegs]);
+  const fallbackFeed = resolveScopedBookedFeed(bookedFeeds, marketFeedId, dayScope)
+    || resolveScopedBookedFeed(bookedFeeds, 'full', dayScope)
+    || (dayScope === 'today' ? bookedFeeds?.[marketFeedId] || bookedFeeds?.full : null);
   const fallback = resolveBookedFeed(fallbackFeed, 'market');
-  const summary = slipShareText(legs, liveCode?.code || matched?.feed.code ? `SportyBet code ${liveCode?.code || matched?.feed.code}` : null);
+  const summary = slipShareText(scopedLegs, liveCode?.code || matched?.feed.code ? `SportyBet code ${liveCode?.code || matched?.feed.code}` : null);
 
   async function book() {
     setBooking(true);
     setBookError('');
     try {
-      const result = await bookSportyBet(legs);
+      if (!scopedLegs.length) throw new Error(emptyDayScopeMessage(dayScope, 0));
+      const result = await bookSportyBet(scopedLegs);
       setLiveCode(result);
       feedback('whistle', [18, 40, 18]);
     } catch (error) {
@@ -58,7 +66,10 @@ export default function SlipDrawer({
       <button className="scrim" type="button" aria-label="Close slip" onClick={onClose} />
       <section className="panel" aria-label="Slip">
         <div className="panel-top"><h2>Slip</h2><button className="text-button" type="button" onClick={onClose}>Close</button></div>
+        <p className="baseline">Booking scope: {dayScopeLabel(dayScope)}. Custom slips only book {dayScopeLabel(dayScope)} games.</p>
         {!legs.length && <p className="empty-slip">Nothing in here yet. Score a pick and it lands here.</p>}
+        {!!outOfScope.length && <p className="baseline">{outOfScope.length} pick{outOfScope.length === 1 ? '' : 's'} sit outside {dayScopeLabel(dayScope)} and will stay off this booking.</p>}
+        {!!legs.length && !scopedLegs.length && <div className="empty">{emptyDayScopeMessage(dayScope, 0)}</div>}
         {legs.map((leg) => (
           <div className="leg" key={leg.id}>
             <div>
@@ -74,9 +85,9 @@ export default function SlipDrawer({
         <div className="row"><label htmlFor="stake">Stake (GHS)</label><input id="stake" inputMode="decimal" value={stake} onChange={(event) => setStake(event.target.value.replace(/[^0-9.]/g, ''))} /></div>
         <div className="row"><span>Pays</span><strong>GHS {pays.toFixed(2)}</strong></div>
         <div className="row"><span>Chance they all win</span><strong>{legs.length ? Math.round(totals.chance * 100) + '%' : '0%'}</strong></div>
-        {!!legs.length && (
+        {!!scopedLegs.length && (
           <button className="share book custom-book" type="button" onClick={book} disabled={booking}>
-            {booking ? 'Booking custom slip…' : 'Book Custom Slip on SportyBet GH'}
+            {booking ? 'Booking custom slip…' : `Book ${dayScopeLabel(dayScope)} Slip on SportyBet GH`}
           </button>
         )}
         {liveCode && (
@@ -112,8 +123,8 @@ export default function SlipDrawer({
               <a className="chip" href={telegramShareUrl(summary)} target="_blank" rel="noopener">Share to Telegram</a>
             </div>
             <p>Copyable SportyBet leg list</p>
-            <pre className="leg-list">{sportyLegList(legs)}</pre>
-            <button className="chip" type="button" onClick={() => onCopy(sportyLegList(legs), 'Leg list copied')}>Copy leg list</button>
+            <pre className="leg-list">{sportyLegList(scopedLegs)}</pre>
+            <button className="chip" type="button" onClick={() => onCopy(sportyLegList(scopedLegs), 'Leg list copied')}>Copy leg list</button>
             {fallback?.code && (
               <p className="baseline">50-leg {fallback.label || 'market'} code stays ready if a custom book cannot finish.</p>
             )}

@@ -33,6 +33,8 @@ export function resolveBookedFeed(feed: BookedFeed | null | undefined, variant: 
   return feed.variants?.[variant] || feed;
 }
 
+export { resolveScopedBookedFeed } from '../../scripts/lib/day-scope';
+
 export function bookedOddsRange(feed?: BookedFeed | null) {
   if (feed?.oddsMin != null && feed?.oddsMax != null) return `${feed.oddsMin.toFixed(2)}–${feed.oddsMax.toFixed(2)}`;
   const odds = (feed?.legs || []).map((leg) => Number(leg.odds)).filter((value) => Number.isFinite(value) && value > 1);

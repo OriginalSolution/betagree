@@ -14,6 +14,12 @@ import {
   MAX_ODDS_CAP,
   preferredCappedMarket,
 } from './standing-rules.mjs';
+import {
+  accraDateKey,
+  filterByDayScope,
+  isLiveBookableKickoff as isScopedLiveKickoff,
+  scopedFeedLabel,
+} from './day-scope.mjs';
 
 export const BOOK_REGION = 'gh';
 export const MAX_LEGS = 40;
@@ -79,6 +85,7 @@ const FEED_DEFS = [
   { id: 'market-team', label: 'Team Goals', markets: MARKET_GROUPS.team, variants: true },
   { id: 'market-combos', label: 'Combos', markets: MARKET_GROUPS.combos, variants: true },
   { id: 'streaks-today', label: "Today's Eligible Streaks", streakWindow: 'today', maxLegs: STREAK_MAX_LEGS },
+  { id: 'streaks-tomorrow', label: "Tomorrow's Eligible Streaks", streakWindow: 'tomorrow', maxLegs: STREAK_MAX_LEGS },
   { id: 'streaks-long-week', label: 'Long Week Eligible Streaks', streakWindow: 'longWeek', maxLegs: STREAK_MAX_LEGS },
   { id: 'streaks', label: 'All Eligible Streaks', streakWindow: 'all', maxLegs: STREAK_MAX_LEGS },
   { id: 'acca-safe', label: RISK_PROFILES.safe.label, profile: 'safe' },
@@ -98,9 +105,7 @@ export function isPickFeed(def) {
 }
 
 export function isLiveBookableKickoff(kickoff, nowMs = Date.now(), bufferMs = BOOKING_KICKOFF_BUFFER_MS) {
-  const start = Date.parse(kickoff || '');
-  if (!Number.isFinite(start)) return true;
-  return start > nowMs + bufferMs;
+  return isScopedLiveKickoff(kickoff, nowMs, bufferMs);
 }
 
 export function filterLiveBookableLegs(legs, { now = Date.now(), bufferMs = BOOKING_KICKOFF_BUFFER_MS } = {}) {
@@ -115,28 +120,35 @@ export function isRejectedSelectionError(error) {
     && !/rate limited/i.test(message);
 }
 
-export function buildFeedCatalog(matches, { now = new Date() } = {}) {
-  const today = localDay(now);
+export function buildFeedCatalog(matches, { now = new Date(), dayScope = 'today' } = {}) {
+  const today = accraDateKey(now);
   const eligible = rejectSrlMatches(matches);
-  const bookable = eligible.filter((match) => isLiveBookableKickoff(match.kickoff, now.getTime()));
+  const live = eligible.filter((match) => isLiveBookableKickoff(match.kickoff, now.getTime()));
+  const bookable = scopeCatalogMatches(live, dayScope, now);
+  const date = catalogDateKey(dayScope, now);
   const catalog = {};
   for (const def of FEED_DEFS) {
+    const label = scopedCatalogLabel(def, dayScope, date);
     if (isPickFeed(def) && def.variants) {
       const variants = {};
       for (const variant of BOOK_VARIANTS) {
         variants[variant.id] = {
           id: def.id,
           variant: variant.id,
-          label: def.label,
+          label,
           sortLabel: variant.sortLabel,
           maxLegs: def.maxLegs || MARKET_MAX_LEGS,
+          dayScope,
+          date,
           legs: selectPickVariantLegs(bookable, def, variant.id),
         };
       }
       catalog[def.id] = {
         id: def.id,
-        label: def.label,
+        label,
         maxLegs: def.maxLegs || MARKET_MAX_LEGS,
+        dayScope,
+        date,
         legs: variants.market.legs,
         variants,
       };
@@ -148,16 +160,20 @@ export function buildFeedCatalog(matches, { now = new Date() } = {}) {
         variants[variant.id] = {
           id: def.id,
           variant: variant.id,
-          label: def.label,
+          label,
           sortLabel: variant.sortLabel,
           maxLegs: MARKET_MAX_LEGS,
+          dayScope,
+          date,
           legs: selectMarketVariantLegs(bookable, def, variant.id, { today, now }),
         };
       }
       catalog[def.id] = {
         id: def.id,
-        label: def.label,
+        label,
         maxLegs: MARKET_MAX_LEGS,
+        dayScope,
+        date,
         legs: variants.market.legs,
         variants,
       };
@@ -165,35 +181,63 @@ export function buildFeedCatalog(matches, { now = new Date() } = {}) {
     }
     catalog[def.id] = {
       id: def.id,
-      label: def.label,
+      label,
       maxLegs: def.maxLegs || MAX_LEGS,
-      legs: selectFeedLegs(bookable, def, { today, now }),
+      dayScope,
+      date,
+      legs: selectFeedLegs(bookable, def, { today, now, dayScope }),
     };
   }
   return catalog;
 }
 
-export function selectFeedLegs(matches, def, { today, now } = {}) {
+function scopeCatalogMatches(matches, dayScope, now) {
+  if (!dayScope || dayScope === 'all') return matches || [];
+  if (dayScope === 'today' || dayScope === 'tomorrow' || dayScope === 'next3') {
+    return filterByDayScope(matches, dayScope, now, { requireLive: false });
+  }
+  return matches || [];
+}
+
+function catalogDateKey(dayScope, now) {
+  const today = accraDateKey(now);
+  if (dayScope === 'tomorrow') return addUtcDay(today, 1);
+  return today;
+}
+
+function addUtcDay(dateKey, days) {
+  if (!dateKey) return null;
+  return accraDateKey(new Date(Date.parse(`${dateKey}T00:00:00.000Z`) + days * 86400000));
+}
+
+function scopedCatalogLabel(def, dayScope, date) {
+  if (String(def.id || '').startsWith('streaks')) return def.label;
+  if (!dayScope || dayScope === 'all') return date ? `${def.label} · All dates` : def.label;
+  return scopedFeedLabel(def.label, dayScope, date);
+}
+
+export function selectFeedLegs(matches, def, { today, now, dayScope } = {}) {
   const eligible = rejectSrlMatches(matches);
   const live = now
     ? eligible.filter((match) => isLiveBookableKickoff(match.kickoff, now.getTime()))
     : eligible;
+  const scoped = dayScope ? scopeCatalogMatches(live, dayScope, now || new Date()) : live;
   if (isPickFeed(def)) {
-    return selectPickVariantLegs(live, def, 'market').slice(0, def.maxLegs || MARKET_MAX_LEGS);
+    return selectPickVariantLegs(scoped, def, 'market').slice(0, def.maxLegs || MARKET_MAX_LEGS);
   }
   if (isMarketFeed(def)) {
-    return selectMarketVariantLegs(live, def, 'market', { today, now });
+    return selectMarketVariantLegs(scoped, def, 'market', { today, now });
   }
   if (def.profile) {
-    const slip = buildSlip(live, { targetOdds: 5, profile: def.profile });
+    const slip = buildSlip(scoped, { targetOdds: 5, profile: def.profile });
     return uniqueEventLegs(
-      slip.legs.map((leg) => legFromSlip(live, leg)).filter((leg) => leg && Number(leg.odds) > 1 && !isSrlMatch(leg)),
+      slip.legs.map((leg) => legFromSlip(scoped, leg)).filter((leg) => leg && Number(leg.odds) > 1 && !isSrlMatch(leg)),
     ).slice(0, MAX_LEGS);
   }
 
   const rows = [];
   const streakFeed = Boolean(def.streakWindow || String(def.id || '').startsWith('streaks'));
-  const slate = streakFeed ? live : upcomingSlate(live, today);
+  const slate = streakFeed ? scoped : scopedSlate(scoped, today, dayScope);
   for (const match of slate) {
     if (isHighOddsTrap(match)) continue;
     if (def.id === 'locks') {
@@ -349,9 +393,9 @@ export function selectMarketVariantLegs(matches, def, variant = 'market', { toda
   return ranked.slice(0, cap);
 }
 
-export async function bookFeeds(matches, { region = BOOK_REGION, previous = null } = {}) {
+export async function bookFeeds(matches, { region = BOOK_REGION, previous = null, now = new Date() } = {}) {
   const started = Date.now();
-  const catalog = buildFeedCatalog(rejectSrlMatches(matches));
+  const catalog = buildBookingCatalog(rejectSrlMatches(matches), { now });
   const jobs = flattenCatalogJobs(catalog);
   const uniqueJobs = [];
   const reuseByKey = new Map();
@@ -622,6 +666,8 @@ function decorateBooked(booked, job) {
     totalOdds: legs.length ? Math.round(combinedOdds * 100) / 100 : null,
     oddsMin: odds.length ? Math.min(...odds) : null,
     oddsMax: odds.length ? Math.max(...odds) : null,
+    dayScope: job.dayScope || booked.dayScope || null,
+    date: job.date || booked.date || null,
     legs,
   };
 }
@@ -819,6 +865,7 @@ function legFromMarket(match, marketId, market) {
     excludeFromLocks: Boolean(match.excludeFromLocks || match.squadVerdict?.excludeFromLocks || isHighOddsTrap(match)),
     verifiedValue: isVerifiedHighOddsValue(match),
     marketTrap: isHighOddsTrap(match),
+    day: accraDateKey(match.kickoff),
     ...booking,
   };
 }
@@ -863,28 +910,49 @@ function emptyBooked(feed, region, error) {
     legs: [],
     bookedAt: new Date().toISOString(),
     error,
+    dayScope: feed.dayScope || null,
+    date: feed.date || null,
   };
 }
 
 function localDay(date) {
-  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+  return accraDateKey(date);
 }
 
-function upcomingSlate(matches, today) {
+function scopedSlate(matches, today, dayScope) {
   const rows = matches || [];
-  const todays = today ? rows.filter((match) => localDay(new Date(match.kickoff)) === today) : rows;
-  return todays.length ? todays : rows.filter((match) => inUpcomingWindow(match, today));
+  if (!dayScope || dayScope === 'all') return rows;
+  if (dayScope === 'today' || !dayScope) {
+    return today ? rows.filter((match) => accraDateKey(match.kickoff) === today) : rows;
+  }
+  return rows;
 }
 
 function slateDay(match, today) {
-  return today && localDay(new Date(match.kickoff)) === today ? today : localDay(new Date(match.kickoff));
+  return today && accraDateKey(match.kickoff) === today ? today : accraDateKey(match.kickoff);
 }
 
-function inUpcomingWindow(match, today) {
-  if (!today) return true;
-  const kickoff = new Date(match.kickoff);
-  if (localDay(kickoff) === today) return true;
-  return kickoff.getTime() <= Date.now() + 36e5 * 36;
+export function buildBookingCatalog(matches, { now = new Date() } = {}) {
+  const todayCatalog = buildFeedCatalog(matches, { now, dayScope: 'today' });
+  const tomorrowCatalog = buildFeedCatalog(matches, { now, dayScope: 'tomorrow' });
+  const next3Catalog = buildFeedCatalog(matches, { now, dayScope: 'next3' });
+  const allCatalog = buildFeedCatalog(matches, { now, dayScope: 'all' });
+  const catalog = { ...todayCatalog };
+  for (const [id, feed] of Object.entries(tomorrowCatalog)) {
+    if (id.startsWith('streaks')) continue;
+    catalog[`${id}-tomorrow`] = rekeyCatalogFeed(feed, `${id}-tomorrow`);
+  }
+  catalog['full-next3'] = rekeyCatalogFeed(next3Catalog.full, 'full-next3');
+  catalog['full-all'] = rekeyCatalogFeed(allCatalog.full, 'full-all');
+  return catalog;
+}
+
+function rekeyCatalogFeed(feed, id) {
+  if (!feed) return feed;
+  const variants = feed.variants
+    ? Object.fromEntries(Object.entries(feed.variants).map(([key, variant]) => [key, { ...variant, id }]))
+    : undefined;
+  return { ...feed, id, variants };
 }
 
 export { FEED_DEFS };

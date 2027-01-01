@@ -2,6 +2,7 @@ import { MARKETS, bookingSelection } from './markets.mjs';
 import { hydrateBookedFeeds, hydrateConsensusFeed } from './hydrate-feed.mjs';
 import { isSrlMatch } from './srl.mjs';
 import { buildAutomationMeta } from './automation.mjs';
+import { accraDateKey } from './day-scope.mjs';
 
 export { hydrateBookedFeeds, hydrateConsensusFeed };
 import {
@@ -303,6 +304,8 @@ function slimBootBookedFeed(feed) {
     oddsMin: feed.oddsMin,
     oddsMax: feed.oddsMax,
     bookedAt: feed.bookedAt,
+    dayScope: feed.dayScope || undefined,
+    date: feed.date || undefined,
     variants: Object.keys(variants).length ? variants : undefined,
   });
 }
@@ -521,6 +524,7 @@ function slimBootMatch(match) {
     home: match.home,
     away: match.away,
     kickoff: match.kickoff,
+    day: match.day || accraDateKey(match.kickoff) || undefined,
     league: match.league,
     homeLogo: match.homeLogo || undefined,
     awayLogo: match.awayLogo || undefined,
@@ -692,6 +696,8 @@ function slimBookedFeed(feed, { includeLegs }) {
     error: feed.error,
     stale: feed.stale,
     reused: feed.reused,
+    dayScope: feed.dayScope || undefined,
+    date: feed.date || undefined,
     legs: includeLegs ? (feed.legs || []).map(slimBookedLeg) : [],
     variants: Object.keys(variants).length ? variants : undefined,
   });
@@ -714,6 +720,8 @@ function slimBookedVariant(variant, includeLegs) {
     bookedAt: variant.bookedAt,
     error: variant.error,
     stale: variant.stale,
+    dayScope: variant.dayScope || undefined,
+    date: variant.date || undefined,
     legs: includeLegs ? (variant.legs || []).map(slimBookedLeg) : [],
   });
 }
@@ -725,6 +733,7 @@ function slimBookedLeg(leg) {
     away: leg.away,
     league: leg.league,
     kickoff: leg.kickoff,
+    day: leg.day || accraDateKey(leg.kickoff) || undefined,
     market: leg.market,
     pick: leg.pick,
     label: leg.label,

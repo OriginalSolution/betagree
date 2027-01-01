@@ -182,7 +182,10 @@ test('excludes confirmed market traps from Safe, Confidence, locks, and SportyBe
   assert.equal(trapMatch.excludeFromSlips, true);
   assert.equal(isLockCandidate({ ...trapMatch, kickoff: '2099-01-01T00:00:00.000Z', trap: { alert: false }, chaos: { high: false } }), false);
 
-  const catalog = buildFeedCatalog([trapMatch, clean], { now: new Date('2026-12-23T00:00:00.000Z') });
+  const catalog = buildFeedCatalog([
+    { ...trapMatch, kickoff: '2026-12-26T18:00:00.000Z' },
+    { ...clean, kickoff: '2026-12-26T18:00:00.000Z' },
+  ], { now: new Date('2026-12-26T00:00:00.000Z') });
   const safeIds = (catalog.full.variants.safe.legs || []).map((leg) => leg.matchId);
   const confidenceIds = (catalog.full.variants.confidence.legs || []).map((leg) => leg.matchId);
   const marketIds = (catalog.full.legs || []).map((leg) => leg.matchId);

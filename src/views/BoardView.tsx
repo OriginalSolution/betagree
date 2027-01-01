@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import type { BookedFeed, BookVariantId, ConsensusFeed, MarketConsensus, MarketFilter, MarketId, MatchCard } from '../types';
 import { CARD_MARKETS, MARKET_FILTERS, marketFeedId, marketFeedLabel } from '../lib/markets';
-import { formatEdge, kickoffLabel, localDay, pct, pctRate } from '../lib/format';
+import { formatEdge, kickoffLabel, pct, pctRate } from '../lib/format';
+import { accraDateKey, inDayScope, resolveScopedBookedFeed, type DayScope } from '../lib/dayScope';
 import { marketView, matchToLeg } from '../lib/targets';
 import type { SlipLeg } from '../slip';
 import BookingBar from '../components/BookingBar';
@@ -14,25 +15,26 @@ import ConsensusMeta from '../components/ConsensusMeta';
 import DnaBreakdown from '../components/DnaBreakdown';
 import { sitesAgreeLabel } from '../lib/consensusDisplay';
 
-type DateFilter = 'today' | 'tomorrow' | 'all';
 type FeedChip = 'all' | 'safe' | 'value' | 'trap' | 'skip' | 'top' | 'squad' | 'hide-downgrade' | 'steam' | 'high-odds';
 
 export default function BoardView({
   feed,
   matches,
+  dayScope,
   slipIds,
   onAdd,
   onCopy,
 }: {
   feed: ConsensusFeed;
   matches: MatchCard[];
+  dayScope: DayScope;
+  onDayScope?: (scope: DayScope) => void;
   slipIds: string[];
   onAdd: (leg: SlipLeg) => void;
   onCopy: (text: string, ok: string) => void;
 }) {
   const [query, setQuery] = useState('');
   const [market, setMarket] = useState<MarketFilter>('all');
-  const [date, setDate] = useState<DateFilter>('today');
   const [league, setLeague] = useState('all');
   const [chip, setChip] = useState<FeedChip>('all');
   const [visibleCount, setVisibleCount] = useState(24);
@@ -41,20 +43,16 @@ export default function BoardView({
 
   const leagues = useMemo(() => ['all', ...[...new Set(matches.map((match) => match.league).filter(Boolean))].sort((a, b) => a.localeCompare(b))], [matches]);
   const topModelsReady = (feed.topModelIds || []).length > 0;
-  const locks = useMemo(() => selectTopLocks(matches, { today: localDay(new Date()), localDay }), [matches]);
+  const locks = useMemo(() => selectTopLocks(matches, { today: accraDateKey(new Date()) || undefined, localDay: (date: Date) => accraDateKey(date) || '' }), [matches]);
 
   const visible = useMemo(() => {
     const now = new Date();
-    const today = localDay(now);
-    const tomorrow = localDay(new Date(now.getTime() + 86400000));
     const rows = matches.filter((match) => {
       const haystack = `${match.home} ${match.away} ${match.league}`.toLowerCase();
       if (query && !haystack.includes(query.toLowerCase())) return false;
       if (league !== 'all' && match.league !== league) return false;
-      const kickoffDay = localDay(new Date(match.kickoff));
       const ignoreDate = chip === 'skip' || chip === 'trap' || chip === 'steam' || chip === 'high-odds';
-      if (!ignoreDate && date === 'today' && kickoffDay !== today) return false;
-      if (!ignoreDate && date === 'tomorrow' && kickoffDay !== tomorrow) return false;
+      if (!ignoreDate && !inDayScope(match.kickoff, dayScope, now)) return false;
       const focus = marketView(match, market);
       if (!focus?.pick) return false;
       if (chip === 'safe' && ((focus.sources || 0) < 2 || (focus.agreement || 0) < 0.8 || match.squadVerdict?.verdict === 'downgrade')) return false;
@@ -81,9 +79,9 @@ export default function BoardView({
       if (chip === 'high-odds') return a.kickoff.localeCompare(b.kickoff);
       return ((right?.sources || 0) >= 2 ? 1 : 0) - ((left?.sources || 0) >= 2 ? 1 : 0) || (right?.agreement || 0) - (left?.agreement || 0) || a.kickoff.localeCompare(b.kickoff);
     });
-  }, [matches, query, league, date, market, chip, topModelsReady, feed.topModelIds]);
+  }, [matches, query, league, dayScope, market, chip, topModelsReady, feed.topModelIds]);
 
-  useEffect(() => { setVisibleCount(24); }, [query, league, date, market, chip]);
+  useEffect(() => { setVisibleCount(24); }, [query, league, dayScope, market, chip]);
   useEffect(() => { setBookVariant('market'); }, [market, chip]);
 
   const selectedFeedId = marketFeedId(market);
@@ -96,7 +94,7 @@ export default function BoardView({
         <h2>Match <em>Board</em></h2>
         <span>{visible.length} live consensus {visible.length === 1 ? 'match' : 'matches'}</span>
       </div>
-      {chip === 'all' && date === 'today' && market === 'all' && (
+      {chip === 'all' && dayScope === 'today' && market === 'all' && (
         <>
           <BookingBar feed={feed.bookedFeeds?.locks} onCopy={onCopy} />
           <section className="spot">
@@ -115,7 +113,7 @@ export default function BoardView({
           <span>Confidence, odds, kickoff, Safe, Balanced, Value, and Market slips</span>
         </div>
         <BookingBar
-          feed={feed.bookedFeeds?.[selectedFeedId]}
+          feed={resolveScopedBookedFeed(feed.bookedFeeds, selectedFeedId, dayScope) || (dayScope === 'today' ? feed.bookedFeeds?.[selectedFeedId] : null)}
           variant={bookVariant}
           onVariant={setBookVariant}
           onCopy={onCopy}
@@ -130,9 +128,6 @@ export default function BoardView({
         <button type="button" className={chip === 'squad' ? 'chip squad on' : 'chip squad'} onClick={() => setChip(chip === 'squad' ? 'all' : 'squad')}>Squad Intel</button>
         <button type="button" className={chip === 'high-odds' ? 'chip y on' : 'chip y'} onClick={() => setChip(chip === 'high-odds' ? 'all' : 'high-odds')}>High-Odds Intel</button>
         <button type="button" className={chip === 'hide-downgrade' ? 'chip on' : 'chip'} onClick={() => setChip(chip === 'hide-downgrade' ? 'all' : 'hide-downgrade')}>Hide Downgraded</button>
-        <button type="button" className={date === 'today' ? 'chip on' : 'chip'} onClick={() => setDate('today')}>Today</button>
-        <button type="button" className={date === 'tomorrow' ? 'chip on' : 'chip'} onClick={() => setDate('tomorrow')}>Tomorrow</button>
-        <button type="button" className={date === 'all' ? 'chip on' : 'chip'} onClick={() => setDate('all')}>All dates</button>
         <label className="search"><Search size={15} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search teams" /></label>
         <select value={league} onChange={(event) => setLeague(event.target.value)}>
           {leagues.map((name) => <option key={name} value={name}>{name === 'all' ? 'All leagues' : name}</option>)}
@@ -141,7 +136,7 @@ export default function BoardView({
       </div>
       {chip === 'top' && !topModelsReady && <p className="baseline">Collecting baseline — Top Models Only unlocks after sources accumulate graded results.</p>}
       {feedId !== selectedFeedId && (
-        <BookingBar feed={feed.bookedFeeds?.[feedId]} variant={bookVariant} onVariant={showVariants ? setBookVariant : undefined} onCopy={onCopy} />
+        <BookingBar feed={resolveScopedBookedFeed(feed.bookedFeeds, feedId, dayScope) || (dayScope === 'today' ? feed.bookedFeeds?.[feedId] : null)} variant={bookVariant} onVariant={showVariants ? setBookVariant : undefined} onCopy={onCopy} />
       )}
       {!visible.length && <div className="empty">No matches fit these filters.</div>}
       <section className="feed">

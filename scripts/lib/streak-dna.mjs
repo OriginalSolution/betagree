@@ -298,8 +298,19 @@ export function isEligibleStreak(match, { strict = false } = {}) {
 export function inStreakDateWindow(match, window, now = new Date()) {
   const bucket = match?.streakDna?.dateBucket || match?.dateBucket || streakDateMeta(match?.kickoff, now).dateBucket;
   if (window === 'today') return bucket === 'today';
+  if (window === 'tomorrow') {
+    const todayKey = accraDateKey(now);
+    const kickoffKey = match?.streakDna?.dateKey || match?.dateKey || streakDateMeta(match?.kickoff, now).dateKey;
+    return Boolean(todayKey && kickoffKey && kickoffKey === addTomorrowKey(todayKey));
+  }
   if (window === 'longWeek') return bucket === 'today' || bucket === 'longWeek';
   return true;
+}
+
+function addTomorrowKey(todayKey) {
+  const start = Date.parse(`${todayKey}T00:00:00.000Z`);
+  if (!Number.isFinite(start)) return null;
+  return accraDateKey(new Date(start + 86400000));
 }
 
 function streakOdds(match, marketId, pick, market) {

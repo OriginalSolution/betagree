@@ -155,7 +155,7 @@ test('never silently allows an undocumented >1.42 pick in locks, slips, or booki
     top: { ...match.top, sportyOdds: 1.9, oddsException: null },
     odds: { ...match.odds, dc1x: 1.55, over15: 1.5, homeWin: 1.9, dnbHome: 1.6, homeOver05: 1.5, under35: 1.5 },
   }));
-  const catalog = buildFeedCatalog(matches, { now: new Date('2026-12-23T00:00:00.000Z') });
+  const catalog = buildFeedCatalog(matches, { now: new Date('2099-12-26T00:00:00.000Z') });
   for (const [id, feed] of Object.entries(catalog)) {
     const groups = feed?.variants ? Object.values(feed.variants) : [feed];
     for (const group of groups) {

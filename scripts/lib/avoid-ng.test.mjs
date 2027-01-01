@@ -48,7 +48,7 @@ test('detects BTTS No / NG combo picks', () => {
 
 test('BTTS market view and booking select BTTS Yes only', () => {
   const match = ngMatch();
-  const catalog = buildFeedCatalog([match], { now: new Date('2026-12-23T00:00:00.000Z') });
+  const catalog = buildFeedCatalog([match], { now: new Date('2099-12-26T00:00:00.000Z') });
   for (const [id, feed] of Object.entries(catalog)) {
     const groups = feed?.variants ? Object.values(feed.variants) : [feed];
     for (const group of groups) {
@@ -71,7 +71,7 @@ test('best-pick and multi-market selection avoid BTTS No when another market exi
   if (preferred.market === 'btts') assert.equal(preferred.pick, 'yes');
   assert.equal(applyPreferredTop(match).top.pick, preferred.pick);
 
-  const catalog = buildFeedCatalog([match], { now: new Date('2026-12-23T00:00:00.000Z') });
+  const catalog = buildFeedCatalog([match], { now: new Date('2099-12-26T00:00:00.000Z') });
   for (const variant of Object.values(catalog.full.variants || { market: catalog.full })) {
     for (const leg of variant.legs || []) {
       assert.notEqual(leg.market === 'btts' && leg.pick === 'no', true);
@@ -103,7 +103,7 @@ test('best-pick and multi-market selection avoid BTTS No when another market exi
       combo1x2Ou25: market('combo1x2Ou25', 'homeOver', { label: 'Home & Over 2.5', sportyOdds: 2.1, marketId: '37', outcomeId: '796', eventId: 'sr:match:combo' }),
     },
   };
-  const comboCatalog = buildFeedCatalog([comboMatch], { now: new Date('2026-12-23T00:00:00.000Z') });
+  const comboCatalog = buildFeedCatalog([comboMatch], { now: new Date('2099-12-26T00:00:00.000Z') });
   for (const leg of comboCatalog['market-combos']?.legs || []) {
     assert.equal(isNgPick(leg), false);
   }
