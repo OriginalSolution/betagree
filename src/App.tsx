@@ -241,6 +241,7 @@ export default function App() {
             slipIds={slipIds}
             lastId={lastId}
             bookedFeeds={feed?.bookedFeeds}
+            matches={scopedMatches}
             dayScope={dayScope}
             scopedCount={scopedMatches.length}
             onPool={setPool}

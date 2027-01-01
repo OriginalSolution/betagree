@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { BookedFeed, BookVariantId, MarketFilter } from '../types';
+import type { BookedFeed, BookVariantId, MarketFilter, MatchCard } from '../types';
+import ConsensusTiers from '../components/ConsensusTiers';
 import { MARKET_FILTERS, marketFeedId, marketFeedLabel } from '../lib/markets';
 import { resolveBookedFeed, resolveScopedBookedFeed } from '../lib/booking';
 import { emptyDayScopeMessage, MIN_USEFUL_DAY_LEGS, type DayScope } from '../lib/dayScope';
@@ -21,6 +22,7 @@ export default function ShootoutView({
   slipIds,
   lastId,
   bookedFeeds,
+  matches,
   dayScope,
   scopedCount,
   onPool,
@@ -35,6 +37,7 @@ export default function ShootoutView({
   slipIds: string[];
   lastId: string | null;
   bookedFeeds?: Record<string, BookedFeed>;
+  matches: MatchCard[];
   dayScope: DayScope;
   scopedCount: number;
   onPool: (pool: ShootPool) => void;
@@ -159,6 +162,7 @@ export default function ShootoutView({
         onClose={() => setBookOpen(false)}
         onCopy={onCopy}
       />
+      <ConsensusTiers matches={matches} bookedFeeds={bookedFeeds} dayScope={dayScope} onCopy={onCopy} />
     </div>
   );
 }

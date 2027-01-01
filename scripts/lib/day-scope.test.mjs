@@ -8,6 +8,9 @@ import {
   filterByDayScope,
   inDayScope,
   isLiveBookableKickoff,
+  dayGroupLabel,
+  groupRowsByAccraDay,
+  marketDayFeedId,
   parseDayScope,
   readDayScopeFromSearch,
   resolveScopedBookedFeed,
@@ -80,6 +83,22 @@ test('does not pad a thin Today catalog with tomorrow matches', () => {
   const emptyToday = buildFeedCatalog([tomorrowMatch], { now, dayScope: 'today' });
   assert.equal(emptyToday.full.legs.length, 0);
   assert.equal(selectFeedLegs([tomorrowMatch], { id: 'locks' }, { now, dayScope: 'today' }).length, 0);
+});
+
+test('groups picks by Accra day with Today, Tomorrow, then later date headers', () => {
+  const now = new Date('2027-01-01T08:00:00.000Z');
+  assert.equal(dayGroupLabel('2027-01-01', now), 'Today');
+  assert.equal(dayGroupLabel('2027-01-02', now), 'Tomorrow');
+  assert.match(dayGroupLabel('2027-01-03', now), /3 Jan/);
+  const groups = groupRowsByAccraDay([
+    { id: 'b', kickoff: '2027-01-02T18:00:00.000Z' },
+    { id: 'a', kickoff: '2027-01-01T18:00:00.000Z' },
+    { id: 'c', kickoff: '2027-01-03T15:00:00.000Z' },
+  ], now);
+  assert.deepEqual(groups.map((group) => group.label), ['Today', 'Tomorrow', 'Sun 3 Jan']);
+  assert.equal(marketDayFeedId('market-1x2', '2027-01-01', now), 'market-1x2');
+  assert.equal(marketDayFeedId('market-1x2', '2027-01-02', now), 'market-1x2-tomorrow');
+  assert.equal(marketDayFeedId('market-1x2', '2027-01-03', now), 'market-1x2-day-2027-01-03');
 });
 
 test('maps booked feed ids onto scoped pipeline codes', () => {

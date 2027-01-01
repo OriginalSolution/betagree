@@ -20,6 +20,7 @@ import {
   isLiveBookableKickoff as isScopedLiveKickoff,
   scopedFeedLabel,
 } from './day-scope.mjs';
+import { buildConsensusTierCatalog } from './consensus-tiers.mjs';
 
 export const BOOK_REGION = 'gh';
 export const MAX_LEGS = 40;
@@ -944,6 +945,33 @@ export function buildBookingCatalog(matches, { now = new Date() } = {}) {
   }
   catalog['full-next3'] = rekeyCatalogFeed(next3Catalog.full, 'full-next3');
   catalog['full-all'] = rekeyCatalogFeed(allCatalog.full, 'full-all');
+  Object.assign(catalog, buildConsensusTierCatalog(matches, { now, dayScope: 'today' }));
+  Object.assign(catalog, buildConsensusTierCatalog(matches, { now, dayScope: 'tomorrow', idSuffix: '-tomorrow' }));
+  Object.assign(catalog, buildMarketDayCatalog(matches, { now }));
+  return catalog;
+}
+
+export function buildMarketDayCatalog(matches, { now = new Date() } = {}) {
+  const today = accraDateKey(now);
+  const tomorrow = addUtcDay(today, 1);
+  const live = rejectSrlMatches(matches).filter((match) => isLiveBookableKickoff(match.kickoff, now.getTime()));
+  const dates = [...new Set(live.map((match) => accraDateKey(match.kickoff)).filter(Boolean))].sort();
+  const catalog = {};
+  for (const date of dates) {
+    if (date === today || date === tomorrow) continue;
+    const dayMatches = live.filter((match) => accraDateKey(match.kickoff) === date);
+    for (const def of FEED_DEFS.filter((row) => isMarketFeed(row))) {
+      const id = `${def.id}-day-${date}`;
+      catalog[id] = {
+        id,
+        label: `${def.label} · ${date}`,
+        maxLegs: MARKET_MAX_LEGS,
+        dayScope: 'all',
+        date,
+        legs: selectMarketVariantLegs(dayMatches, def, 'market', { today: date, now }).slice(0, MARKET_MAX_LEGS),
+      };
+    }
+  }
   return catalog;
 }
 

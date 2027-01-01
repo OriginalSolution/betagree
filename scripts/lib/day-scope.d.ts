@@ -12,6 +12,12 @@ export type DayScope = 'today' | 'tomorrow' | 'next3' | 'all';
 export function accraDateKey(value: string | number | Date): string | null;
 export function addDateKeyDays(dateKey: string | null | undefined, days: number): string | null;
 export function kickoffDateKey(kickoff?: string | null): string | null;
+export function dayGroupLabel(dateKey?: string | null, now?: Date | number | string): string;
+export function groupRowsByAccraDay<T extends { kickoff?: string | null }>(
+  rows: T[] | null | undefined,
+  now?: Date | number | string,
+): Array<{ dateKey: string; label: string; rows: T[] }>;
+export function marketDayFeedId(feedId: string, dateKey: string, now?: Date | number | string): string;
 export function parseDayScope(value?: string | null): DayScope | null;
 export function dayScopeLabel(scope?: string | null): string;
 export function isLiveBookableKickoff(kickoff?: string | null, nowMs?: number, bufferMs?: number): boolean;

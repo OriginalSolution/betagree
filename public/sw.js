@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'betagree-shell-v5';
-const DATA_CACHE = 'betagree-data-v5';
+const SHELL_CACHE = 'betagree-shell-v6';
+const DATA_CACHE = 'betagree-data-v6';
 const MAX_DATA_CACHE_BYTES = 5 * 1024 * 1024;
 const BOOT_FEED_PATH = '/data/consensus-boot.json';
 const SHELL = [
