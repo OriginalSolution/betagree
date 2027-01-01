@@ -95,8 +95,7 @@ export function resetBetminesSession() {
 
 export async function betminesGet(path, options = {}) {
   await ensureBetminesSession();
-  const publicPath = /^\/(fixtures\/web|leagues\/|countries\/|bets|trends)/.test(path);
-  return betminesRequest(path, publicPath ? { ...options, skipAuth: true } : options);
+  return betminesRequest(path, options);
 }
 
 export async function betminesJson(path, options = {}) {

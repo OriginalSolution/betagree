@@ -166,17 +166,14 @@ export function bookableLegs(rows, matches) {
   const byId = Object.fromEntries((matches || []).map((match) => [match.id, match]));
   const legs = [];
   for (const row of rows || []) {
-    if (!row?.consensus || !row.matchId) continue;
+    if (!row?.matchId) continue;
     const match = byId[row.matchId];
     if (!match || isSrlMatch(match) || isSrlMatch(row)) continue;
     const market = match.markets?.[row.market];
-    const focus = market?.pick === row.pick ? market : preferredCappedMarket(match);
+    const rankedAgrees = Boolean(row.consensus && market?.pick === row.pick && isConsensusPick(market));
+    const focus = rankedAgrees ? market : preferredCappedMarket(match);
     if (!focus?.pick || isNgPick(focus) || !isConsensusPick(focus) || !allowsDisplayedPick(focus)) continue;
-    if (focus.market && focus.market !== row.market && focus.pick !== row.pick) {
-      // keep the ranked BetMines market only when consensus agrees on it
-      if (!isConsensusPick(market) || market.pick !== row.pick) continue;
-    }
-    const chosen = market?.pick === row.pick ? market : focus;
+    const chosen = focus;
     if (isNgPick(chosen) || !allowsDisplayedPick(chosen)) continue;
     const booking = chosen.booking || bookingSelection(match, chosen.market || row.market, chosen.pick);
     if (!booking?.eventId) continue;

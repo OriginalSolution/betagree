@@ -33,7 +33,7 @@ export function catalogBetminesJobs(boards, matches, { now = new Date() } = {}) 
       id: `betmines-${section.id}-week`,
       label: `${section.label} · This week`,
       maxLegs: BETMINES_MAX_LEGS,
-      legs: (weekJobs[0]?.legs || []).slice(0, BETMINES_MAX_LEGS),
+      legs: bookableLegs(rows, matches).slice(0, BETMINES_MAX_LEGS),
       dateKey: todayKey,
     });
   }
