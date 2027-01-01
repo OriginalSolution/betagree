@@ -132,8 +132,17 @@ export async function betminesRequest(path, {
         return accepted.body;
       }
       lastError = accepted.error;
-      console.warn(`BetMines ${name} ${method} ${path.split('?')[0]} failed: ${accepted.error?.message || 'rejected'}`);
+      console.warn(`BetMines ${name} ${method} ${path.split('?')[0]} failed: ${accepted.error?.message || 'rejected'}${accepted.error?.body ? ` ${accepted.error.body}` : ''}`);
       if (accepted.stop) break;
+      if (accepted.error?.status === 412 && token) {
+        const anon = await transport({ url, method, body, headers: browserHeaders(null, headers), timeoutMs });
+        const anonAccepted = acceptBetminesResponse(anon, method);
+        if (anonAccepted.ok) {
+          console.warn(`BetMines ${name} ${method} ${path.split('?')[0]} ok without auth after HTTP 412`);
+          if (cache && method === 'GET') await writeCache(cacheKey, anonAccepted.body);
+          return anonAccepted.body;
+        }
+      }
     } catch (error) {
       lastError = error;
       console.warn(`BetMines ${name} ${method} ${path.split('?')[0]} error: ${safeError(error)}`);

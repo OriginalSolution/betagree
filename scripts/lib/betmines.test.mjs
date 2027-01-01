@@ -112,6 +112,9 @@ test('login parser reads a token and never requires a hardcoded username', async
   const blocked = acceptBetminesResponse({ status: 403, body: '<html>Attention Required! | Cloudflare</html>' });
   assert.equal(blocked.ok, false);
   assert.equal(blocked.error.blocked, true);
+  const precondition = acceptBetminesResponse({ status: 412, body: '{"message":"precondition"}' });
+  assert.equal(precondition.ok, false);
+  assert.equal(precondition.error.status, 412);
 });
 
 test('ranks BetMines tabs and keeps BetMines × Consensus on filtered multi-source picks', async () => {

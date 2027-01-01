@@ -498,15 +498,43 @@ function packPublishedFeeds(consensus, { now }) {
     boot: slimConsensusFeed(consensus, { now }),
     detail: buildConsensusDetail(consensus, { now }),
     markets: buildConsensusMarkets(consensus, { now }),
-    bookedFeeds: slimBookedFeedsPayload(consensus.bookedFeeds),
+    bookedFeeds: compactBookedFeedsPayload(slimBookedFeedsPayload(consensus.bookedFeeds)),
   };
+}
+
+function compactBookedFeedsPayload(payload) {
+  const next = { legs: { ...(payload?.legs || {}) }, feeds: { ...(payload?.feeds || {}) } };
+  const droppable = Object.keys(next.feeds).filter((id) => /-\d{4}-\d{2}-\d{2}/.test(id));
+  while (byteLength(next) > BOOKED_FEEDS_MAX_BYTES && droppable.length) {
+    delete next.feeds[droppable.pop()];
+  }
+  if (byteLength(next) > BOOKED_FEEDS_MAX_BYTES) {
+    for (const [key, leg] of Object.entries(next.legs)) {
+      next.legs[key] = dropEmpty({
+        matchId: leg.matchId,
+        home: leg.home,
+        away: leg.away,
+        kickoff: leg.kickoff,
+        market: leg.market,
+        pick: leg.pick,
+        odds: leg.odds,
+        eventId: leg.eventId,
+        marketId: leg.marketId,
+        specifier: leg.specifier,
+        outcomeId: leg.outcomeId,
+        oddsException: leg.oddsException,
+      });
+    }
+  }
+  return next;
 }
 
 function publishedOverBudget(packed, { bootMaxBytes, bootMaxGzipBytes, detailMaxBytes }) {
   return byteLength(packed.boot) > bootMaxBytes
     || gzipLength(packed.boot) > bootMaxGzipBytes
     || byteLength(packed.detail) > detailMaxBytes
-    || byteLength(packed.markets) > detailMaxBytes;
+    || byteLength(packed.markets) > detailMaxBytes
+    || byteLength(packed.bookedFeeds) > BOOKED_FEEDS_MAX_BYTES;
 }
 
 function compareKeepPriority(a, b) {
