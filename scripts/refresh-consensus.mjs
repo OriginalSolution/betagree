@@ -1,4 +1,4 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { attachSources } from './lib/match.mjs';
 import { buildMatchConsensus, sharpenMatch } from './lib/consensus.mjs';
 import { buildBoardAnchors, fillMatchOdds, oddsCoverage } from './lib/board.mjs';
@@ -110,7 +110,7 @@ function fallbackFixtures(adapter) {
 async function pullAdapter(adapter) {
   const t0 = Date.now();
   const slow = SLOW_SOURCES.has(adapter.id);
-  const budgetMs = slow ? 120000 : SOURCE_BUDGET_MS;
+  const budgetMs = adapter.id === 'betmines' ? (adapter.timeoutMs || 180000) : (slow ? 120000 : SOURCE_BUDGET_MS);
   let lastError = null;
   for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
     const remaining = budgetMs - (Date.now() - t0);
@@ -247,9 +247,20 @@ const betKingBoard = attachInvestigationToBoard(buildBetkingBoard(betkingFixture
 const preferred = applyPreferredTops(attachBetkingPicks(attachBetexPicks(judgedIntel, betexBoard), betKingBoard));
 const ruled = applyStandingRules(preferred);
 const betminesSnapshot = await readBetminesSnapshot();
-const betminesBoards = buildBetminesBoards(betminesSnapshot, ruled.matches, {
+let betminesBoards = buildBetminesBoards(betminesSnapshot, ruled.matches, {
   sourceWeight: results.betmines?.ok ? (adapters.find((adapter) => adapter.id === 'betmines')?.weight || 1.15) : 1.15,
 });
+if (!(betminesSnapshot?.fixtures || []).length) {
+  try {
+    const previous = JSON.parse(await readFile('public/data/consensus.json', 'utf8'));
+    if (previous?.betminesBoards?.consensusMarket?.week?.length || previous?.betminesBoards?.tabs?.suggested?.week?.length) {
+      betminesBoards = previous.betminesBoards;
+      console.warn('BetMines pull missed this run; keeping the previous ranked boards');
+    }
+  } catch {
+    /* previous boards are optional */
+  }
+}
 const judged = attachBetminesPicks(ruled.matches, betminesBoards);
 const leagueBaselines = ruled.leagueBaselines;
 const extraStreaks = applyStreakDna(
