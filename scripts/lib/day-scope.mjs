@@ -31,6 +31,39 @@ export function kickoffDateKey(kickoff) {
   return accraDateKey(kickoff);
 }
 
+export function dayGroupLabel(dateKey, now = new Date()) {
+  const today = accraDateKey(now);
+  if (!dateKey) return 'Unknown date';
+  if (dateKey === today) return 'Today';
+  if (dateKey === addDateKeyDays(today, 1)) return 'Tomorrow';
+  const date = new Date(`${dateKey}T12:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) return dateKey;
+  return date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: ACCRA_TZ });
+}
+
+export function groupRowsByAccraDay(rows, now = new Date()) {
+  const groups = [];
+  const byDay = new Map();
+  for (const row of rows || []) {
+    const dateKey = kickoffDateKey(row?.kickoff) || 'unknown';
+    if (!byDay.has(dateKey)) {
+      const group = { dateKey, label: dayGroupLabel(dateKey, now), rows: [] };
+      byDay.set(dateKey, group);
+      groups.push(group);
+    }
+    byDay.get(dateKey).rows.push(row);
+  }
+  return groups.sort((a, b) => String(a.dateKey).localeCompare(String(b.dateKey)));
+}
+
+export function marketDayFeedId(feedId, dateKey, now = new Date()) {
+  const today = accraDateKey(now);
+  if (!feedId || !dateKey) return feedId;
+  if (dateKey === today) return feedId;
+  if (dateKey === addDateKeyDays(today, 1)) return `${feedId}-tomorrow`;
+  return `${feedId}-day-${dateKey}`;
+}
+
 export function parseDayScope(value) {
   const raw = String(value || '').trim().toLowerCase().replace(/[_-]/g, '');
   if (raw === 'today' || raw === 'todays') return 'today';

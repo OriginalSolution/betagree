@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { bookSportyBetChunks, bookingFailureMessage } from '../lib/booking';
 import { ChevronDown, Search } from 'lucide-react';
 import type { BookedFeed, BookVariantId, ConsensusFeed, MarketConsensus, MarketFilter, MarketId, MatchCard } from '../types';
 import { CARD_MARKETS, MARKET_FILTERS, marketFeedId, marketFeedLabel } from '../lib/markets';
 import { formatEdge, kickoffLabel, pct, pctRate } from '../lib/format';
-import { accraDateKey, inDayScope, resolveScopedBookedFeed, type DayScope } from '../lib/dayScope';
+import { accraDateKey, groupRowsByAccraDay, inDayScope, marketDayFeedId, resolveScopedBookedFeed, type DayScope } from '../lib/dayScope';
 import { marketView, matchToLeg } from '../lib/targets';
 import type { SlipLeg } from '../slip';
 import BookingBar from '../components/BookingBar';
@@ -87,6 +88,18 @@ export default function BoardView({
   const selectedFeedId = marketFeedId(market);
   const feedId = chip === 'steam' ? 'steam' : chip === 'value' ? 'value' : selectedFeedId;
   const showVariants = feedId === 'full' || feedId.startsWith('market-');
+  const dayGroups = useMemo(() => groupRowsByAccraDay(visible), [visible]);
+  const shownGroups = useMemo(() => {
+    let remaining = visibleCount;
+    const groups = [];
+    for (const group of dayGroups) {
+      if (remaining <= 0) break;
+      const rows = group.rows.slice(0, remaining);
+      remaining -= rows.length;
+      groups.push({ ...group, rows });
+    }
+    return groups;
+  }, [dayGroups, visibleCount]);
 
   return (
     <section className="page">
@@ -139,24 +152,98 @@ export default function BoardView({
         <BookingBar feed={resolveScopedBookedFeed(feed.bookedFeeds, feedId, dayScope) || (dayScope === 'today' ? feed.bookedFeeds?.[feedId] : null)} variant={bookVariant} onVariant={showVariants ? setBookVariant : undefined} onCopy={onCopy} />
       )}
       {!visible.length && <div className="empty">No matches fit these filters.</div>}
-      <section className="feed">
-        {visible.slice(0, visibleCount).map((match) => (
-          <FeedCard
-            key={match.id}
-            match={match}
+      {shownGroups.map((group) => (
+        <section className="day-group" key={group.dateKey}>
+          <div className="day-group-h">
+            <h3>{group.label}</h3>
+            <span>{group.rows.length} {group.rows.length === 1 ? 'pick' : 'picks'} · Accra</span>
+          </div>
+          <DayGroupBook
+            label={`${group.label} ${marketFeedLabel(market)}`}
+            feed={dayBookedFeed(feed.bookedFeeds, selectedFeedId, group)}
+            matches={group.rows}
             market={market}
-            open={expanded === match.id}
-            onToggle={() => setExpanded(expanded === match.id ? null : match.id)}
-            onSlip={(focus) => {
-              const leg = matchToLeg(match, focus);
-              if (leg) onAdd(leg);
-            }}
-            onSlipAlready={slipIds.includes(match.id) || slipIds.some((id) => id.startsWith(match.id + ':'))}
+            onCopy={onCopy}
           />
-        ))}
-      </section>
+          <div className="feed">
+            {group.rows.map((match) => (
+              <FeedCard
+                key={match.id}
+                match={match}
+                market={market}
+                open={expanded === match.id}
+                onToggle={() => setExpanded(expanded === match.id ? null : match.id)}
+                onSlip={(focus) => {
+                  const leg = matchToLeg(match, focus);
+                  if (leg) onAdd(leg);
+                }}
+                onSlipAlready={slipIds.includes(match.id) || slipIds.some((id) => id.startsWith(match.id + ':'))}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
       {visible.length > visibleCount && <button className="more" type="button" onClick={() => setVisibleCount((count) => count + 24)}>Show more matches</button>}
     </section>
+  );
+}
+
+function dayBookedFeed(
+  bookedFeeds: Record<string, BookedFeed> | undefined,
+  feedId: string,
+  group: { dateKey: string; label: string },
+) {
+  const id = marketDayFeedId(feedId, group.dateKey);
+  if (group.label === 'Today') return resolveScopedBookedFeed(bookedFeeds, feedId, 'today') || bookedFeeds?.[id] || null;
+  if (group.label === 'Tomorrow') return resolveScopedBookedFeed(bookedFeeds, feedId, 'tomorrow') || bookedFeeds?.[id] || null;
+  return bookedFeeds?.[id] || null;
+}
+
+function DayGroupBook({
+  label,
+  feed,
+  matches,
+  market,
+  onCopy,
+}: {
+  label: string;
+  feed: BookedFeed | null;
+  matches: MatchCard[];
+  market: MarketFilter;
+  onCopy: (text: string, ok: string) => void;
+}) {
+  const [booking, setBooking] = useState(false);
+  const [live, setLive] = useState<Array<{ code: string; loadUrl: string }>>([]);
+  const [error, setError] = useState('');
+  async function bookDay() {
+    setBooking(true);
+    setError('');
+    try {
+      const legs = matches.map((match) => {
+        const focus = marketView(match, market);
+        return focus ? matchToLeg(match, focus) : null;
+      }).filter(Boolean) as SlipLeg[];
+      setLive(await bookSportyBetChunks(legs));
+    } catch (err) {
+      setError(bookingFailureMessage(err));
+    } finally {
+      setBooking(false);
+    }
+  }
+  return (
+    <div className="day-book">
+      <BookingBar feed={feed} onCopy={onCopy} />
+      {!feed?.code && <p className="baseline day-book-note">No pre-booked {label} code yet.</p>}
+      <div className="book-actions">
+        <button className="chip on" type="button" onClick={bookDay} disabled={booking || !matches.length}>
+          {booking ? 'Booking…' : `Book ${label}`}
+        </button>
+        {live.map((row) => (
+          <a key={row.code} className="chip on" href={row.loadUrl} target="_blank" rel="noreferrer">{row.code}</a>
+        ))}
+      </div>
+      {error && <p className="baseline day-book-note">{error}</p>}
+    </div>
   );
 }
 
