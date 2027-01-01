@@ -26,7 +26,7 @@ import {
   splitDayCodes,
 } from './betmines.mjs';
 import { catalogBetminesJobs } from './betmines-book.mjs';
-import { credentialsFromEnv, isoNoMs, isCloudflareBlock } from './betmines-client.mjs';
+import { acceptBetminesResponse, credentialsFromEnv, isoNoMs, isCloudflareBlock, parseCurlStdout } from './betmines-client.mjs';
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures/betmines');
 
@@ -104,6 +104,14 @@ test('login parser reads a token and never requires a hardcoded username', async
   });
   assert.equal(isoNoMs('2027-01-01T00:00:00.000Z'), '2027-01-01T00:00:00Z');
   assert.equal(isCloudflareBlock(403, '<html>Attention Required! | Cloudflare</html>'), true);
+  const parsed = parseCurlStdout('[{"id":1}]\n__HTTP_STATUS__:200\n');
+  assert.equal(parsed.status, 200);
+  assert.equal(parsed.body, '[{"id":1}]');
+  const accepted = acceptBetminesResponse({ status: 200, body: '[{"id":1}]' });
+  assert.equal(accepted.ok, true);
+  const blocked = acceptBetminesResponse({ status: 403, body: '<html>Attention Required! | Cloudflare</html>' });
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.error.blocked, true);
 });
 
 test('ranks BetMines tabs and keeps BetMines × Consensus on filtered multi-source picks', async () => {
