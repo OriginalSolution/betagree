@@ -124,6 +124,8 @@ export async function betminesRequest(path, {
   let lastError = null;
   // curl first: Actions can reach BetMines with curl even when fetch and curl_cffi get Cloudflare 403.
   for (const [name, transport] of [['curl', curlTransport], ['fetch', fetchTransport], ['curlCffi', curlCffiTransport]]) {
+    const attempts = name === 'curl' ? 3 : 1;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
       const result = await transport({ url, method, body, headers: requestHeaders, timeoutMs });
       const accepted = acceptBetminesResponse(result, method);
@@ -147,6 +149,12 @@ export async function betminesRequest(path, {
     } catch (error) {
       lastError = error;
       console.warn(`BetMines ${name} ${method} ${path.split('?')[0]} error: ${safeError(error)}`);
+    }
+    if (attempt < attempts && lastError?.blocked) {
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+      continue;
+    }
+    break;
     }
   }
   throw lastError || new Error('BetMines request failed');
@@ -223,11 +231,11 @@ async function curlTransport({ url, method, body, headers, timeoutMs }) {
 }
 
 function curlCffiTransport({ url, method, body, headers, timeoutMs }) {
-  if (method !== 'GET') {
-    return Promise.reject(new Error('curl_cffi helper is GET-only'));
-  }
   return new Promise((resolve, reject) => {
-    const child = spawn('python3', ['scripts/helpers/fetch_page.py', url], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('python3', ['scripts/helpers/fetch_page.py', url, method || 'GET'], {
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, BETMINES_FETCH_HEADERS: JSON.stringify(headers || {}) },
+    });
     let stdout = '';
     let stderr = '';
     const timer = setTimeout(() => {
@@ -245,6 +253,8 @@ function curlCffiTransport({ url, method, body, headers, timeoutMs }) {
       if (code === 0 && stdout) resolve({ status: 200, body: stdout });
       else reject(new Error(stderr.trim() || `curl_cffi failed (${code})`));
     });
+    if (body) child.stdin.end(body);
+    else child.stdin.end();
   });
 }
 
