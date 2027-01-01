@@ -504,11 +504,7 @@ function packPublishedFeeds(consensus, { now }) {
 
 function compactBookedFeedsPayload(payload) {
   const next = { legs: { ...(payload?.legs || {}) }, feeds: { ...(payload?.feeds || {}) } };
-  const droppable = Object.keys(next.feeds).filter((id) => /-\d{4}-\d{2}-\d{2}/.test(id));
-  while (byteLength(next) > BOOKED_FEEDS_MAX_BYTES && droppable.length) {
-    delete next.feeds[droppable.pop()];
-  }
-  if (byteLength(next) > BOOKED_FEEDS_MAX_BYTES) {
+  const slimLegs = () => {
     for (const [key, leg] of Object.entries(next.legs)) {
       next.legs[key] = dropEmpty({
         matchId: leg.matchId,
@@ -524,6 +520,16 @@ function compactBookedFeedsPayload(payload) {
         outcomeId: leg.outcomeId,
         oddsException: leg.oddsException,
       });
+    }
+  };
+  slimLegs();
+  const droppable = Object.keys(next.feeds).filter((id) => /-\d{4}-\d{2}-\d{2}/.test(id) || /-(today|week)-\d+$/.test(id));
+  while (byteLength(next) > BOOKED_FEEDS_MAX_BYTES && droppable.length) {
+    delete next.feeds[droppable.pop()];
+  }
+  if (byteLength(next) > BOOKED_FEEDS_MAX_BYTES) {
+    for (const feed of Object.values(next.feeds)) {
+      if (feed?.variants) delete feed.variants;
     }
   }
   return next;
