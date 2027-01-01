@@ -51,7 +51,16 @@ jobs:
             echo "BetEX live publish failed; keeping the restored pricing-edge.json snapshot"
           }
           node -e 'const fs=require("fs"); const p="public/data/pricing-edge.json"; if (!fs.existsSync(p)) { console.warn("No pricing-edge.json available"); process.exit(0);} const data=JSON.parse(fs.readFileSync(p,"utf8")); if (!Array.isArray(data.legs)) { console.warn("pricing-edge.json is not a valid snapshot"); } else { console.log(`BetEX feed ${data.date || "unknown"} · ${data.slip?.nLegs ?? data.legs.length} slip legs`); }'
+      - name: Probe BetMines reachability
+        continue-on-error: true
+        env:
+          BETMINES_USERNAME: ${{ secrets.BETMINES_USERNAME }}
+          BETMINES_PASSWORD: ${{ secrets.BETMINES_PASSWORD }}
+        run: node scripts/probe-betmines.mjs || echo "BetMines probe did not reach the API; adapter will fail soft"
       - name: Refresh multi-source consensus
+        env:
+          BETMINES_USERNAME: ${{ secrets.BETMINES_USERNAME }}
+          BETMINES_PASSWORD: ${{ secrets.BETMINES_PASSWORD }}
         run: |
           for attempt in 1 2 3; do
             if node scripts/refresh-consensus.mjs; then

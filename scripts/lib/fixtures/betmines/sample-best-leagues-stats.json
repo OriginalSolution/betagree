@@ -1,0 +1,114 @@
+[
+ {
+  "country": {
+   "cloudFlagUrl": "https://cdn.sportmonks.com/images/countries/png/short/al.png",
+   "fifaCode": "ALB",
+   "id": 2454,
+   "leagues": [],
+   "name": "Albania"
+  },
+  "id": 1361,
+  "logoUrl": "https://cdn.sportmonks.com/images/soccer/leagues/17/1361.png",
+  "name": "Albanian Cup",
+  "playing": false,
+  "season": {
+   "avg_awaygoals_per_match": "1.15",
+   "avg_corners_per_match": "1.35",
+   "avg_goals_per_match": "4.69",
+   "avg_homegoals_per_match": "3.54",
+   "btts": "69.23",
+   "currentStageId": 77484729,
+   "goalLine": {
+    "over": {
+     "_0_5": "100.0",
+     "_1_5": "96.15",
+     "_2_5": "92.31",
+     "_3_5": "69.23",
+     "_4_5": "57.69",
+     "_5_5": "23.08"
+    },
+    "under": {
+     "_0_5": "0.0",
+     "_1_5": "3.85",
+     "_2_5": "7.69",
+     "_3_5": "30.77",
+     "_4_5": "42.31",
+     "_5_5": "76.92"
+    }
+   },
+   "id": 28100,
+   "leagueId": 1361,
+   "name": "2026/2027",
+   "number_of_clubs": 43,
+   "number_of_matches": 34,
+   "number_of_matches_played": 26,
+   "percentage1": 77,
+   "percentage2": 12,
+   "percentageX": 12,
+   "percentage_goals_scored_first_half": 35.25,
+   "percentage_goals_scored_second_half": 57.38,
+   "total1": 20,
+   "total2": 3,
+   "totalMatches": 26,
+   "totalX": 3
+  }
+ },
+ {
+  "country": {
+   "cloudFlagUrl": "https://cdn.sportmonks.com/images/countries/png/short/ee.png",
+   "fifaCode": "EST",
+   "id": 2405,
+   "leagues": [],
+   "name": "Estonia"
+  },
+  "id": 1374,
+  "logoUrl": "https://cdn.sportmonks.com/images/soccer/leagues/30/1374.png",
+  "name": "Estonian Cup",
+  "playing": false,
+  "season": {
+   "avg_awaygoals_per_match": "2.75",
+   "avg_corners_per_match": "1.48",
+   "avg_goals_per_match": "6.71",
+   "avg_homegoals_per_match": "3.97",
+   "avg_redcards_per_match": "0.02",
+   "avg_yellowcards_per_match": "0.52",
+   "avg_yellowredcards_per_match": "0.05",
+   "btts": "46.03",
+   "currentStageId": 77483842,
+   "goalLine": {
+    "over": {
+     "_0_5": "96.83",
+     "_1_5": "93.65",
+     "_2_5": "88.89",
+     "_3_5": "82.54",
+     "_4_5": "71.43",
+     "_5_5": "53.97"
+    },
+    "under": {
+     "_0_5": "3.17",
+     "_1_5": "6.35",
+     "_2_5": "11.11",
+     "_3_5": "17.46",
+     "_4_5": "28.57",
+     "_5_5": "46.03"
+    }
+   },
+   "id": 27901,
+   "leagueId": 1374,
+   "name": "2026/2027",
+   "number_of_clubs": 71,
+   "number_of_matches": 63,
+   "number_of_matches_played": 63,
+   "percentage1": 50,
+   "percentage2": 37,
+   "percentageX": 13,
+   "percentage_goals_scored_first_half": 46.55,
+   "percentage_goals_scored_second_half": 50.79,
+   "total1": 30,
+   "total2": 22,
+   "totalMatches": 60,
+   "totalX": 8
+  }
+ },
+ "…[309 more of 311]"
+]

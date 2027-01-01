@@ -17,6 +17,7 @@ import StreaksView from './views/StreaksView';
 import SourcesView from './views/SourcesView';
 import BetExView from './views/BetExView';
 import BetKingView from './views/BetKingView';
+import BetMinesView from './views/BetMinesView';
 import TrackRecordView from './views/TrackRecordView';
 import DayScopeBar from './components/DayScopeBar';
 import {
@@ -27,7 +28,7 @@ import {
   type DayScope,
 } from './lib/dayScope';
 
-type View = 'shootout' | 'board' | 'codes' | 'streaks' | 'betex' | 'betking' | 'track' | 'sources';
+type View = 'shootout' | 'board' | 'codes' | 'streaks' | 'betex' | 'betking' | 'betmines' | 'track' | 'sources';
 
 const NAV: { id: View; label: string }[] = [
   { id: 'shootout', label: 'Shootout' },
@@ -36,6 +37,7 @@ const NAV: { id: View; label: string }[] = [
   { id: 'streaks', label: 'Streaks' },
   { id: 'betex', label: 'BetEX' },
   { id: 'betking', label: 'BetKing' },
+  { id: 'betmines', label: 'BetMines' },
   { id: 'track', label: 'Track Record' },
   { id: 'sources', label: 'Sources' },
 ];
@@ -254,6 +256,7 @@ export default function App() {
         {view === 'streaks' && feed && <StreaksView feed={feed} matches={matches} dayScope={dayScope} onDayScope={changeDayScope} onAdd={add} onCopy={copyText} />}
         {view === 'betex' && feed && <BetExView feed={feed} matches={scopedMatches} dayScope={dayScope} edgeFeed={edgeFeed} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
         {view === 'betking' && feed && <BetKingView feed={feed} matches={scopedMatches} dayScope={dayScope} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
+        {view === 'betmines' && feed && <BetMinesView feed={feed} matches={scopedMatches} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
         {view === 'track' && <TrackRecordView record={record} loading={recordLoading} error={recordError} onRetry={() => { setRecord(null); setRecordError(''); setReloadKey((value) => value + 1); }} />}
         {view === 'sources' && feed && <SourcesView feed={feed} />}
 

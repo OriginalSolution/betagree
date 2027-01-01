@@ -1,0 +1,40 @@
+[
+ {
+  "cloudFlagUrl": "https://bm-assets.ams3.digitaloceanspaces.com/countries/europe1.png",
+  "id": 41,
+  "leagues": [
+   {
+    "currentSeasonId": 28155,
+    "currentSeasonName": "2026/2027",
+    "currentStageId": 77484090,
+    "id": 2,
+    "isActive": true,
+    "isCup": true,
+    "isImportant": true,
+    "logoUrl": "https://cdn.sportmonks.com/images/soccer/leagues/2/2.png",
+    "momentum": true,
+    "name": "Champions League",
+    "priority": 1,
+    "updatedDateTime": "2027-01-01T00:45:17Z"
+   },
+   {
+    "currentSeasonId": 27913,
+    "currentSeasonName": "2026/2027",
+    "currentStageId": 77484116,
+    "id": 5,
+    "isActive": true,
+    "isCup": true,
+    "isImportant": true,
+    "logoUrl": "https://cdn.sportmonks.com/images/soccer/leagues/5/5.png",
+    "momentum": true,
+    "name": "Europa League",
+    "priority": 2,
+    "updatedDateTime": "2027-01-01T00:45:17Z"
+   },
+   "…[9 more of 11]"
+  ],
+  "name": "Europe",
+  "updateDateTime": "2023-07-11T12:05:49"
+ },
+ "…[124 more of 125]"
+]
