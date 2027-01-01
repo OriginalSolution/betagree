@@ -16,7 +16,8 @@ export default function BookingBar({
 }) {
   const [copied, setCopied] = useState(false);
   const active = resolveBookedFeed(feed, onVariant ? variant : 'market');
-  if (!active?.code && !feed?.variants) return null;
+  const hasCode = Boolean(active?.code || Object.values(feed?.variants || {}).some((row) => row?.code));
+  if (!hasCode) return null;
   const oddsRange = bookedOddsRange(active);
   return (
     <div className="book-bar">
@@ -38,7 +39,7 @@ export default function BookingBar({
       )}
       <div className="book-main">
         <div>
-          <span>SportyBet booking code{active?.sortLabel ? ` · ${active.sortLabel}` : ''}</span>
+          <span>SportyBet booking code{active?.sortLabel ? ` · ${active.sortLabel}` : ''}{active?.date ? ` · ${active.date}` : ''}{feed?.date && !active?.date ? ` · ${feed.date}` : ''}</span>
           <b>{active?.code || '—'}</b>
           <em>
             {active?.legCount || 0} legs

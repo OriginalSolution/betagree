@@ -11,10 +11,12 @@ import ConsensusMeta from '../components/ConsensusMeta';
 import DnaBreakdown from '../components/DnaBreakdown';
 import { sitesAgreeLabel } from '../lib/consensusDisplay';
 import { allowsDisplayedPick, capMarketView, preferredCappedMarket } from '../../scripts/lib/standing-rules';
+import { inDayScope, resolveScopedBookedFeed, type DayScope } from '../lib/dayScope';
 
 export default function BetExView({
   feed,
   matches,
+  dayScope = 'today',
   edgeFeed,
   slipIds,
   onAdd,
@@ -22,6 +24,7 @@ export default function BetExView({
 }: {
   feed: ConsensusFeed;
   matches: MatchCard[];
+  dayScope?: DayScope;
   edgeFeed: PricingEdgeFeed | null;
   slipIds: string[];
   onAdd: (leg: SlipLeg) => void;
@@ -29,7 +32,10 @@ export default function BetExView({
 }) {
   const [variant, setVariant] = useState<BookVariantId>('market');
   const notice = feedNotice(edgeFeed, gmtDate());
-  const board = useMemo(() => rowsForView(feed, edgeFeed, matches), [feed, edgeFeed, matches]);
+  const board = useMemo(
+    () => rowsForView(feed, edgeFeed, matches).filter((row) => inDayScope(row.kickoff, dayScope)),
+    [feed, edgeFeed, matches, dayScope],
+  );
   const approved = board.filter((row) => row.status === 'APPROVED');
   const pending = board.filter((row) => row.status === 'PENDING_TEAM_NEWS');
   const vetoed = board.filter((row) => row.status === 'VETOED');
@@ -49,9 +55,9 @@ export default function BetExView({
         <div><span>Stage</span><b>{(edgeFeed?.stage || '—').replaceAll('_', ' ')}</b></div>
         <div><span>Status</span><b>{(edgeFeed?.status || '—').replaceAll('_', ' ')}</b></div>
       </div>
-      <BookingBar feed={feed.bookedFeeds?.betex} variant={variant} onVariant={setVariant} onCopy={onCopy} />
-      <BookingBar feed={feed.bookedFeeds?.['betex-slip']} onCopy={onCopy} />
-      {!feed.bookedFeeds?.betex?.code && !feed.bookedFeeds?.betex?.variants && (
+      <BookingBar feed={resolveScopedBookedFeed(feed.bookedFeeds, 'betex', dayScope)} variant={variant} onVariant={setVariant} onCopy={onCopy} />
+      <BookingBar feed={resolveScopedBookedFeed(feed.bookedFeeds, 'betex-slip', dayScope)} onCopy={onCopy} />
+      {!resolveScopedBookedFeed(feed.bookedFeeds, 'betex', dayScope)?.code && !resolveScopedBookedFeed(feed.bookedFeeds, 'betex', dayScope)?.variants && (
         <div className="empty">No live SportyBet GH BetEX code yet.</div>
       )}
       <LegGroup title="Approved" rows={approved} byId={byId} slipIds={slipIds} onAdd={onAdd} />

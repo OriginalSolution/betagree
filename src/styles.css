@@ -28,6 +28,13 @@ header { flex: none; padding: 8px 14px 10px; color: #fff; }
 .auto-status { margin: 8px 0 0; color: #F7D3D7; font-size: 12px; font-weight: 700; line-height: 1.35; }
 .page .auto-status { color: var(--yellow); margin: 0 0 10px; }
 
+.day-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; }
+.day-scope.compact { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 6px 14px 0; }
+.day-scope.compact .day-scope-label { grid-column: 1 / -1; }
+.day-scope-label { color: #fff; font-weight: 800; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+.day-scope .chip { min-height: 36px; padding: 6px 10px; font-size: 12px; }
+.day-scope.compact .chip { padding: 6px 4px; }
+.shoot-empty { margin: 8px 14px 0; }
 .shootout { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .pool-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 0 14px; }
 .pool-tabs button { min-height: 44px; border: 2px solid #fff; border-radius: 6px; background: transparent; color: #fff; font-weight: 700; }

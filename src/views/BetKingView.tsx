@@ -11,24 +11,30 @@ import ConsensusMeta from '../components/ConsensusMeta';
 import DnaBreakdown from '../components/DnaBreakdown';
 import { sitesAgreeLabel } from '../lib/consensusDisplay';
 import { allowsDisplayedPick } from '../../scripts/lib/standing-rules';
+import { inDayScope, resolveScopedBookedFeed, type DayScope } from '../lib/dayScope';
 
 export default function BetKingView({
   feed,
   matches,
+  dayScope = 'today',
   slipIds,
   onAdd,
   onCopy,
 }: {
   feed: ConsensusFeed;
   matches: MatchCard[];
+  dayScope?: DayScope;
   slipIds: string[];
   onAdd: (leg: SlipLeg) => void;
   onCopy: (text: string, ok: string) => void;
 }) {
   const [variant, setVariant] = useState<BookVariantId>('market');
-  const board = useMemo(() => kingRows(feed, matches), [feed, matches]);
+  const board = useMemo(
+    () => kingRows(feed, matches).filter((row) => inDayScope(row.kickoff, dayScope)),
+    [feed, matches, dayScope],
+  );
   const byId = useMemo(() => Object.fromEntries(matches.map((match) => [match.id, match])), [matches]);
-  const booked = feed.bookedFeeds?.betking;
+  const booked = resolveScopedBookedFeed(feed.bookedFeeds, 'betking', dayScope);
 
   return (
     <section className="page">

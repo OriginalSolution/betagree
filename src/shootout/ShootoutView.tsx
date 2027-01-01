@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { BookedFeed, BookVariantId, MarketFilter } from '../types';
 import { MARKET_FILTERS, marketFeedId, marketFeedLabel } from '../lib/markets';
-import { resolveBookedFeed } from '../lib/booking';
+import { resolveBookedFeed, resolveScopedBookedFeed } from '../lib/booking';
+import { emptyDayScopeMessage, MIN_USEFUL_DAY_LEGS, type DayScope } from '../lib/dayScope';
 import type { ShootPool, ShootTarget } from '../lib/targets';
 import MarketBookSheet from '../components/MarketBookSheet';
 import { mountShootout, type ShootoutEngine, type ShootoutInfo } from './engine';
@@ -20,6 +21,8 @@ export default function ShootoutView({
   slipIds,
   lastId,
   bookedFeeds,
+  dayScope,
+  scopedCount,
   onPool,
   onMarket,
   onScore,
@@ -32,6 +35,8 @@ export default function ShootoutView({
   slipIds: string[];
   lastId: string | null;
   bookedFeeds?: Record<string, BookedFeed>;
+  dayScope: DayScope;
+  scopedCount: number;
   onPool: (pool: ShootPool) => void;
   onMarket: (market: MarketFilter) => void;
   onScore: (target: ShootTarget) => void;
@@ -53,8 +58,10 @@ export default function ShootoutView({
   const selected = useMemo(() => targets.find((row) => row.id === lastId) || null, [targets, lastId]);
   const [bookVariant, setBookVariant] = useState<BookVariantId>(pool);
   const feedId = marketFeedId(market);
-  const booked = bookedFeeds?.[feedId];
+  const booked = resolveScopedBookedFeed(bookedFeeds, feedId, dayScope)
+    || (dayScope === 'today' ? bookedFeeds?.[feedId] : null);
   const active = resolveBookedFeed(booked, pool);
+  const thinScope = targets.length < MIN_USEFUL_DAY_LEGS;
   const marketLabel = marketFeedLabel(market);
 
   useEffect(() => {
@@ -109,6 +116,9 @@ export default function ShootoutView({
           Book {marketLabel}{active?.code ? ` · ${active.code}` : ''}
         </button>
       </div>
+      {thinScope && (
+        <div className="empty shoot-empty">{emptyDayScopeMessage(dayScope, targets.length || scopedCount)}</div>
+      )}
       <div className="scene" id="scene" ref={sceneRef}>
         <canvas id="canvas" ref={canvasRef} aria-hidden="true" />
       </div>
@@ -142,6 +152,8 @@ export default function ShootoutView({
         open={bookOpen}
         title={marketLabel}
         feed={booked}
+        dayScope={dayScope}
+        eligibleCount={targets.length}
         variant={bookVariant}
         onVariant={setBookVariant}
         onClose={() => setBookOpen(false)}

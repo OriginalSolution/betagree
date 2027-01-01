@@ -3,6 +3,7 @@ import { isSrlMatch } from './srl.mjs';
 import { MARKET_IDS } from './markets.mjs';
 import { MARKET_FEED_LABELS } from './sportybet-book.mjs';
 import { allowsDisplayedPick, FEED_RULES, isUndocumentedOverCap } from './standing-rules.mjs';
+import { accraDateKey } from './day-scope.mjs';
 
 export const FEEDS_LITE_MAX_BYTES = 250 * 1024;
 export const HIGH_ODDS_INTEL_MAX_BYTES = 150 * 1024;
@@ -143,6 +144,8 @@ function modeEntry(feed, byId, cap) {
     legCount: legs.length,
     totalOdds,
     avgOdds: odds.length ? round2(odds.reduce((sum, value) => sum + value, 0) / odds.length) : null,
+    dayScope: feed?.dayScope || 'today',
+    date: feed?.date || null,
     legs,
   };
 }
@@ -167,6 +170,7 @@ function slimLegs(legs, byId, cap) {
       away: leg.away || match?.away || null,
       league: leg.league || match?.league || null,
       kickoff: leg.kickoff || match?.kickoff || null,
+      day: leg.day || match?.day || accraDateKey(leg.kickoff || match?.kickoff) || null,
       market: leg.market || null,
       pick: leg.label || leg.pick || null,
       odds: numberOrNull(leg.odds),

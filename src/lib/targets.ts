@@ -6,6 +6,7 @@ import { isSrlMatch } from '../../scripts/lib/srl';
 import { bttsYesMarket, isNgPick } from '../../scripts/lib/avoid-ng';
 import { allowsDisplayedPick, capMarketView, isConsensusPick, MAX_ODDS_CAP, preferredCappedMarket } from '../../scripts/lib/standing-rules';
 import { sitesAgreeLabel } from './consensusDisplay';
+import { isLiveBookableKickoff } from './dayScope';
 
 export type ShootPool = 'safe' | 'balanced' | 'value';
 
@@ -168,7 +169,7 @@ export function matchToLeg(match: MatchCard, market: MarketConsensus): SlipLeg |
 }
 
 function upcoming(match: MatchCard, now = Date.now()) {
-  return Date.parse(match.kickoff) > now;
+  return isLiveBookableKickoff(match.kickoff, now);
 }
 
 function usable(match: MatchCard, market: MarketConsensus | null) {

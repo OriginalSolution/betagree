@@ -18,6 +18,14 @@ import SourcesView from './views/SourcesView';
 import BetExView from './views/BetExView';
 import BetKingView from './views/BetKingView';
 import TrackRecordView from './views/TrackRecordView';
+import DayScopeBar from './components/DayScopeBar';
+import {
+  dayScopeCounts,
+  filterByDayScope,
+  loadDayScope,
+  persistDayScope,
+  type DayScope,
+} from './lib/dayScope';
 
 type View = 'shootout' | 'board' | 'codes' | 'streaks' | 'betex' | 'betking' | 'track' | 'sources';
 
@@ -52,6 +60,7 @@ export default function App() {
   const [muted, setMutedState] = useState(() => isMuted());
   const [installEvent, setInstallEvent] = useState<BeforeInstallPromptEvent | null>(null);
   const [iosTip, setIosTip] = useState(false);
+  const [dayScope, setDayScope] = useState<DayScope>(() => loadDayScope());
 
   useEffect(() => {
     let cancelled = false;
@@ -110,6 +119,7 @@ export default function App() {
   }, [view, record, reloadKey]);
 
   useEffect(() => { saveSlip(legs); }, [legs]);
+  useEffect(() => { persistDayScope(dayScope); }, [dayScope]);
   useEffect(() => {
     const unsubscribe = subscribeMute(setMutedState);
     return () => { unsubscribe(); };
@@ -134,11 +144,18 @@ export default function App() {
   }, []);
 
   const matches = useMemo(() => (applyPricingEdge(feed?.matches || [], edgeFeed) as MatchCard[]).filter((match) => !isSrlMatch(match)), [feed, edgeFeed]);
+  const scopedMatches = useMemo(() => filterByDayScope(matches, dayScope), [matches, dayScope]);
+  const scopeCounts = useMemo(() => dayScopeCounts(matches), [matches]);
   const targets = useMemo(() => {
     if (usingSample || !matches.length) return sampleTargets();
-    const live = poolTargets(matches, pool, market);
-    return live.length ? live : poolTargets(matches, 'balanced', market);
-  }, [matches, pool, market, usingSample]);
+    const live = poolTargets(scopedMatches, pool, market);
+    return live.length ? live : poolTargets(scopedMatches, 'balanced', market);
+  }, [matches, scopedMatches, pool, market, usingSample]);
+
+  function changeDayScope(next: DayScope) {
+    setDayScope(next);
+    persistDayScope(next);
+  }
 
   const totals = slipTotals(legs);
   const slipIds = legs.map((row) => row.id);
@@ -196,6 +213,9 @@ export default function App() {
               <button key={row.id} type="button" className={view === row.id ? 'on' : ''} onClick={() => setView(row.id)}>{row.label}</button>
             ))}
           </nav>
+          {view !== 'track' && view !== 'sources' && (
+            <DayScopeBar scope={dayScope} counts={scopeCounts} onScope={changeDayScope} compact={view === 'shootout'} />
+          )}
           {feed && view !== 'shootout' && view !== 'codes' && <AutomationStatus feed={feed} />}
         </header>
 
@@ -219,6 +239,8 @@ export default function App() {
             slipIds={slipIds}
             lastId={lastId}
             bookedFeeds={feed?.bookedFeeds}
+            dayScope={dayScope}
+            scopedCount={scopedMatches.length}
             onPool={setPool}
             onMarket={setMarket}
             onScore={score}
@@ -226,11 +248,11 @@ export default function App() {
             onCopy={copyText}
           />
         )}
-        {view === 'board' && feed && <BoardView feed={feed} matches={matches} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
-        {view === 'codes' && feed && <CodesView feed={feed} onCopy={copyText} />}
-        {view === 'streaks' && feed && <StreaksView feed={feed} matches={matches} onAdd={add} onCopy={copyText} />}
-        {view === 'betex' && feed && <BetExView feed={feed} matches={matches} edgeFeed={edgeFeed} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
-        {view === 'betking' && feed && <BetKingView feed={feed} matches={matches} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
+        {view === 'board' && feed && <BoardView feed={feed} matches={matches} dayScope={dayScope} onDayScope={changeDayScope} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
+        {view === 'codes' && feed && <CodesView feed={feed} dayScope={dayScope} onCopy={copyText} />}
+        {view === 'streaks' && feed && <StreaksView feed={feed} matches={matches} dayScope={dayScope} onDayScope={changeDayScope} onAdd={add} onCopy={copyText} />}
+        {view === 'betex' && feed && <BetExView feed={feed} matches={scopedMatches} dayScope={dayScope} edgeFeed={edgeFeed} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
+        {view === 'betking' && feed && <BetKingView feed={feed} matches={scopedMatches} dayScope={dayScope} slipIds={legs.map((row) => row.matchId)} onAdd={add} onCopy={copyText} />}
         {view === 'track' && <TrackRecordView record={record} loading={recordLoading} error={recordError} onRetry={() => { setRecord(null); setRecordError(''); setReloadKey((value) => value + 1); }} />}
         {view === 'sources' && feed && <SourcesView feed={feed} />}
 
@@ -241,6 +263,7 @@ export default function App() {
           legs={legs}
           bookedFeeds={feed?.bookedFeeds}
           marketFeedId={marketFeedId}
+          dayScope={dayScope}
           onClose={() => setSlipOpen(false)}
           onRemove={drop}
           onCopy={copyText}

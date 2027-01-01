@@ -8,55 +8,49 @@ import ConsensusMeta from '../components/ConsensusMeta';
 import DnaBreakdown from '../components/DnaBreakdown';
 import { sitesAgreeLabel } from '../lib/consensusDisplay';
 import { allowsDisplayedPick, capMarketView } from '../../scripts/lib/standing-rules';
+import { inDayScope, resolveScopedBookedFeed, type DayScope } from '../lib/dayScope';
 
-type DateFilter = 'today' | 'longWeek' | 'all';
 type EligibilityFilter = 'eligible' | 'confirmed' | 'excluded';
 
 export default function StreaksView({
   feed,
   matches,
+  dayScope,
   onAdd,
   onCopy,
 }: {
   feed: ConsensusFeed;
   matches: MatchCard[];
+  dayScope: DayScope;
+  onDayScope?: (scope: DayScope) => void;
   onAdd: (leg: SlipLeg) => void;
   onCopy: (text: string, ok: string) => void;
 }) {
-  const [dateFilter, setDateFilter] = useState<DateFilter>('today');
   const [eligibilityFilter, setEligibilityFilter] = useState<EligibilityFilter>('eligible');
   const board = useMemo(() => streakRows(feed, matches), [feed, matches]);
   const byId = useMemo(() => Object.fromEntries(matches.map((match) => [match.id, match])), [matches]);
 
-  const dated = useMemo(() => board.filter((row) => inDateFilter(row, dateFilter)), [board, dateFilter]);
+  const dated = useMemo(() => board.filter((row) => inDayScope(streakKickoff(row, byId), dayScope, new Date())), [board, byId, dayScope]);
   const counts = useMemo(() => ({
-    today: board.filter((row) => row.dateBucket === 'today').length,
-    longWeek: board.filter((row) => row.dateBucket === 'today' || row.dateBucket === 'longWeek').length,
-    all: board.length,
     eligible: dated.filter((row) => row.eligibility !== 'excluded').length,
     confirmed: dated.filter((row) => row.eligibility === 'eligible').length,
     excluded: dated.filter((row) => row.eligibility === 'excluded').length,
-  }), [board, dated]);
+  }), [dated]);
 
   const visible = useMemo(() => {
     return board
-      .filter((row) => inDateFilter(row, dateFilter))
+      .filter((row) => inDayScope(streakKickoff(row, byId), dayScope, new Date()))
       .filter((row) => inEligibilityFilter(row, eligibilityFilter))
       .sort((a, b) => (b.streakScore || 0) - (a.streakScore || 0) || a.kickoff.localeCompare(b.kickoff));
-  }, [board, dateFilter, eligibilityFilter]);
+  }, [board, byId, dayScope, eligibilityFilter]);
 
-  const booked = bookedForDate(feed, dateFilter);
+  const booked = bookedForDate(feed, dayScope);
 
   return (
     <section className="page">
       <div className="sec-h">
         <h2>BetExplorer <em>Streaks</em></h2>
         <span>Form, squad news, and FTS DNA decide which streaks stay eligible</span>
-      </div>
-      <div className="chips streak-filters" aria-label="Streak date filters">
-        <button type="button" className={dateFilter === 'today' ? 'chip on' : 'chip'} onClick={() => setDateFilter('today')}>Today ({counts.today})</button>
-        <button type="button" className={dateFilter === 'longWeek' ? 'chip on' : 'chip'} onClick={() => setDateFilter('longWeek')}>Long Week ({counts.longWeek})</button>
-        <button type="button" className={dateFilter === 'all' ? 'chip on' : 'chip'} onClick={() => setDateFilter('all')}>All Dates ({counts.all})</button>
       </div>
       <div className="chips streak-filters" aria-label="Streak eligibility filters">
         <button type="button" className={eligibilityFilter === 'eligible' ? 'chip on' : 'chip'} onClick={() => setEligibilityFilter('eligible')}>Eligible ({counts.eligible})</button>
@@ -66,14 +60,14 @@ export default function StreaksView({
       <BookingBar feed={booked} onCopy={onCopy} />
       {!booked?.code && <div className="empty">No live SportyBet GH streak code for this date window yet.</div>}
       {!visible.length && <div className="empty">No BetExplorer streaks fit these date and Form/News/FTS filters.</div>}
-      <section className="feed">
+      <section className="feed" key={dayScope}>
         {visible.map((row) => {
           const match = byId[row.id];
           const rawFocus = match ? streakMarketView(match) : (row.top as MarketConsensus | null);
           const focus = match ? capMarketView(match, rawFocus) : rawFocus;
-          const dateLabel = row.dateLabel || kickoffLabel(row.kickoff);
+          const dateLabel = kickoffLabel(streakKickoff(row, byId));
           return (
-            <article className={`m streak-card ${row.eligibility}`} key={row.id}>
+            <article className={`m streak-card ${row.eligibility}`} key={`${dayScope}-${row.id}`}>
               <div className="mh"><span>{row.league}</span><span>{dateLabel}</span></div>
               <div className="mt">{row.home} <em>vs</em> {row.away}</div>
               <div className="badges">
@@ -113,10 +107,15 @@ export default function StreaksView({
 }
 
 function streakRows(feed: ConsensusFeed, matches: MatchCard[]): StreakCard[] {
-  if (feed.streakBoard?.length) return feed.streakBoard;
-  return matches
-    .filter((match) => (match.streaks || []).length)
-    .map((match) => fallbackCard(match));
+  const rows = feed.streakBoard?.length
+    ? feed.streakBoard
+    : matches.filter((match) => (match.streaks || []).length).map((match) => fallbackCard(match));
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    if (!row?.id || seen.has(row.id)) return false;
+    seen.add(row.id);
+    return true;
+  });
 }
 
 function fallbackCard(match: MatchCard): StreakCard {
@@ -149,12 +148,6 @@ function fallbackCard(match: MatchCard): StreakCard {
   };
 }
 
-function inDateFilter(row: StreakCard, filter: DateFilter) {
-  if (filter === 'today') return row.dateBucket === 'today';
-  if (filter === 'longWeek') return row.dateBucket === 'today' || row.dateBucket === 'longWeek';
-  return true;
-}
-
 function inEligibilityFilter(row: StreakCard, filter: EligibilityFilter) {
   if (filter === 'confirmed') return row.eligibility === 'eligible';
   if (filter === 'excluded') return row.eligibility === 'excluded';
@@ -171,10 +164,12 @@ function clientDateBucket(kickoff: string): StreakDateBucket {
   return 'later';
 }
 
-function bookedForDate(feed: ConsensusFeed, filter: DateFilter) {
-  if (filter === 'today') return feed.bookedFeeds?.['streaks-today'] || feed.bookedFeeds?.streaks;
-  if (filter === 'longWeek') return feed.bookedFeeds?.['streaks-long-week'] || feed.bookedFeeds?.streaks;
-  return feed.bookedFeeds?.streaks;
+function streakKickoff(row: StreakCard, byId: Record<string, MatchCard>) {
+  return byId[row.id]?.kickoff || row.kickoffIso || row.kickoff;
+}
+
+function bookedForDate(feed: ConsensusFeed, filter: DayScope) {
+  return resolveScopedBookedFeed(feed.bookedFeeds, 'streaks-today', filter);
 }
 
 function eligibilityLabel(value: StreakEligibility) {

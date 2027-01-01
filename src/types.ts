@@ -169,6 +169,8 @@ export type BookedFeed = {
   oddsMax?: number | null;
   sortLabel?: string | null;
   variant?: BookVariantId;
+  dayScope?: string | null;
+  date?: string | null;
   legs: Array<Record<string, unknown>>;
   bookedAt: string;
   error?: string;
@@ -235,6 +237,7 @@ export type MatchCard = {
   home: string;
   away: string;
   kickoff: string;
+  day?: string | null;
   league: string;
   homeLogo?: string | null;
   awayLogo?: string | null;
