@@ -25,7 +25,7 @@ export const meta = {
   name: 'BetMines',
   category: 'statistical model',
   weight: 1.15,
-  timeoutMs: 120000,
+  timeoutMs: 180000,
 };
 export const sourceId = meta.id;
 
