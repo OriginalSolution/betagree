@@ -1,4 +1,5 @@
 import { MARKETS, bookingSelection } from './markets.mjs';
+import { buildConsensusTiers } from './consensus-tiers.mjs';
 import { hydrateBookedFeeds, hydrateConsensusFeed } from './hydrate-feed.mjs';
 import { isSrlMatch } from './srl.mjs';
 import { buildAutomationMeta } from './automation.mjs';
@@ -116,6 +117,12 @@ export function buildConsensusBootFeed(feed, { now = Date.now() } = {}) {
     matchCount -= 1;
     boot = packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard: false });
   }
+  if (byteLength(boot) > CONSENSUS_INSTANT_BOOT_MAX_BYTES || gzipLength(boot) > CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES) {
+    boot = packInstantBootFeed(slim, ranked, Math.min(matchCount, ranked.length), {
+      includeStreakBoard: false,
+      dropOptionalBoards: true,
+    });
+  }
 
   assertPayloadSize('consensus-boot.json', boot, {
     maxBytes: CONSENSUS_INSTANT_BOOT_MAX_BYTES,
@@ -124,7 +131,7 @@ export function buildConsensusBootFeed(feed, { now = Date.now() } = {}) {
   return boot;
 }
 
-function packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard }) {
+function packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard, dropOptionalBoards = false }) {
   const matches = ranked.slice(0, matchCount).map(slimInstantBootMatch);
   const ids = new Set(matches.map((match) => match.id));
   const boot = {
@@ -152,9 +159,10 @@ function packInstantBootFeed(slim, ranked, matchCount, { includeStreakBoard }) {
     streakBoard: includeStreakBoard
       ? (slim.streakBoard || []).filter((row) => ids.has(row.id) || ids.has(row.matchId)).map(slimStreakCard)
       : [],
-    betexBoard: (slim.betexBoard || []).filter((row) => ids.has(row.eventId) || ids.has(row.matchId) || ids.has(row.id)),
-    betKingBoard: (slim.betKingBoard || []).filter((row) => ids.has(row.eventId) || ids.has(row.matchId) || ids.has(row.id)),
-    betminesBoards: slimBetminesBoards(slim.betminesBoards, { todayOnly: true, limit: 8 }),
+    betexBoard: dropOptionalBoards ? [] : (slim.betexBoard || []).filter((row) => ids.has(row.eventId) || ids.has(row.matchId) || ids.has(row.id)),
+    betKingBoard: dropOptionalBoards ? [] : (slim.betKingBoard || []).filter((row) => ids.has(row.eventId) || ids.has(row.matchId) || ids.has(row.id)),
+    betminesBoards: slimBetminesBoards(slim.betminesBoards, { todayOnly: true, limit: 4, compact: true, includeTabs: true }),
+    consensusTiers: slimConsensusTiers(slim.matches || matches),
     marketCoverage: slim.marketCoverage || null,
     bookedFeeds: slimBootBookedFeeds(slim.bookedFeeds),
     matches,
@@ -768,16 +776,34 @@ function mergeBookedFeeds(index, payload) {
   return next;
 }
 
-function slimBetminesBoards(boards, { todayOnly = false, limit = 40 } = {}) {
+function slimBetminesBoards(boards, { todayOnly = false, limit = 40, compact = false, includeTabs = false } = {}) {
   if (!boards) return undefined;
+  const slimRow = (row) => (compact ? dropEmpty({
+    id: row.id,
+    matchId: row.matchId,
+    home: row.home,
+    away: row.away,
+    league: row.league,
+    kickoff: row.kickoff,
+    dateKey: row.dateKey,
+    market: row.market,
+    pick: row.pick,
+    label: row.label,
+    odds: row.odds,
+    score: row.score,
+    agreeing: row.agreeing,
+    sources: row.sources,
+    consensus: row.consensus,
+  }) : row);
   const slimTab = (tab) => {
     if (!tab) return { rows: [], today: [], week: [], days: [] };
-    const rows = (todayOnly ? tab.today || [] : tab.rows || []).slice(0, limit);
+    const sourceRows = todayOnly ? tab.today || [] : tab.rows || [];
+    const rows = sourceRows.slice(0, limit).map(slimRow);
     return {
       rows,
-      today: (tab.today || []).slice(0, limit),
-      week: todayOnly ? (tab.today || []).slice(0, limit) : (tab.week || []).slice(0, limit),
-      days: todayOnly ? [] : (tab.days || []).map((day) => ({ dateKey: day.dateKey, rows: (day.rows || []).slice(0, limit), slips: day.slips || [] })),
+      today: (tab.today || []).slice(0, limit).map(slimRow),
+      week: todayOnly ? (tab.today || []).slice(0, limit).map(slimRow) : (tab.week || []).slice(0, limit).map(slimRow),
+      days: todayOnly ? [] : (tab.days || []).map((day) => ({ dateKey: day.dateKey, rows: (day.rows || []).slice(0, limit).map(slimRow), slips: day.slips || [] })),
     };
   };
   return {
@@ -787,8 +813,37 @@ function slimBetminesBoards(boards, { todayOnly = false, limit = 40 } = {}) {
     transport: boards.transport || null,
     xgAvailable: false,
     consensusMarket: slimTab(boards.consensusMarket),
-    tabs: todayOnly ? {} : Object.fromEntries(Object.entries(boards.tabs || {}).map(([id, tab]) => [id, slimTab(tab)])),
+    tabs: todayOnly && !includeTabs ? {} : Object.fromEntries(Object.entries(boards.tabs || {}).map(([id, tab]) => [id, slimTab(tab)])),
   };
+}
+
+function slimConsensusTiers(matches, now = new Date()) {
+  const built = buildConsensusTiers(matches || [], { now, dayScope: 'today' });
+  return dropEmpty({
+    dayScope: 'today',
+    date: built.date,
+    minSources: built.minSources,
+    tiers: (built.tiers || []).map((tier) => dropEmpty({
+      id: tier.id,
+      label: tier.label,
+      pickCount: tier.pickCount,
+      picks: (tier.legs || []).slice(0, 6).map((leg) => dropEmpty({
+        matchId: leg.matchId,
+        home: leg.home,
+        away: leg.away,
+        market: leg.market,
+        pick: leg.pick,
+        label: leg.label,
+        odds: leg.odds,
+        agreeing: leg.agreeing,
+        sources: leg.sources,
+      })),
+    })),
+    combined: dropEmpty({
+      pickCount: built.combined?.pickCount || 0,
+      label: 'Combined',
+    }),
+  });
 }
 
 function slimStreakCard(row) {

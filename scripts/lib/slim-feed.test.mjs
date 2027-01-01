@@ -181,6 +181,49 @@ test('instant boot feed keeps the soonest consensus matches and stays inside the
   assert.equal(hydrated.matches[0].markets['1x2'].booking.eventId, 'sr:match:1');
 });
 
+test('instant boot keeps BetMines boards and consensus tiers inside the boot budget', () => {
+  const kickoff = new Date(Date.now() + 2 * 3600000).toISOString();
+  const matches = Array.from({ length: 90 }, (_, index) => ({
+    id: `sr:match:tier-${index}`,
+    home: `Home ${index}`,
+    away: `Away ${index}`,
+    league: 'Premier League',
+    kickoff,
+    sourceCount: 6,
+    odds: { homeWin: 1.4, draw: 4.2, awayWin: 7.5, over15: 1.22 },
+    markets: {
+      '1x2': { market: '1x2', pick: 'home', label: 'Home win', agreement: 1, agreeing: 6, sources: 6, blendedPick: 0.7, sportyOdds: 1.4, booking: { eventId: `sr:match:tier-${index}`, marketId: '1', specifier: null, outcomeId: '1' } },
+      ou15: { market: 'ou15', pick: 'over', label: 'Over 1.5', agreement: 0.9, agreeing: 5, sources: 6, blendedPick: 0.74, sportyOdds: 1.22, booking: { eventId: `sr:match:tier-${index}`, marketId: '18', specifier: 'total=1.5', outcomeId: '12' } },
+    },
+    top: { market: '1x2', pick: 'home', label: 'Home win', agreement: 1, agreeing: 6, sources: 6, blendedPick: 0.7, sportyOdds: 1.4 },
+  }));
+  const bookedFeeds = Object.fromEntries(Array.from({ length: 80 }, (_, index) => [
+    `consensus-tier-${index}`,
+    { id: `consensus-tier-${index}`, code: `TIER${index}`, loadUrl: `https://www.sportybet.com/gh/?shareCode=TIER${index}`, legCount: 4, legs: [] },
+  ]));
+  const slim = slimConsensusFeed({
+    fetchedAt: new Date().toISOString(),
+    sources: { betmines: { name: 'BetMines', category: 'statistical model', ok: true, count: 42, weight: 1.15 } },
+    matches,
+    bookedFeeds,
+    betminesBoards: {
+      premium: true,
+      reachable: true,
+      consensusMarket: { today: matches.slice(0, 8).map((match) => ({ id: match.id, matchId: match.id, home: match.home, away: match.away, league: match.league, kickoff: match.kickoff, dateKey: '2099-01-01', market: 'ou15', pick: 'over', label: 'Over 1.5', odds: 1.22, score: 0.8, agreeing: 5, sources: 6, consensus: true })), week: [], days: [], rows: [] },
+      tabs: { 'best-leagues': { today: [], week: [], days: [], rows: [] } },
+    },
+  });
+  const boot = buildConsensusBootFeed(slim);
+  assert.equal(boot.sources.betmines.ok, true);
+  assert.ok(boot.sources.betmines.count > 0);
+  assert.ok(boot.betminesBoards?.consensusMarket);
+  assert.ok(boot.consensusTiers?.tiers?.length > 0);
+  assert.ok(boot.consensusTiers.combined.pickCount > 0);
+  assert.ok(boot.bookedFeeds['consensus-tier-0'].code);
+  assert.ok(byteLength(boot) <= CONSENSUS_INSTANT_BOOT_MAX_BYTES);
+  assert.ok(gzipLength(boot) <= CONSENSUS_INSTANT_BOOT_MAX_GZIP_BYTES);
+});
+
 test('public track record stays capped and under the 2 MB budget', () => {
   const settled = Array.from({ length: 5000 }, (_, index) => ({
     id: `row-${index}`,

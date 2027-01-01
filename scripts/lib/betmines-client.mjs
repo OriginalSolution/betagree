@@ -110,7 +110,7 @@ export async function betminesRequest(path, {
   skipAuth = false,
   cache = true,
   ttlMs = DEFAULT_TTL_MS,
-  timeoutMs = 20000,
+  timeoutMs = 45000,
 } = {}) {
   const url = path.startsWith('http') ? path : `${BETMINES_API}${path}`;
   const token = skipAuth ? null : session.token;
@@ -122,29 +122,54 @@ export async function betminesRequest(path, {
   await rateLimit();
   const requestHeaders = browserHeaders(token, headers);
   let lastError = null;
-  for (const transport of [fetchTransport, curlTransport, curlCffiTransport]) {
+  // curl first: Actions can reach BetMines with curl even when fetch and curl_cffi get Cloudflare 403.
+  for (const [name, transport] of [['curl', curlTransport], ['fetch', fetchTransport], ['curlCffi', curlCffiTransport]]) {
     try {
       const result = await transport({ url, method, body, headers: requestHeaders, timeoutMs });
-      if (isCloudflareBlock(result.status, result.body)) {
-        lastError = Object.assign(new Error(`BetMines Cloudflare ${result.status}`), { status: result.status, blocked: true });
-        continue;
+      const accepted = acceptBetminesResponse(result, method);
+      if (accepted.ok) {
+        if (cache && method === 'GET') await writeCache(cacheKey, accepted.body);
+        return accepted.body;
       }
-      if (result.status >= 400) {
-        lastError = Object.assign(new Error(`HTTP ${result.status} for BetMines`), { status: result.status, body: String(result.body || '').slice(0, 180) });
-        if (result.status === 401 || result.status === 404) break;
-        continue;
-      }
-      if (!looksLikeJson(result.body) && method === 'GET') {
-        lastError = new Error('BetMines returned a non-JSON layout');
-        continue;
-      }
-      if (cache && method === 'GET') await writeCache(cacheKey, result.body);
-      return result.body;
+      lastError = accepted.error;
+      if (accepted.stop) break;
     } catch (error) {
       lastError = error;
     }
   }
   throw lastError || new Error('BetMines request failed');
+}
+
+export function parseCurlStdout(stdout) {
+  const text = String(stdout || '');
+  const marker = '__HTTP_STATUS__:';
+  const index = text.lastIndexOf(marker);
+  if (index < 0) return { status: 0, body: text };
+  const status = Number(text.slice(index + marker.length).trim());
+  const body = text.slice(0, index).replace(/\n$/, '');
+  return { status: Number.isFinite(status) ? status : 0, body };
+}
+
+export function acceptBetminesResponse(result, method = 'GET') {
+  const body = String(result?.body || '').replace(/^\uFEFF/, '');
+  const status = Number(result?.status) || 0;
+  if (looksLikeJson(body) && (status === 0 || (status >= 200 && status < 300))) {
+    return { ok: true, body };
+  }
+  if (isCloudflareBlock(status, body)) {
+    return { ok: false, error: Object.assign(new Error(`BetMines Cloudflare ${status || 403}`), { status: status || 403, blocked: true }) };
+  }
+  if (status >= 400) {
+    return {
+      ok: false,
+      stop: status === 401 || status === 404,
+      error: Object.assign(new Error(`HTTP ${status} for BetMines`), { status, body: body.slice(0, 180) }),
+    };
+  }
+  if (method === 'GET' && !looksLikeJson(body)) {
+    return { ok: false, error: new Error('BetMines returned a non-JSON layout') };
+  }
+  return { ok: false, error: new Error(`BetMines request failed with HTTP ${status || 'unknown'}`) };
 }
 
 export async function probeBetminesReachability() {
@@ -235,11 +260,9 @@ function spawnCurl(cmd, args, body, timeoutMs) {
     });
     child.on('close', () => {
       clearTimeout(timer);
-      const match = stdout.match(/\n__HTTP_STATUS__:(\d+)\s*$/);
-      const status = match ? Number(match[1]) : 0;
-      const text = match ? stdout.slice(0, match.index) : stdout;
-      if (!status && stderr) reject(new Error(stderr.trim()));
-      else resolve({ status, body: text });
+      const parsed = parseCurlStdout(stdout);
+      if (!parsed.status && stderr) reject(new Error(stderr.trim()));
+      else resolve(parsed);
     });
     if (body) child.stdin.end(body);
     else child.stdin.end();
