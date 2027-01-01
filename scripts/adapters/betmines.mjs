@@ -73,10 +73,20 @@ export async function collectBetminesSnapshot({ now = new Date() } = {}) {
   try {
     const session = await ensureBetminesSession();
     snapshot.premium = Boolean(session.premium);
-    const fixturesRaw = await betminesJson(
-      `/fixtures/web?dateFormat=extended&platform=website&from=${isoNoMs(from)}&to=${isoNoMs(to)}`,
-      { ttlMs: 20 * 60 * 1000 },
-    );
+    let fixturesRaw;
+    try {
+      fixturesRaw = await betminesJson(
+        `/fixtures/web?dateFormat=extended&platform=website&from=${isoNoMs(from)}&to=${isoNoMs(to)}`,
+        { ttlMs: 20 * 60 * 1000 },
+      );
+    } catch (error) {
+      console.warn(`BetMines week fixtures failed, retrying today: ${error.message}`);
+      const todayTo = new Date(from.getTime() + 86400000);
+      fixturesRaw = await betminesJson(
+        `/fixtures/web?dateFormat=extended&platform=website&from=${isoNoMs(from)}&to=${isoNoMs(todayTo)}`,
+        { ttlMs: 20 * 60 * 1000 },
+      );
+    }
     snapshot.reachable = true;
     snapshot.transport = 'live';
     const rows = asArray(fixturesRaw);
