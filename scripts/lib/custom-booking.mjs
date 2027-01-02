@@ -2,7 +2,7 @@ import { isSrlMatch } from './srl.mjs';
 import { isNgPick } from './avoid-ng.mjs';
 import { allowsDisplayedPick, MAX_ODDS_CAP } from './standing-rules.mjs';
 
-export const DEFAULT_SPORTYBET_SHARE_URL = 'https://p2u-relay-c0mn.onrender.com/sportybet/share';
+export const DEFAULT_SPORTYBET_SHARE_URL = 'https://relay.predict2u.com/sportybet/share';
 export const BOOKING_TIMEOUT_MS = 25_000;
 export const MAX_CUSTOM_SLIP_LEGS = 50;
 export const BOOKING_WAKE_MESSAGE = 'Live booking server is waking up — try tapping again in a few seconds, or use the closest pre-booked code below.';

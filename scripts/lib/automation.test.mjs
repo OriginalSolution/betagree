@@ -44,7 +44,7 @@ test('warms the SportyBet relay without throwing when the first ping fails', asy
     },
   });
   assert.equal(result.ok, true);
-  assert.equal(calls[0].url, 'https://p2u-relay-c0mn.onrender.com/health');
+  assert.equal(calls[0].url, 'https://relay.predict2u.com/health');
   assert.equal(calls[1].method, 'OPTIONS');
 });
 

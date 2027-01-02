@@ -54,8 +54,8 @@ test('lets VITE_SPORTYBET_PROXY_URL override the default relay', () => {
   assert.equal(resolveBookingProxyUrl(worker), worker);
   assert.equal(bookingEndpoint(worker), `${worker}/api/gh/orders/share`);
   assert.equal(
-    bookingEndpoint('https://p2u-relay-c0mn.onrender.com/sportybet/share'),
-    'https://p2u-relay-c0mn.onrender.com/sportybet/share',
+    bookingEndpoint('https://relay.predict2u.com/sportybet/share'),
+    'https://relay.predict2u.com/sportybet/share',
   );
 });
 
