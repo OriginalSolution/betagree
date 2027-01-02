@@ -91,6 +91,23 @@ test('settles pending consensus picks against finished ESPN-shaped results', () 
   assert.equal(track.kpis.allTime.hitRate, 1);
 });
 
+test('expires unsettled picks ten days after kickoff using the supplied time', () => {
+  const pendingIncoming = snapshotMatchPicks({
+    id: 'sr:match:1',
+    home: 'Internazionale',
+    away: 'Lazio',
+    kickoff: '2026-12-22T20:00:00.000Z',
+    league: 'Serie A',
+    top: { market: '1x2', pick: 'away', label: 'Away win', sportyOdds: 3.4, blendedPick: 0.41 },
+    markets: {},
+  });
+  const within = buildTrackRecord({ pendingIncoming, results: [], now: new Date('2027-01-01T20:00:00.000Z') });
+  assert.equal(within.pendingCount, 1);
+  const expired = buildTrackRecord({ pendingIncoming, results: [finished], now: new Date('2027-01-01T20:00:01.000Z') });
+  assert.equal(expired.pendingCount, 0);
+  assert.equal(expired.settledCount, 0);
+});
+
 test('never snapshots SRL fixtures', () => {
   const rows = snapshotMatchPicks({
     id: 'srl',

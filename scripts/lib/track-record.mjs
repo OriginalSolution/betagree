@@ -132,7 +132,7 @@ export function snapshotAccuracyPending(pending, { capturedAt = new Date().toISO
   return rows;
 }
 
-export function mergePendingPicks(previous, incoming, settledIds) {
+export function mergePendingPicks(previous, incoming, settledIds, now = new Date()) {
   const settled = new Set(settledIds || []);
   const byId = new Map();
   for (const row of previous || []) {
@@ -144,7 +144,7 @@ export function mergePendingPicks(previous, incoming, settledIds) {
     const prior = byId.get(row.id);
     byId.set(row.id, prior ? { ...prior, ...row, odds: row.odds ?? prior.odds, capturedAt: prior.capturedAt || row.capturedAt } : row);
   }
-  const cutoff = Date.now() - 10 * 86400000;
+  const cutoff = now.getTime() - 10 * 86400000;
   return [...byId.values()].filter((row) => {
     const kickoff = Date.parse(row.kickoff);
     return !Number.isFinite(kickoff) || kickoff >= cutoff;
@@ -223,7 +223,7 @@ export function buildTrackRecord({
     ...(prior.settledIds || []),
     ...(prior.settled || []).map((row) => row.id),
   ];
-  const pending = mergePendingPicks(prior.pending, pendingIncoming, settledIds);
+  const pending = mergePendingPicks(prior.pending, pendingIncoming, settledIds, now);
   const graded = settlePendingPicks(pending, results, { settledAt: now.toISOString() });
   const settled = mergeSettled(
     (prior.settled || []).filter((row) => Number(row?.score?.home) >= 0 && Number(row?.score?.away) >= 0),
