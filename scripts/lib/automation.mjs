@@ -1,7 +1,7 @@
 export const AUTOMATION_CADENCE_HOURS = 1;
-export const RELAY_SHARE_URL = 'https://p2u-relay-c0mn.onrender.com/sportybet/share';
-export const RELAY_HEALTH_URL = 'https://p2u-relay-c0mn.onrender.com/health';
-export const RELAY_ORIGIN = 'https://p2u-relay-c0mn.onrender.com';
+export const RELAY_SHARE_URL = 'https://relay.predict2u.com/sportybet/share';
+export const RELAY_HEALTH_URL = 'https://relay.predict2u.com/health';
+export const RELAY_ORIGIN = 'https://relay.predict2u.com';
 
 export function flattenBookedSlips(bookedFeeds) {
   const rows = [];
